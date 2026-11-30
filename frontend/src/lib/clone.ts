@@ -1403,55 +1403,26 @@ export function firstFreeRefKey(cells: RefCell[], refs: Record<string, ImageSumm
 }
 
 /**
- * 弹窗打开时参考位的初始摆法，分两种情况：
+ * 弹窗打开时参考位的初始摆法：永远只有被点的那一张，站在它那一族的第一格。
  *
- *  - 这张图本身就是再次创作出的：按来源记录把当初那几张参考图原样摆回去（顺序＝参考位
- *    顺序）。用两张参考做出来的画面，点开再次创作就该看到那两张；只摆一张等于把多图编辑
- *    悄悄降级成单图，用户还得自己回忆当初喂了什么。
- *  - 没有来源记录（在 ComfyUI 里手动出的图）：退回把被点的那张放进「图片1」＝默认单图
- *    编辑，想要多图点「+ 参考」，想要文生图点掉 X。
+ * 2026-11-29 苏醒定的口径（原话「缩略图点击再次创作进来，左边和参考图1永远显示当前
+ * 缩略图这张图，不要带原本的生图信息」）。以前这里分两种情况：这张图自己是再次创作出的，
+ * 就照 `clone_sources` 把当初那几张参考图摆回去（多图编辑的图就该摆两张）。听着合理，
+ * 实际是「点这张、编辑的却是另一张」——遮罩那条工作流最明显：左边那张大图跟着参考位走，
+ * 于是点开一张局部重绘出来的成图，看到的是它当初吃进去的底图，连文件名和尺寸都是那张的。
+ * 来源记录照旧在库里、照旧读，只是不再决定参考位：音频那句文件带不走的台词还靠它
+ * （见 resolvePromptSource），要多图请自己点「+ 参考」。
  *
- * 来源比参考位多出来的张数直接丢掉：位置是工作流里接出来的，弹窗不能凭空变出格子。
+ * 从图片卡点开进「图片1」，从视频卡点开进「视频1」。这份工作流没接那一族的加载器时
+ * 退回第一格，至少用户放的素材不会凭空消失。要文生图点掉 X。
  */
 export function defaultReferences(
   template: CloneTemplate | null | undefined,
   source: ImageSummary | null,
-  prior: CloneSourceImage[] = [],
   options: { kind?: RefKind } = {},
 ): Record<string, ImageSummary | null> {
   const out: Record<string, ImageSummary | null> = {};
   const cells = referenceCells(template);
-  const picks = prior.filter(Boolean).slice(0, cells.length);
-  if (picks.length) {
-    // 记着参考位的那份先各回各位：当初站在「图片3」的那张不能因为「图片2」没了就顶上去，
-    // 那样用户看到的编号就成了假的。没带 slot 的（从成图 workflow 认回来的）按族补空位——
-    // 补错行比空着更糟：音频会画进图片行，用户以为当初喂的是张图。
-    const free = new Set(cells.map((cell) => cell.key));
-    const queue = [...picks];
-    for (const image of picks) {
-      const key = image.slot ?? "";
-      const cell = key ? cells.find((c) => c.key === key && free.has(key)) : undefined;
-      if (!cell) continue;
-      out[cell.key] = image;
-      free.delete(cell.key);
-      queue.splice(queue.indexOf(image), 1);
-    }
-    for (const kind of REF_KINDS) {
-      const mine = queue.filter((image) => (image.kind ?? "image") === kind);
-      for (const cell of familyCells(cells, kind)) {
-        if (!free.has(cell.key) || !mine.length) continue;
-        const [next, ...rest] = mine;
-        out[cell.key] = next;
-        mine.length = 0;
-        mine.push(...rest);
-        free.delete(cell.key);
-        queue.splice(queue.indexOf(next), 1);
-      }
-    }
-    return out;
-  }
-  // 没有来源记录：从图片卡点开进「图片1」，从视频卡点开进「视频1」。
-  // 这份工作流没接那一族的加载器时退回第一格，至少用户放的素材不会凭空消失。
   const want = options.kind ?? "image";
   const first = familyCells(cells, want)[0] ?? cells[0];
   if (first) out[first.key] = source ?? null;

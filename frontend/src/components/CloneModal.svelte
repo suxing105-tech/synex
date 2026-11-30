@@ -252,7 +252,8 @@
   /* ── 遮罩：这份工作流里有没有能画遮罩的参考位 ────────────────────────────
      云端模板走的是另一套 API，吃不了一份本地透明 PNG，先排除。
      能画的那一格（一般就是图片1）占住左边大图：画遮罩必须看得见自己涂在哪儿，
-     而被点的那张卡未必就是这一格里的那份参考——摆错图等于闭着眼睛涂。 */
+     所以大图跟着那一格走，不跟着卡走。默认那一格里摆的就是被点的这张卡（2026-11-29
+     起参考位不再带当初的来源），用户换过素材之后它才是另一份——那时大图跟着换过去才对。 */
   const maskTemplate = $derived(templateAcceptsMask(template) && !isCloud);
   const maskCellKey = $derived(maskTemplate ? firstMaskableCell(template) : "");
   const maskCell = $derived(cells.find((cell) => cell.key === maskCellKey) ?? null);
@@ -476,31 +477,15 @@
    * （@ 可以引用哪份素材）照常显示。
    */
   const promptFoot = $derived(promptLoading ? "正在读这张图的提示词…" : promptOrigin);
-  /** 没有来源记录时，被点的这张卡该站的那一格：图片卡＝图片1，视频卡＝视频1。 */
-  const homeKey = $derived((familyCells(cells, cardKind)[0] ?? cells[0])?.key ?? "");
-
-  /**
-   * 参考位上那是成图自己、不是当初的参考图——只在「这张确实是 AI 出的图、参考图却没认出来、
-   * 而它该站的那一格还没被用户动过」时说一次。用户一换素材这句就该消失，否则就成了瞎报。
-   */
-  const lostItsReferences = $derived(
-    !!sources && !sources.references.length && sources.origin === "unrecorded"
-    && Boolean(homeKey) && refs[homeKey]?.id === image?.id,
-  );
   /**
    * 卡底那几行灰字合并成的一句提示，挂在 composer 卡的 title 上（2026-11-04 苏醒：「这种小字提示
-   * 也删掉」）。丢了几份、被点这一族没被吃进去、这条工作流本来不吃参考——命中哪个说哪个；
+   * 也删掉」）。被点那一族没被这条工作流吃进去、这条工作流本来不吃参考——命中哪个说哪个；
    * 版面不占，悬停才看得到。
+   *
+   * 「当初那几张参考图丢了」「没找到当初用的参考图，先放了它自己」那两句一起删了（2026-11-29）：
+   * 参考位不再照来源记录摆，没打算用那些图，就不该反过来为它们解释一句。
    */
-  const composerNote = $derived(
-    cells.length === 0
-      ? noRefNote
-      : sources && sources.dropped > 0
-        ? `${cardLabel}当初还用了 ${sources.dropped} ${refCounter}${refNoun}，已经不在图库里了，重新生成前补上。`
-        : lostItsReferences
-          ? `没找到${cardLabel}当初用的${refNoun}，先放了它自己当参考。要原来那几份，点参考位换一下。`
-          : cardFamilyNote,
-  );
+  const composerNote = $derived(cells.length === 0 ? noRefNote : cardFamilyNote);
   const refCount = $derived(cells.filter((cell) => refs[cell.key]).length);
   // 生成方式是参考素材数量的函数，不是一个开关：0 份文生 / 1 份单参考 / 2 份以上多参考。
   const mode = $derived(modeFromRefCount(refCount));
@@ -724,7 +709,7 @@
   const heroCaption = $derived.by(() => {
     if (heroShowsOutput) return heroOutput?.filename ?? "";
     if (busy) return "";
-    // 遮罩工作流这一格摆的是参考位里那一份，未必是被点的卡：名字要跟着画面报
+    // 遮罩工作流这一格摆的是参考位里那一份（默认＝被点的卡，换过素材就不是）：名字跟着画面报
     if (maskTemplate) return maskRef?.filename ?? "";
     return image?.filename ?? "";
   });
@@ -1258,20 +1243,22 @@
   }
 
   /**
-   * 换工作流 = 换一整套槽位，参考位重新按新模板摆一遍（默认只填被点的那张＝单图编辑）。
+   * 换工作流 = 换一整套槽位，参考位重新按新模板摆一遍：只摆被点的那一张＝单图编辑。
    * 这里不收工作流弹层：loadTemplates 每次重读列表都会让这个 effect 再跑一次，
    * 收弹层的话删一条工作流就把弹层一起带走，连着清第二条得先把弹层点开。
    * 该收的地方自己收（pickTemplate / 加载本地 JSON / 遮罩 / Esc）。
    *
-   * 参考位先按这张图的来源摆（多图编辑的图就该摆两张），没有来源才退回只放被点的这张。
-   * 这里读 sources 是故意的：来源通常比模板晚到一步，读过一次，它到位那次 effect 才会重摆。
+   * 参考位不再照 clone_sources 摆当初那几张（2026-11-29 苏醒：「左边和参考图1永远显示当前
+   * 缩略图这张图，不要带原本的生图信息」，口径写在 defaultReferences）。
+   * 这里还读 sources 是故意的：附框预填的那句原话比模板晚到一步，读过一次，
+   * 它到位那次 effect 才会重摆。
    */
   function bindTemplate(next: CloneTemplate | null) {
     // 从视频卡点开的，这张视频默认站在「视频1」；从图片卡点开的仍是「图片1」。
     // 这一族这条 API 根本不吃时别硬塞：把音频塞进「图1」只会换来一句
     // 「先转成 PNG 或 JPG」，那是最没用的报错。不放，并把它写在参考区下面。
     const supported = !isCloudTemplate(next) || supportsRefFamily(next, cardKind);
-    refs = defaultReferences(next, supported ? image : null, sources?.references ?? [], { kind: cardKind });
+    refs = defaultReferences(next, supported ? image : null, { kind: cardKind });
     // 母语对齐只读这份局部值：bindTemplate 是被 $effect 调的，在这里读一次 controls
     // 再写回去，effect 就会自己追自己——Svelte 5 这个坑本轮踩过一次，别再踩第二遍。
     const values = defaultControlValues(next);
@@ -2381,7 +2368,8 @@
             </div>
           {:else if maskTemplate}
             <!-- 这份工作流有能画遮罩的参考位：这一格摆那一格里的图，并把画出来的范围叠在旁边。
-                 摆的不是被点的那张卡——两者常常不是同一份，画遮罩必须看见自己涂在哪儿。 -->
+                 默认那就是被点的这张卡；用户换过素材之后就不是了，画遮罩要看见自己涂在哪儿，
+                 所以这一格跟着那一格走，不跟着卡走。 -->
             <div class="cm-mask-hero">
               {#if maskSrc}
                 <img class="cm-hero" src={maskSrc} alt={maskRef?.filename ?? ""} draggable="false" />

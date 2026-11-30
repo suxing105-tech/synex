@@ -578,61 +578,36 @@ describe("@ 引用的高亮切分", () => {
   });
 });
 
-describe("参考位的初始摆法（这张图当初喂了哪几张）", () => {
+describe("参考位的初始摆法（永远只有被点的那一张）", () => {
   const twoSlots = tpl([promptSlot, imageSlot, { ...imageSlot, node: "564", label: "背景参考" }]);
   const oneSlot = tpl([promptSlot, imageSlot]);
   const produced = image(9, "成图.png");
 
-  it("有来源记录：两张就摆两张，顺序＝参考位顺序", () => {
-    const refs = defaultReferences(twoSlots, produced, [image(7, "甲.png"), image(8, "乙.png")]);
-    expect(refs["543.image"]?.id).toBe(7);
-    expect(refs["564.image"]?.id).toBe(8);
-    expect(referenceIssues(twoSlots, refs)).toEqual([]);
-    expect(modeFromRefCount(Object.values(refs).filter(Boolean).length)).toBe("multi");
-  });
-
-  it("来源比参考位多：装不下的丢掉，不凭空造格子", () => {
-    const refs = defaultReferences(oneSlot, produced, [image(7, "甲.png"), image(8, "乙.png")]);
-    expect(Object.keys(refs)).toEqual(["543.image"]);
-    expect(refs["543.image"]?.id).toBe(7);
-  });
-
-  it("没有来源记录：退回把被点的这张放进「图片1」", () => {
-    expect(defaultReferences(oneSlot, produced)).toEqual({ "543.image": produced });
-    expect(defaultReferences(oneSlot, produced, [])).toEqual({ "543.image": produced });
-  });
-
-  it("记着参考位的那份各回各位：中间少一张不会把「图片3」顶成「图片2」", () => {
-    const three = tpl([promptSlot, imageSlot, { ...imageSlot, node: "564" }, { ...imageSlot, node: "582" }]);
-    const refs = defaultReferences(three, produced, [
-      { ...image(11, "乙.png"), slot: "564.image" },
-      { ...image(12, "丙.png"), slot: "582.image" },
-    ]);
-    expect(refs["543.image"]).toBeUndefined();
-    expect(refs["564.image"]?.id).toBe(11);
-    expect(refs["582.image"]?.id).toBe(12);
-    // 编号还是当初的编号，缺的那一格要如实报「图片1 还空着」
-    expect(referenceIssues(three, refs)).toEqual(["图片1 还空着"]);
-  });
-
-  it("带参考位的先归位，没带的按顺序补空位", () => {
-    const refs = defaultReferences(twoSlots, produced, [
-      { ...image(8, "乙.png"), slot: "564.image" },
-      image(7, "甲.png"),
-    ]);
-    expect(refs["564.image"]?.id).toBe(8);
-    expect(refs["543.image"]?.id).toBe(7);
-  });
-
-  it("参考位键对不上这份工作流（换了工作流）：退回按顺序摆，不硬塞", () => {
-    const refs = defaultReferences(oneSlot, produced, [{ ...image(8, "乙.png"), slot: "999.image" }]);
-    expect(refs["543.image"]?.id).toBe(8);
-  });
-
-  it("来源里混进空位也不占序号", () => {
-    const refs = defaultReferences(twoSlots, produced, [null as any, image(7, "甲.png")]);
-    expect(refs["543.image"]?.id).toBe(7);
+  // 2026-11-29 苏醒：「缩略图点击再次创作进来，左边和参考图1永远显示当前缩略图这张图，
+  // 不要带原本的生图信息」。以前这两格是按 clone_sources 摆当初喂进去的那两张，
+  // 于是「点这张、编辑的却是另一张」。下面这几条钉的就是新口径，别再改回去。
+  it("点开一张再次创作出的成图：摆这张成图自己，不摆它当初吃进去的那几张", () => {
+    const refs = defaultReferences(twoSlots, produced);
+    expect(refs["543.image"]?.id).toBe(9);
+    // 第二格留空：要多图是用户自己点「+ 参考」，不是我们替他回忆当初喂了什么
     expect(refs["564.image"]).toBeUndefined();
+    expect(referenceIssues(twoSlots, refs)).toEqual([]);
+    expect(modeFromRefCount(Object.values(refs).filter(Boolean).length)).toBe("single");
+  });
+
+  it("工作流有几格都不预先填满：永远只占第一格", () => {
+    expect(Object.keys(defaultReferences(twoSlots, produced))).toEqual(["543.image"]);
+    const three = tpl([promptSlot, imageSlot, { ...imageSlot, node: "564" }, { ...imageSlot, node: "582" }]);
+    expect(Object.keys(defaultReferences(three, produced))).toEqual(["543.image"]);
+  });
+
+  it("在 ComfyUI 里手动出的图（本来就没有来源记录）：摆法一个字不差", () => {
+    expect(defaultReferences(oneSlot, produced)).toEqual({ "543.image": produced });
+  });
+
+  it("这一族这条工作流根本不吃时格子摆出来但是空的：素材不许凭空跑到别族去", () => {
+    expect(defaultReferences(twoSlots, null)).toEqual({ "543.image": null });
+    expect(defaultReferences(tpl([promptSlot]), image(7))).toEqual({});
   });
 });
 
@@ -888,27 +863,23 @@ describe("从哪一类卡片点开，素材就落进哪一族", () => {
   const videoCard = { id: 21, filename: "shot.mp4", kind: "video" } as any;
 
   it("视频卡默认站「视频1」，图片卡默认站「图片1」", () => {
-    expect(Object.keys(defaultReferences(h3Slots(), videoCard, [], { kind: "video" }))).toEqual(["185.video"]);
+    expect(Object.keys(defaultReferences(h3Slots(), videoCard, { kind: "video" }))).toEqual(["185.video"]);
     expect(Object.keys(defaultReferences(h3Slots(), image(22, "a.png")))).toEqual(["188.image"]);
   });
 
   it("这份工作流没接视频加载器时退回第一格，素材不许凭空消失", () => {
     const onlyImage = tpl([promptSlot, imageSlot], { media_kind: "video" });
-    expect(Object.keys(defaultReferences(onlyImage, videoCard, [], { kind: "video" }))).toEqual(["543.image"]);
+    expect(Object.keys(defaultReferences(onlyImage, videoCard, { kind: "video" }))).toEqual(["543.image"]);
   });
 
-  it("有来源记录时按 slot 各回各位；没带 slot 的按族补位，绝不跨族", () => {
-    const prior = [
-      { id: 5, filename: "b.png", kind: "image", slot: "199.image" },
-      { id: 6, filename: "m.mp3", kind: "audio" },
-      { id: 7, filename: "v.mp4", kind: "video" },
-    ] as any[];
-    const refs = defaultReferences(h3Slots(), videoCard, prior);
-    expect(refs["199.image"]?.id).toBe(5);
-    expect(refs["182.audio"]?.id).toBe(6);
-    expect(refs["185.video"]?.id).toBe(7);
-    // 带着 slot 的那张不会因为「图片1 空着」就被顶到图片1——编号是接线顺序，不能是假的
+  it("来源记录不再决定参考位：视频卡点开只占「视频1」，图片位与音频位留空", () => {
+    const refs = defaultReferences(h3Slots(), videoCard, { kind: "video" });
+    expect(Object.keys(refs)).toEqual(["185.video"]);
+    expect(refs["185.video"]?.id).toBe(21);
+    // 跨族补位那套已经整个删掉：曾经它会拿 clone_sources 里的旧素材占住别的族，
+    // 于是点开这条视频、参考位里躺着的是上一趟的图和音频
     expect(refs["188.image"]).toBeUndefined();
+    expect(refs["182.audio"]).toBeUndefined();
   });
 });
 

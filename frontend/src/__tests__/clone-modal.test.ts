@@ -222,7 +222,9 @@ it('参考图能关掉，那个位置变成「+ 参考」，从图库挑一张�
   await vi.waitFor(() => expect(generate.disabled).toBe(false));
 });
 
-it('来源说当初喂了两张：参考位就摆两张，摆的是那两张而不是被点的这张', async () => {
+it('来源说当初喂了两张：参考位仍旧只摆被点的这一张', async () => {
+  // 2026-11-29 苏醒（照图）：「左边和参考图1，永远显示当前缩略图这张图，不要带原本的生图信息」。
+  // 这两张当初喂进去的图不再自动占位，要多图是用户自己点「+ 参考」。
   const REF = (id: number, name: string) => ({ id, filename: name, path: `D:/${name}`, kind: 'image', original_url: `/api/images/${id}/file`, thumbnail_url: `/api/images/${id}/file`, width: 400, height: 900 });
   const two = { ...TPL, reference_count: 2, slots: [...TPL.slots, { kind: 'image', node: '564', input: 'image', label: '背景参考' }] };
   routes({
@@ -234,14 +236,15 @@ it('来源说当初喂了两张：参考位就摆两张，摆的是那两张而�
     },
   });
   const screen = await ready();
-  expect(screen.getByTitle(/^人物参考｜猫\.png$/)).toBeTruthy();
-  expect(screen.getByTitle(/^背景参考｜帽子\.png$/)).toBeTruthy();
-  expect(screen.getByText('图片2')).toBeTruthy();
-  // 成图自己不该再冒充参考图（那就是「我明明用了两张，重开只有一张」的由来）
-  expect(screen.queryByTitle(/^人物参考｜source\.png$/)).toBeNull();
+  expect(screen.getByTitle(/^人物参考｜source\.png$/)).toBeTruthy();
+  expect(screen.queryByTitle(/^人物参考｜猫\.png$/)).toBeNull();
+  expect(screen.queryByTitle(/^背景参考｜帽子\.png$/)).toBeNull();
+  expect(screen.queryByRole('button', { name: '替换图片2' })).toBeNull();   // 第二格还空着
+  expect(modeNode('单图编辑')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '添加图片2参考图' })).toBeTruthy();
 });
 
-it('认不出当初的参考图时明说「先放了它自己」，换一张参考图这句就收回', async () => {
+it('来源没记下参考图时也不再解释一句：参考位本来就是被点的这一张', async () => {
   const PICKED = { id: 88, filename: 'ref.png', path: 'D:/ref.png', kind: 'image', original_url: '/api/images/88/file', thumbnail_url: '/api/images/88/file', width: 400, height: 900 } as any;
   (imagesApi.list as ReturnType<typeof vi.fn>).mockResolvedValue({ items: [PICKED], total: 1 });
   routes({
@@ -249,12 +252,16 @@ it('认不出当初的参考图时明说「先放了它自己」，换一张参�
     '/api/clone/sources/7': { references: [], template_id: null, source_image_id: null, dropped: 0, origin: 'unrecorded' },
   });
   const screen = await ready();
-  // 参考位里那是被点的这张成图自己，不说明就会让人以为当初只喂了这一张
-  expect(screen.container.querySelector('.cm-composer')!.getAttribute('title')).toContain('先放了它自己当参考');
+  const note = () => screen.container.querySelector('.cm-composer')!.getAttribute('title') ?? '';
+  // 那句「没找到当初用的参考图，先放了它自己当参考」跟着来源摆位一起撤了：
+  // 参考位不再去找当初那几张，没打算用它们，就没必要为它们解释
+  expect(screen.getByTitle(/^人物参考｜source\.png$/)).toBeTruthy();
+  expect(note()).not.toContain('先放了它自己当参考');
+  expect(note()).not.toContain('当初');
   await fireEvent.click(screen.getByRole('button', { name: '替换图片1' }));
   await fireEvent.click(await screen.findByRole('button', { name: 'ref.png' }));
   await vi.waitFor(() => expect(screen.getByTitle(/^人物参考｜ref\.png$/)).toBeTruthy());
-  expect(screen.container.querySelector('.cm-composer')!.getAttribute('title')).not.toContain('先放了它自己当参考');
+  expect(note()).not.toContain('先放了它自己当参考');
 });
 
 it('普通导入的图片不解释来源：没带 workflow 就不该冒出一句「当初没记下参考图」', async () => {
@@ -976,6 +983,7 @@ it('载入模板收成提示词框右下角那颗裸图标（优化那颗左侧�
 
 it('版面里一条小字提示都不剩：丢参考、混族、不吃参考全收进悬停提示', async () => {
   // 2026-11-04 苏醒（圈掉「这张图当初还用了 1 张参考图，已经不在图库里了」）：「这种小字提示也删掉」
+  // 2026-11-29 这句连悬停提示也不给了：参考位不再照来源摆，那几张本来就不打算用
   routes({
     ...baseRoutes(),
     '/api/clone/sources/7': { references: [], template_id: null, source_image_id: null, dropped: 1, origin: "db" },
@@ -985,7 +993,7 @@ it('版面里一条小字提示都不剩：丢参考、混族、不吃参考全�
   expect(card.querySelectorAll('.cm-note').length).toBe(0);
   expect(card.querySelector('.cm-composer-note')).toBeNull();
   expect(screen.container.textContent ?? '').not.toContain('已经不在图库里了');
-  expect(card.getAttribute('title')).toContain('当初还用了 1 张参考图');
+  expect(card.getAttribute('title') ?? '').not.toContain('当初还用了');
 });
 
 it('菜单、提示词、参考收进同一个圆角框：卡底那条是卡的一部分，状态行跟它钉在一起', async () => {
@@ -1547,54 +1555,33 @@ it("删除是一颗 X 图标而不是红字：中性灰，悬停只提亮，不�
   expect(hover).toMatch(/background: rgb\(255 255 255 \/ 10%\)/);
 });
 
-/* ── 再次创作生成的图：参考位摆的是当初那几张参考图 ───────────────────── */
+/* ── 点开再次创作出的成图：参考位与左边大图摆的都是这张成图自己 ────────────
+   2026-11-29 苏醒（照图）：「缩略图点击再次创作，进入页面之后，左边和参考图1永远显示
+   当前缩略图这张图，不要带原本的生图信息」。以前这里照 clone_sources 把当初那几张参考图
+   摆回去，遮罩那条工作流最明显——左边大图跟着参考位走，点开一张局部重绘的成图，看到的
+   是它当初吃进去的底图。下面几条钉的是新口径，别再改回去。 */
 
 const REF_A = { id: 11, item_type: 'media', kind: 'image', filename: '甲.png', path: 'D:/甲.png', original_url: '/api/images/11/file', thumbnail_url: '/api/images/11/file?max=256', width: 512, height: 512 } as any;
 const REF_B = { id: 12, item_type: 'media', kind: 'image', filename: '乙.png', path: 'D:/乙.png', original_url: '/api/images/12/file', thumbnail_url: '/api/images/12/file?max=256', width: 512, height: 512 } as any;
-const sourcesOf = (refs: any[], dropped = 0) => ({ references: refs, template_id: 1, source_image_id: refs[0]?.id ?? null, dropped });
+const sourcesOf = (refs: any[], dropped = 0) => ({ references: refs, template_id: 1, source_image_id: 7, dropped, origin: "db" });
 
-it('这张图当初用了两张参考：参考位摆两张，生成方式跟着变成多图编辑', async () => {
+it('当初用了两张参考：参考位只摆被点的这一张，第二格等用户自己补', async () => {
   routes({
     ...baseRoutes(),
     '/api/clone/templates': { items: [TPL_MULTI] },
     '/api/clone/sources/7': sourcesOf([REF_A, REF_B]),
   });
   const screen = await ready();
-  await vi.waitFor(() => expect(modeNode('多图编辑')).toBeTruthy());
-  // 两张都是同一条 LoadImage 的（续）位，所以 slotLabel 相同、文件名各认各的
-  expect(screen.getByTitle(/^人物参考｜甲\.png$/)).toBeTruthy();
-  expect(screen.getByTitle(/^人物参考｜乙\.png$/)).toBeTruthy();
-  expect(screen.getByText('图片2')).toBeTruthy();
-  // 还剩一格可补：「+ 参考」没被来源挤掉
-  expect(screen.getByRole('button', { name: '添加图片3参考图' })).toBeTruthy();
-});
-
-it('参考位只有一格：来源里装不下的那张不硬塞', async () => {
-  routes({ ...baseRoutes(), '/api/clone/sources/7': sourcesOf([REF_A, REF_B]) });
-  const screen = await ready();
-  await vi.waitFor(() => expect(screen.getByTitle(/^人物参考｜甲\.png$/)).toBeTruthy());
-  expect(screen.queryByText('图片2')).toBeNull();
-  expect(modeNode('单图编辑')).toBeTruthy();
-});
-
-it('没有来源记录（在 ComfyUI 里手动出的图）：还是只摆被点的这一张', async () => {
-  routes(baseRoutes());
-  const screen = await ready();
-  await tick();
+  await vi.waitFor(() => expect(modeNode('单图编辑')).toBeTruthy());
   expect(screen.getByTitle(/^人物参考｜source\.png$/)).toBeTruthy();
-  expect(modeNode('单图编辑')).toBeTruthy();
+  expect(screen.queryByTitle(/^人物参考｜甲\.png$/)).toBeNull();
+  expect(screen.queryByTitle(/^背景参考｜乙\.png$/)).toBeNull();
+  expect(screen.queryByRole('button', { name: '替换图片2' })).toBeNull();   // 第二格确实没被填上
+  // 空格子照旧摆在那儿：要多图点一下就是，不必先找回什么「当初」
+  expect(screen.getByRole('button', { name: '添加图片2参考图' })).toBeTruthy();
 });
 
-it('来源里那张已经不在了：明说还缺一张，不能默默少摆', async () => {
-  routes({ ...baseRoutes(), '/api/clone/sources/7': sourcesOf([REF_A], 1) });
-  const screen = await ready();
-  expect(screen.getByTitle(/^人物参考｜甲\.png$/)).toBeTruthy();
-  // 那句「还用了 1 张参考图」不再摆成一行灰字，挂在卡的悬停提示上（2026-11-04 苏醒：小字提示删掉）
-  const card = screen.container.querySelector('.cm-composer')!;
-  expect(card.getAttribute('title')).toContain('还用了 1 张参考图');
-});
-
-it('提交时按当初的顺序把两张参考图交回去', async () => {
+it('带着来源记录点生成：交回去的参考位就是被点的这一张', async () => {
   let submitted: { references: { slot: string; image_id: number }[]; source_image_id: number } | null = null;
   routes({
     ...baseRoutes(),
@@ -1606,18 +1593,32 @@ it('提交时按当初的顺序把两张参考图交回去', async () => {
     },
   });
   const screen = await ready();
-  await vi.waitFor(() => expect(modeNode('多图编辑')).toBeTruthy());
+  await vi.waitFor(() => expect(modeNode('单图编辑')).toBeTruthy());
   await fireEvent.input(screen.getByLabelText('提示词'), { target: { value: '换一张同款的画面' } });
   await fireEvent.click(screen.getByRole('button', { name: '生成' }));
   await vi.waitFor(() => expect(submitted).toBeTruthy());
-  expect(submitted!.references).toEqual([
-    { slot: '543.image', image_id: 11 },
-    { slot: '543.image::image_2', image_id: 12 },
-  ]);
+  // 上一趟那两张不跟着提交：它们不在参考位里，交上去等于背着两张没人看见的图出片
+  expect(submitted!.references).toEqual([{ slot: '543.image', image_id: 7 }]);
   expect(submitted!.source_image_id).toBe(7);
 });
 
-it('来源读失败也照常开弹窗：参考位退回被点的这一张', async () => {
+it('来源说当初还有张图已经不在了：这句不再提，参考位本来就不摆它', async () => {
+  routes({ ...baseRoutes(), '/api/clone/sources/7': sourcesOf([REF_A], 1) });
+  const screen = await ready();
+  expect(screen.getByTitle(/^人物参考｜source\.png$/)).toBeTruthy();
+  const card = screen.container.querySelector('.cm-composer')!;
+  expect(card.getAttribute('title') ?? '').not.toContain('还用了 1 张参考图');
+});
+
+it('没有来源记录（在 ComfyUI 里手动出的图）：摆法和有成图记录时一模一样', async () => {
+  routes(baseRoutes());
+  const screen = await ready();
+  await tick();
+  expect(screen.getByTitle(/^人物参考｜source\.png$/)).toBeTruthy();
+  expect(modeNode('单图编辑')).toBeTruthy();
+});
+
+it('来源读失败也照常开弹窗：参考位还是被点的这一张', async () => {
   routes({ ...baseRoutes(), '/api/clone/sources/7': () => { throw new Error('500'); } });
   const screen = await ready();
   await vi.waitFor(() => expect(screen.getByTitle(/^人物参考｜source\.png$/)).toBeTruthy());
@@ -1962,22 +1963,25 @@ it('先选创作类型：图片卡这一屏只列图片族，视频那条要切�
 });
 
 it('往已经填好的音频位拖一张图片：说清是哪一格要音频，不默默吞掉', async () => {
-  routes({
-    ...videoRoutes(),
-    '/api/clone/templates': { items: [H3] },
-    '/api/clone/sources/31': {
-      references: [{ ...AUDIO, slot: '182.audio' }],
-      template_id: 9, source_image_id: null, dropped: 0, origin: 'db',
-    },
+  // 「已经填好」这一格现在是拖进去的（2026-11-29 起参考位不再照来源记录摆，来源那条预演填不进格子）
+  (imagesApi.import as ReturnType<typeof vi.fn>).mockClear().mockResolvedValue({
+    saved: [{ ...IMPORTED(22, 'bgm.mp3'), kind: 'audio', thumbnail_url: '/api/audio/22/waveform?w=840&h=360' }],
+    skipped: [],
   });
+  routes({ ...videoRoutes(), '/api/clone/templates': { items: [H3] } });
   const screen = await ready({ image: VIDEO_CARD });
+  await fireEvent.drop(screen.getByRole('button', { name: '添加参考素材' }), {
+    dataTransfer: { files: [new File(['x'], 'bgm.mp3', { type: 'audio/mpeg' })] },
+  });
+  await vi.waitFor(() => expect(screen.getByRole('group', { name: '音频1' })).toBeTruthy());
   const cell = screen.getByRole('group', { name: '音频1' });
   const file = new File(['x'], 'picture.png', { type: 'image/png' });
   await fireEvent.drop(cell, { dataTransfer: { files: [file] } });
   await tick();
   expect(await screen.findByRole('status')).toBeTruthy();
   expect(screen.getByRole('status').textContent).toContain('音频1要的是音频');
-  expect(imagesApi.import).not.toHaveBeenCalled();
+  // 只有把 bgm 填进去那一次入库：这张 png 在入库前就被族挡下来了
+  expect(imagesApi.import).toHaveBeenCalledTimes(1);
 });
 
 
@@ -2025,16 +2029,18 @@ it('拖文件到「+ 参考」上：不指定格子也按文件自己的族落�
 
 it('往已经放满的那一族再拖一份：说清是哪一族满了，不默默吞掉', async () => {
   // afterEach 不清 imagesApi 的调用记录，不清零就会拿到上一条用例留下那次调用
-  (imagesApi.import as ReturnType<typeof vi.fn>).mockClear().mockResolvedValue({ saved: [], skipped: [] });
-  routes({
-    ...videoRoutes(),
-    '/api/clone/templates': { items: [H3] },
-    '/api/clone/sources/31': {
-      references: [{ ...AUDIO, slot: '182.audio' }],
-      template_id: 9, source_image_id: null, dropped: 0, origin: 'db',
-    },
+  // 音频那一格先自己拖进去填满（参考位不再照来源记录摆，见 2026-11-29 那条）
+  (imagesApi.import as ReturnType<typeof vi.fn>).mockClear().mockResolvedValue({
+    saved: [{ ...IMPORTED(22, 'bgm.mp3'), kind: 'audio', thumbnail_url: '/api/audio/22/waveform?w=840&h=360' }],
+    skipped: [],
   });
+  routes({ ...videoRoutes(), '/api/clone/templates': { items: [H3] } });
   const screen = await ready({ image: VIDEO_CARD });
+  await fireEvent.drop(screen.getByRole('button', { name: '添加参考素材' }), {
+    dataTransfer: { files: [new File(['x'], 'bgm.mp3', { type: 'audio/mpeg' })] },
+  });
+  await vi.waitFor(() => expect(screen.getByTitle(/^参考音频｜bgm\.mp3$/)).toBeTruthy());
+  (imagesApi.import as ReturnType<typeof vi.fn>).mockClear();
   const add = screen.getByRole('button', { name: '添加参考素材' });
   // tab 只剩还有空位的那一族：音频唯一一格已经满了，图片族还有空
   await fireEvent.drop(add, { dataTransfer: { files: [new File(['x'], 'song.mp3', { type: 'audio/mpeg' })] } });
@@ -3581,15 +3587,21 @@ it('那一摞是后挂的压在前挂的上头，加载参考那颗压在全摞�
       { kind: 'image', node: '564', input: 'image', label: '背景参考' },
       { kind: 'image', node: '565', input: 'image', label: '构图参考' }],
   };
-  routes({
-    ...baseRoutes(),
-    '/api/clone/templates': { items: [three] },
-    '/api/clone/sources/7': {
-      references: [ref(40, '猫.png'), ref(471, '帽子.png'), ref(472, '尾巴.png')],
-      template_id: 3, source_image_id: null, dropped: 0, origin: 'file',
-    },
+  // 图片1 = 被点的这张卡，图片2、图片3 从选择器里点进来（参考位不再照来源记录摆）
+  (imagesApi.list as ReturnType<typeof vi.fn>).mockResolvedValue({
+    items: [ref(40, '猫.png'), ref(471, '帽子.png')], total: 2,
   });
+  routes({ ...baseRoutes(), '/api/clone/templates': { items: [three] } });
   const screen = await ready();
+  for (const [add, name, filled] of [
+    ['添加图片2参考图', '猫.png', '替换图片2'],
+    ['添加图片3参考图', '帽子.png', '替换图片3'],
+  ] as const) {
+    await fireEvent.click(screen.getByRole('button', { name: add }));
+    await screen.findByRole('dialog', { name: '选一张参考图' });
+    await fireEvent.click(await screen.findByRole('button', { name }));
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: filled })).toBeTruthy());
+  }
   const stackEl = screen.container.querySelector('.cm-ref-stack') as HTMLElement;
   const cells = [...stackEl.querySelectorAll('.cm-ref-cell')] as HTMLElement[];
   expect(cells.map((el) => el.getAttribute('aria-label'))).toEqual(['图片1', '图片2', '图片3']);
@@ -4177,7 +4189,6 @@ it('换卡清掉的只是上一张的状态：撤销记着的那句不跨卡带�
 });
 
 it('参考图只送图片那一族，编号用格子自己的、不按送过去的先后重排', async () => {
-  const IMG = { id: 40, filename: '猫.png', path: 'D:/猫.png', kind: 'image', original_url: '/api/images/40/file', thumbnail_url: '/api/images/40/file', width: 400, height: 900 };
   const CLIP = { id: 55, filename: '片子.mp4', path: 'D:/片子.mp4', kind: 'video', original_url: '/api/images/55/file', thumbnail_url: '/api/images/55/file', width: 400, height: 900 };
   // 一格图 + 一格视频：两格的 ordinal 都是 1，只有图片那格该进这次请求
   const wire = {
@@ -4190,24 +4201,30 @@ it('参考图只送图片那一族，编号用格子自己的、不按送过去�
   let sent: any = null;
   routes(skillRoutes({
     '/api/clone/templates': { items: [wire] },
-    '/api/clone/sources/7': {
-      references: [{ ...IMG, slot: '188.image' }, { ...CLIP, slot: '185.video' }],
-      template_id: 1, source_image_id: null, dropped: 0,
-    },
     // 视频那一族的默认技能是 id 2
     '/api/prompt-skills/2/optimize': (init?: RequestInit) => {
       sent = JSON.parse(String(init?.body));
       return { prompt: '按 <Picture 1> 拍成', model_name: '智谱', model: 'glm-4v', degraded_refs: null };
     },
   }));
+  // 参考位不再照来源记录摆（2026-11-29）：图片那格就是被点的这张卡（id 7），
+  // 视频那格空着，自己拖一份进去——两族并排才有「只送图片那一族」可测
+  (imagesApi.import as ReturnType<typeof vi.fn>).mockClear().mockResolvedValue({
+    saved: [{ ...IMPORTED(55, '片子.mp4'), kind: 'video', play_url: '/api/videos/55/file', playable: true }],
+    skipped: [],
+  });
   const screen = await ready();
+  await fireEvent.drop(screen.getByRole('button', { name: '添加参考素材' }), {
+    dataTransfer: { files: [new File(['x'], '片子.mp4', { type: 'video/mp4' })] },
+  });
+  await vi.waitFor(() => expect(screen.getByRole('group', { name: '视频1' })).toBeTruthy());
   const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
   await fireEvent.input(ta, { target: { value: '照 <Picture 1> 拍' } });
   await fireEvent.click(skillBtn(screen));
   await vi.waitFor(() => expect(ta.value).toBe('按 <Picture 1> 拍成'));
   // 只有图片那格进请求，编号还是它自己的 1：接口只认 image_id，把视频那格塞进去会拿错素材
   expect(sent).toEqual({
-    prompt: '照 <Picture 1> 拍', kind: 'video', refs: [{ ordinal: 1, image_id: 40 }],
+    prompt: '照 <Picture 1> 拍', kind: 'video', refs: [{ ordinal: 1, image_id: 7 }],
     context: '比例：1:1｜百万像素：1.4MP',
     scene_type: '',  // 同上：这条模板没有戏种开关
   });
@@ -4599,6 +4616,25 @@ it('能吃遮罩的工作流：大图摆那一格的参考图，左上角给一�
   const plain = await ready();
   expect(plain.queryByRole('button', { name: /画遮罩/ })).toBeNull();
   expect(plain.container.querySelector('.cm-mask-hero')).toBeNull();
+});
+
+it('有来源记录也不改这一格：大图与「图片1」都是被点的这张卡，不是它当初的底图', async () => {
+  // 苏醒 2026-11-29 照的就是这一处：SeekX_MaskEdit_00083 的来源记着它的底图 角色资产_00002，
+  // 于是点开这张成图，左边大图和「图片1」摆的都是那张底图，连文件名和尺寸都报的是底图的。
+  maskRoutes({
+    '/api/clone/sources/7': {
+      references: [{ ...REF_A, slot: '543.image' }],
+      template_id: 1, source_image_id: 7, dropped: 0, origin: 'db',
+    },
+  });
+  const screen = await ready();
+  expect(heroImg(screen)?.getAttribute('src')).toContain('/api/images/7/file');
+  expect(heroImg(screen)?.getAttribute('alt')).toBe('source.png');
+  expect(screen.getByTitle(/^加载图像｜source\.png$/)).toBeTruthy();
+  expect(screen.queryByTitle(/^加载图像｜甲\.png$/)).toBeNull();
+  expect(document.querySelector('.cm-hero-name')?.textContent).toBe('source.png');
+  // 尺寸跟着这一格摆的那一份报：被点这张是 800×600，来源那张是 512×512
+  expect(document.querySelector('.cm-hero-dims')?.textContent ?? '').toContain('800×600');
 });
 
 it('那一格还空着：入口点不动，并且说清要先放一张图', async () => {

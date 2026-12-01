@@ -41,7 +41,10 @@ def test_the_four_upscale_workflows_ship():
     by_key = entries()
     assert set(UPSCALE_KEYS) <= set(by_key), "放大那四条少了一条，卡片上的菜单会点开一条空的"
     assert {by_key[k]["label"] for k in UPSCALE_KEYS} == {
-        "图片无损放大", "图片重绘放大", "视频无损放大", "视频重绘放大"}
+        "图片无损放大", "图片细节放大", "视频无损放大", "视频细节放大"}
+    # 2026-12-01 苏醒改的口：重绘→细节。旧名留在包里，老库那两条下次启动顺势改口，不换记录
+    assert by_key[IMAGE_REDRAW]["legacy_labels"] == ["图片重绘放大"]
+    assert by_key[VIDEO_REDRAW]["legacy_labels"] == ["视频重绘放大"]
     assert {by_key[k]["media_kind"] for k in UPSCALE_KEYS} == {"image", "video"}
     # no_prompt 是它们和别的随包条目唯一的结构差别：没有文字位，也就没话可写
     assert all(by_key[k].get("no_prompt") is True for k in UPSCALE_KEYS)
@@ -174,6 +177,27 @@ def test_seed_survives_a_second_start(seeded):
     clone_bundled.seed(seeded.main())
     assert len([r for r in seeded.main().execute(
         "SELECT 1 FROM clone_templates WHERE bundled_key LIKE 'seekx-upscale-%'")]) == 4
+
+
+def test_the_redraw_rows_get_renamed_this_version_too(seeded):
+    """上一版安装包叫「图片/视频重绘放大」：这一版改口成「细节放大」，老库跟着改。
+
+    苏醒 2026-12-01 点名统一称呼。机制与再次创作那几轮改名同一个——旧名留在
+    legacy_labels 里，seed 才认得出库里那条就是自己；换的只有名字，
+    记录、「当前」、已出的成品都不动，也不会多装一条同工作流的新名字。
+    """
+    conn = seeded.main()
+    before = {key: _row(seeded, key) for key in (IMAGE_REDRAW, VIDEO_REDRAW)}
+    for key, old in ((IMAGE_REDRAW, "图片重绘放大"), (VIDEO_REDRAW, "视频重绘放大")):
+        conn.execute("UPDATE clone_templates SET name=? WHERE id=?", (old, int(before[key]["id"])))
+    result = clone_bundled.seed(conn)
+    assert sorted(result["renamed"]) == sorted([IMAGE_REDRAW, VIDEO_REDRAW])
+    assert not result["inserted"], "认不出旧名就会多装一条同工作流的，库里凭空多两条"
+    for key, label in ((IMAGE_REDRAW, "图片细节放大"), (VIDEO_REDRAW, "视频细节放大")):
+        after = _row(seeded, key)
+        assert after["name"] == label
+        assert int(after["id"]) == int(before[key]["id"]), "改名不该换一条记录"
+        assert int(after["is_active"]) == int(before[key]["is_active"]), "改名不该动「当前」"
 
 
 # ---------- comfy-core 的 LoadVideo ----------

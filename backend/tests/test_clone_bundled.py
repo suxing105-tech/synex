@@ -40,7 +40,7 @@ CUSTOM_KEY = "qwen3-tts-custom-voice"
 # 清单（前端认 bundled_key 的 seekx-upscale- 前缀，见 frontend/src/lib/upscale.ts）。
 UPSCALE_KEYS = ["seekx-upscale-image-lossless", "seekx-upscale-image-redraw",
                 "seekx-upscale-video-lossless", "seekx-upscale-video-redraw"]
-UPSCALE_LABELS = {"图片无损放大", "图片重绘放大", "视频无损放大", "视频重绘放大"}
+UPSCALE_LABELS = {"图片无损放大", "图片细节放大", "视频无损放大", "视频细节放大"}
 UPSCALE_PREFIX = "seekx-upscale-"
 CLONE_KEYS = [IMAGE_KEY, MASK_KEY, OUTPAINT_KEY, VIDEO_KEY, VIDEO_V2_KEY, VIDEO_V3_KEY,
               AUDIO_KEY, DESIGN_KEY, CUSTOM_KEY]

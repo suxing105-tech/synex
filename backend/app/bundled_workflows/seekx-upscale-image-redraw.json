@@ -1,6 +1,7 @@
 {
   "key": "seekx-upscale-image-redraw",
-  "label": "图片重绘放大",
+  "label": "图片细节放大",
+  "legacy_labels": ["图片重绘放大"],
   "media_kind": "image",
   "no_prompt": true,
   "notes": "SeedVR2 重绘放大：先 lanczos 放大 2 倍，再让模型补一次细节（1 步采样）。比无损那条慢，细节会变，人脸、手指与画面里的文字都可能被改写。原工作流里那台 rgthree 对比预览已删掉——它只是预览，还多背一个第三方依赖。",

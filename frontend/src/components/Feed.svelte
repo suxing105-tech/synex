@@ -41,7 +41,7 @@
   import TextAssociateModal from "./TextAssociateModal.svelte";
   import CloneModal from "./CloneModal.svelte";
 import { cloneOpen, comparePair } from "../lib/clone";
-import { enqueueUpscale, upscaleGroups } from "../lib/upscale";
+import { enqueueUpscale, upscaleFlatActions, upscaleGroups } from "../lib/upscale";
 import { hoverPlay } from "../lib/hover-play";
   import { textsApi } from "../lib/texts";
   import { FEED_SORT_OPTIONS, feedSort, setFeedSort } from "../lib/feed-sort";
@@ -146,8 +146,8 @@ import { hoverPlay } from "../lib/hover-play";
     cloneTarget = it;
   }
   /**
-   * 右下角那颗「放大」点开的两档菜单。为什么不直接开跑：无损和重绘差在快慢、
-   * 以及会不会改动画面内容（重绘那一档真的会重画手部和小字），这是笔要用户自己认的账，
+   * 右下角那颗「放大」点开的两档菜单。为什么不直接开跑：两档差在快慢、
+   * 以及会不会改动画面内容（细节那一档真的会重画手部和小字），这是笔要用户自己认的账，
    * 替他挑一个等于替他担这个后果。所以只把两句话摆出来，点哪个算哪个。
    */
   let upscaleMenuOpen = $state(false);
@@ -155,7 +155,7 @@ import { hoverPlay } from "../lib/hover-play";
   let upscaleMenuY = $state(0);
   let upscaleMenuItems = $state<ContextMenuItem[]>([]);
 
-  /** 放大那两级菜单（右键菜单和卡片角标共用一份）。混选时一族一级，各管自己那族。 */
+  /** 右键菜单里的放大：一族一级，两档挂在它下面。混选时图片、视频各出一级。 */
   function upscaleMenu(items: MediaFeedItem[]): ContextMenuItem[] {
     return upscaleGroups(items).map((group) => ({
       label: group.label,
@@ -170,9 +170,23 @@ import { hoverPlay } from "../lib/hover-play";
     }));
   }
 
+  /**
+   * 卡片角标点开的两档：直接摊开，不再套一层父项。这一颗只管当前这一张卡，
+   * 一共就两档，还先悬停开一级菜单，等于把同一个动作做两遍。
+   */
+  function upscaleFlatMenu(it: MediaFeedItem): ContextMenuItem[] {
+    return upscaleFlatActions(it.kind).map((action) => ({
+      label: action.label,
+      hint: action.hint,
+      onClick: () => {
+        enqueueUpscale([it], action.mode);
+      },
+    }));
+  }
+
   function openUpscaleMenu(e: MouseEvent | KeyboardEvent, it: MediaFeedItem) {
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    upscaleMenuItems = upscaleMenu([it]);
+    upscaleMenuItems = upscaleFlatMenu(it);
     upscaleMenuX = box.left;
     upscaleMenuY = box.bottom + 4;
     upscaleMenuOpen = true;
@@ -1554,7 +1568,6 @@ import { hoverPlay } from "../lib/hover-play";
                         role="button"
                         tabindex="-1"
                         class="media-card-corner media-upscale-btn"
-                        title="放大"
                         aria-label={`放大${it.kind === "image" ? "这张图" : "这条视频"}`}
                         onclick={(e) => { e.stopPropagation(); e.preventDefault(); openUpscaleMenu(e, it); }}
                         onpointerdown={(e) => e.stopPropagation()}

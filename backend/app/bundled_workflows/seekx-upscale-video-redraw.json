@@ -1,6 +1,7 @@
 {
   "key": "seekx-upscale-video-redraw",
-  "label": "视频重绘放大",
+  "label": "视频细节放大",
+  "legacy_labels": ["视频重绘放大"],
   "media_kind": "video",
   "no_prompt": true,
   "notes": "RelayVSR 逐帧重绘放大：comfy-core 的 LoadVideo 载入，GetVideoComponents 拆出帧与音轨，VSRDecode 出帧后 SaveVideo 存片。比无损那条慢，细节会变。",

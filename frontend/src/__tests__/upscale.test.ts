@@ -20,6 +20,7 @@ import {
   enqueueUpscale,
   isUpscaleTemplate,
   upscaleActions,
+  upscaleFlatActions,
   upscaleGroups,
   upscaleMenuLabel,
   upscaleQueue,
@@ -49,7 +50,7 @@ function upscaleTemplate(over: Partial<CloneTemplate> & { bundled_key: string; i
 
 const IMAGE_LOSSLESS = upscaleTemplate({ id: 41, bundled_key: `${UPSCALE_PREFIX}image-lossless` });
 const IMAGE_REDRAW = upscaleTemplate({
-  id: 42, bundled_key: `${UPSCALE_PREFIX}image-redraw`, name: "图片重绘放大",
+  id: 42, bundled_key: `${UPSCALE_PREFIX}image-redraw`, name: "图片细节放大",
   reference_cells: [{ key: "12.image", kind: "image" }],
 });
 const VIDEO_LOSSLESS = upscaleTemplate({
@@ -57,7 +58,7 @@ const VIDEO_LOSSLESS = upscaleTemplate({
   reference_cells: [{ key: "2.video", kind: "video" }],
 });
 const VIDEO_REDRAW = upscaleTemplate({
-  id: 44, bundled_key: `${UPSCALE_PREFIX}video-redraw`, name: "视频重绘放大", media_kind: "video",
+  id: 44, bundled_key: `${UPSCALE_PREFIX}video-redraw`, name: "视频细节放大", media_kind: "video",
   reference_cells: [{ key: "1.file", kind: "video" }],
 });
 const FOUR = [IMAGE_LOSSLESS, IMAGE_REDRAW, VIDEO_LOSSLESS, VIDEO_REDRAW];
@@ -87,7 +88,7 @@ afterEach(() => {
 
 it("两档只给图片和视频，音频连菜单都不出", () => {
   for (const kind of ["image", "video"]) {
-    expect(upscaleActions(kind).map((one) => one.label)).toEqual(["无损放大", "重绘放大"]);
+    expect(upscaleActions(kind).map((one) => one.label)).toEqual(["无损放大", "细节放大"]);
   }
   expect(upscaleActions("audio")).toEqual([]);
   expect(upscaleActions("text")).toEqual([]);
@@ -97,6 +98,23 @@ it("两档只给图片和视频，音频连菜单都不出", () => {
   expect(lossless.hint).toBeTruthy();
   expect(redraw.hint).toBeTruthy();
   expect(lossless.hint).not.toBe(redraw.hint);
+});
+
+it("角标那一级摊开：两行的字自带是哪一族，右键那两级仍是短名", () => {
+  expect(upscaleFlatActions("image").map((one) => one.label)).toEqual(["图片无损放大", "图片细节放大"]);
+  expect(upscaleFlatActions("video").map((one) => one.label)).toEqual(["视频无损放大", "视频细节放大"]);
+  // 摊开只是换个写法：档位、hint、认模板用的 key 一个都不许变
+  const flat = upscaleFlatActions("image");
+  const nested = upscaleActions("image");
+  expect(flat.map((one) => one.mode)).toEqual(nested.map((one) => one.mode));
+  expect(flat.map((one) => one.hint)).toEqual(nested.map((one) => one.hint));
+  expect(flat.map((one) => one.bundledKey)).toEqual(nested.map((one) => one.bundledKey));
+  // 右键那两级由父项说明族别，子项用短名——两处的档位名必须是同一份
+  expect(upscaleMenuLabel("video")).toBe("视频放大");
+  expect(nested.map((one) => one.label)).toEqual(["无损放大", "细节放大"]);
+  // 音频仍然一档都没有，摊开的那一级也不该凭空长出两行
+  expect(upscaleFlatActions("audio")).toEqual([]);
+  expect(upscaleFlatActions(undefined)).toEqual([]);
 });
 
 it("菜单那一级按族叫：图片放大 / 视频放大", () => {
@@ -247,6 +265,6 @@ it("只认自己提交的那条任务：弹窗里别的生成不会把队列推�
 
 it("档位名字是队列面板要用的那一份", () => {
   expect(UPSCALE_MODE_LABELS.lossless).toBe("无损放大");
-  expect(UPSCALE_MODE_LABELS.redraw).toBe("重绘放大");
+  expect(UPSCALE_MODE_LABELS.redraw).toBe("细节放大");
 });
 

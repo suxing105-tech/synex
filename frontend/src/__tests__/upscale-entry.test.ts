@@ -47,9 +47,9 @@ vi.mock("../lib/api", () => ({
             node_count: 2, prompt_count: 1, reference_count: 0, control_count: 0, bundled_key: "",
           },
           row(41, "图片无损放大", "seekx-upscale-image-lossless", "image"),
-          row(42, "图片重绘放大", "seekx-upscale-image-redraw", "image"),
+          row(42, "图片细节放大", "seekx-upscale-image-redraw", "image"),
           row(43, "视频无损放大", "seekx-upscale-video-lossless", "video"),
-          row(44, "视频重绘放大", "seekx-upscale-video-redraw", "video"),
+          row(44, "视频细节放大", "seekx-upscale-video-redraw", "video"),
         ],
       };
     }
@@ -121,15 +121,20 @@ it("图片卡右下角有「放大」，点开是两档菜单，不会顺手开�
   expect(btn.closest(".media-card-footer")).toBeNull();
   await fireEvent.click(btn);
   await tick();
-  expect(screen.getByRole("menuitem", { name: "图片放大" })).toBeTruthy();
+  // 点一下就摊开两档，不再多一层父项（为什么：角标只管这一张卡，一共就两档）
+  expect(menuLabels(screen)).toEqual(["图片无损放大", "图片细节放大"]);
+  expect(screen.queryByRole("menuitem", { name: "图片放大" })).toBeNull();
+  // 两行都是直接落子的档位，不该再挂子菜单箭头
+  expect(screen.getAllByRole("menuitem").every((one) => !one.getAttribute("aria-haspopup"))).toBe(true);
+  // 角标不带原生 title：那只气泡会悬出来压住菜单第一行，无障碍名已经有 aria-label
+  expect(btn.getAttribute("title")).toBeNull();
   expect(screen.queryByRole("dialog", { name: "再次创作" })).toBeNull();
 });
 
 it("点「无损放大」：交出去的是那条素材本身，没有提示词也没有参数", async () => {
   const screen = await openFeed([card({ id: 7, filename: "big.png" })]);
   await fireEvent.click(screen.getByRole("button", { name: "放大这张图" }));
-  await hoverItem(screen, "图片放大");
-  await fireEvent.click(screen.getByRole("menuitem", { name: "无损放大" }));
+  await fireEvent.click(screen.getByRole("menuitem", { name: "图片无损放大" }));
   await vi.waitFor(() => expect(stub.sends).toHaveLength(1));
   expect(JSON.parse(stub.sends[0])).toEqual({
     template_id: 41,
@@ -141,15 +146,16 @@ it("点「无损放大」：交出去的是那条素材本身，没有提示词�
   expect(get(toasts).map((one) => one.message).join("\n")).toContain("无损放大已开始");
 });
 
-it("重绘放大走的是另一条工作流，菜单里那句话就是说给选它的人听的", async () => {
+it("细节放大走的是另一条工作流，菜单里那句话就是说给选它的人听的", async () => {
   const screen = await openFeed([video()]);
   await fireEvent.click(screen.getByRole("button", { name: "放大这条视频" }));
-  await hoverItem(screen, "视频放大");
-  const lossless = screen.getByRole("menuitem", { name: "无损放大" });
-  const redraw = screen.getByRole("menuitem", { name: "重绘放大" });
+  // 视频卡的角标摊开的是视频那两档，不会串到图片去
+  expect(menuLabels(screen)).toEqual(["视频无损放大", "视频细节放大"]);
+  const lossless = screen.getByRole("menuitem", { name: "视频无损放大" });
+  const redraw = screen.getByRole("menuitem", { name: "视频细节放大" });
   // 两档的代价不一样，菜单项的 title 必须各说一句，且不是同一句
   expect(lossless.getAttribute("title")).toContain("不改画面内容");
-  expect(redraw.getAttribute("title")).toContain("重绘");
+  expect(redraw.getAttribute("title")).toContain("改动手部与文字");
   expect(redraw.getAttribute("title")).not.toBe(lossless.getAttribute("title"));
   await fireEvent.click(redraw);
   await vi.waitFor(() => expect(stub.sends).toHaveLength(1));
@@ -177,6 +183,12 @@ it("图片和视频的右键菜单都有放大那一级，紧跟在再次创作�
     const names = menuLabels(screen);
     expect(names.indexOf(label), `${label} 的实际菜单：${names.join(" / ")}`).toBe(names.indexOf("再次创作") + 1);
     expect(screen.getByRole("menuitem", { name: label }).getAttribute("aria-haspopup")).toBe("menu");
+    // 父项已经说明是哪一族，挂在它下面的两档用短名，和角标那两行是同一份档位名
+    await hoverItem(screen, label);
+    const nested = menuLabels(screen);
+    expect(nested).toContain("无损放大");
+    expect(nested).toContain("细节放大");
+    expect(nested).not.toContain("重绘放大");
     cleanup();
   }
 });
@@ -209,7 +221,7 @@ it("排队中的那一条在右侧栏能撤下来（撤下的是没开跑的，�
   multiSelectedIds.set(new Set([1, 2]));
   await rightClickCard(screen);
   await hoverItem(screen, "图片放大");
-  await fireEvent.click(screen.getByRole("menuitem", { name: "重绘放大" }));
+  await fireEvent.click(screen.getByRole("menuitem", { name: "细节放大" }));
   // 第一条已经开跑，第二条还在等：这时候撤下第一条的排队项就撤不到（也不该撤到）
   await vi.waitFor(() => expect(stub.sends).toHaveLength(1));
   expect(get(upscaleQueue).map((one) => one.id)).toEqual([2]);

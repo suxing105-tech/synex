@@ -32,7 +32,7 @@ export type UpscaleMode = "lossless" | "redraw";
 
 export const UPSCALE_MODE_LABELS: Record<UpscaleMode, string> = {
   lossless: "无损放大",
-  redraw: "重绘放大",
+  redraw: "细节放大",
 };
 
 export interface UpscaleAction {
@@ -69,6 +69,16 @@ export function upscaleActions(kind: string | null | undefined): UpscaleAction[]
 /** 右键菜单里那一级叫什么：图片放大 / 视频放大。 */
 export function upscaleMenuLabel(kind: string): string {
   return `${WF_KIND_WORDS[asMediaKind(kind)]}放大`;
+}
+
+/**
+ * 卡片角标点开的那两档：没有「图片放大」这一层父项，一行就是一档，
+ * 所以字里得自己带上是哪一族——图片无损放大 / 图片细节放大。
+ * 右键菜单仍走 upscaleGroups 那两级：主菜单本来就长，不再往里面摊两行。
+ */
+export function upscaleFlatActions(kind: string | null | undefined): UpscaleAction[] {
+  const word = WF_KIND_WORDS[asMediaKind(kind)];
+  return upscaleActions(kind).map((action) => ({ ...action, label: `${word}${action.label}` }));
 }
 
 /** 库里没带 media_kind 的老东西一律当图片，与 clone.ts 的 templateMediaKind 同一口径。 */

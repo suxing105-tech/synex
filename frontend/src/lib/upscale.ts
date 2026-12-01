@@ -61,7 +61,14 @@ const ACTIONS_BY_KIND: Record<MediaKind, UpscaleAction[]> = {
   audio: [],
 };
 
-/** 这一族能不能一键放大、有哪两档。音频和文本一律空数组 = 菜单里根本不出这一项。 */
+/**
+ * 这一族能不能一键放大、有哪两档。音频和文本一律空数组 = 菜单里根本不出这一项。
+ *
+ * 两个入口（卡片角标摊开的那两行、右键那一级挂的两档）用的是同一份短名：
+ * 右键的父项已经写着「图片放大 / 视频放大」，角标那颗又是长在具体那张卡上的，
+ * 行名里再重复一遍族别只是把两行的菜单撑出一截空白（苏醒 2026-12-01）。
+ * 族别不影响它找哪条工作流——认的是 bundledKey。
+ */
 export function upscaleActions(kind: string | null | undefined): UpscaleAction[] {
   return kind === "image" || kind === "video" ? ACTIONS_BY_KIND[kind] : [];
 }
@@ -69,16 +76,6 @@ export function upscaleActions(kind: string | null | undefined): UpscaleAction[]
 /** 右键菜单里那一级叫什么：图片放大 / 视频放大。 */
 export function upscaleMenuLabel(kind: string): string {
   return `${WF_KIND_WORDS[asMediaKind(kind)]}放大`;
-}
-
-/**
- * 卡片角标点开的那两档：没有「图片放大」这一层父项，一行就是一档，
- * 所以字里得自己带上是哪一族——图片无损放大 / 图片细节放大。
- * 右键菜单仍走 upscaleGroups 那两级：主菜单本来就长，不再往里面摊两行。
- */
-export function upscaleFlatActions(kind: string | null | undefined): UpscaleAction[] {
-  const word = WF_KIND_WORDS[asMediaKind(kind)];
-  return upscaleActions(kind).map((action) => ({ ...action, label: `${word}${action.label}` }));
 }
 
 /** 库里没带 media_kind 的老东西一律当图片，与 clone.ts 的 templateMediaKind 同一口径。 */

@@ -122,7 +122,8 @@ it("图片卡右下角有「放大」，点开是两档菜单，不会顺手开�
   await fireEvent.click(btn);
   await tick();
   // 点一下就摊开两档，不再多一层父项（为什么：角标只管这一张卡，一共就两档）
-  expect(menuLabels(screen)).toEqual(["图片无损放大", "图片细节放大"]);
+  // 行名也不冠族别了：这张卡就是上下文，「图片 / 视频」那两个字只把菜单撑宽
+  expect(menuLabels(screen)).toEqual(["无损放大", "细节放大"]);
   expect(screen.queryByRole("menuitem", { name: "图片放大" })).toBeNull();
   // 两行都是直接落子的档位，不该再挂子菜单箭头
   expect(screen.getAllByRole("menuitem").every((one) => !one.getAttribute("aria-haspopup"))).toBe(true);
@@ -134,7 +135,7 @@ it("图片卡右下角有「放大」，点开是两档菜单，不会顺手开�
 it("点「无损放大」：交出去的是那条素材本身，没有提示词也没有参数", async () => {
   const screen = await openFeed([card({ id: 7, filename: "big.png" })]);
   await fireEvent.click(screen.getByRole("button", { name: "放大这张图" }));
-  await fireEvent.click(screen.getByRole("menuitem", { name: "图片无损放大" }));
+  await fireEvent.click(screen.getByRole("menuitem", { name: "无损放大" }));
   await vi.waitFor(() => expect(stub.sends).toHaveLength(1));
   expect(JSON.parse(stub.sends[0])).toEqual({
     template_id: 41,
@@ -149,10 +150,10 @@ it("点「无损放大」：交出去的是那条素材本身，没有提示词�
 it("细节放大走的是另一条工作流，菜单里那句话就是说给选它的人听的", async () => {
   const screen = await openFeed([video()]);
   await fireEvent.click(screen.getByRole("button", { name: "放大这条视频" }));
-  // 视频卡的角标摊开的是视频那两档，不会串到图片去
-  expect(menuLabels(screen)).toEqual(["视频无损放大", "视频细节放大"]);
-  const lossless = screen.getByRole("menuitem", { name: "视频无损放大" });
-  const redraw = screen.getByRole("menuitem", { name: "视频细节放大" });
+  // 视频卡的角标走的是视频那两条工作流：字面上和图片同一份短名，认的是 key
+  expect(menuLabels(screen)).toEqual(["无损放大", "细节放大"]);
+  const lossless = screen.getByRole("menuitem", { name: "无损放大" });
+  const redraw = screen.getByRole("menuitem", { name: "细节放大" });
   // 两档的代价不一样，菜单项的 title 必须各说一句，且不是同一句
   expect(lossless.getAttribute("title")).toContain("不改画面内容");
   expect(redraw.getAttribute("title")).toContain("改动手部与文字");
@@ -174,6 +175,38 @@ it("音频卡没有放大：角标和右键菜单都不出，再次创作照旧�
   await rightClickCard(screen);
   expect(screen.getByRole("menuitem", { name: "再次创作" })).toBeTruthy();
   expect(screen.queryByRole("menuitem", { name: "音频放大" })).toBeNull();
+});
+
+it("角标点开的那两行：菜单按内容收宽，右沿贴这张卡的右边", async () => {
+  // happy-dom 不排版，getBoundingClientRect 一律是 0，所以这里自己给位置：
+  // 卡片占 20→400，角标占 330→356。面板宽度量不出来（浏览器才算得出），
+  // 收宽那一半在 class 上断言，真实宽度在预览包里用眼睛核。
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const [left, right, bottom] = this.classList.contains("media-card")
+      ? [20, 400, 320]
+      : this.classList.contains("media-upscale-btn")
+        ? [330, 356, 300]
+        : [0, 0, 0];
+    return { left, right, top: bottom - 200, bottom, width: right - left, height: 200, x: left, y: bottom - 200, toJSON: () => ({}) } as DOMRect;
+  });
+  const screen = await openFeed([card({})]);
+  await fireEvent.click(screen.getByRole("button", { name: "放大这张图" }));
+  await tick();
+  const panel = screen.container.querySelector<HTMLElement>(".context-menu")!;
+  // 不再套右键那份固定宽
+  expect(panel.classList.contains("context-menu--compact")).toBe(true);
+  // 定的是右沿：贴卡片右边 400，不是从角标左边 330 往右画（那样会捅出卡外）
+  expect(panel.style.left).toBe("auto");
+  expect(panel.style.right).toBe(`${window.innerWidth - 400}px`);
+});
+
+it("右键那份菜单没被收宽带下去：照旧固定宽、从鼠标那个点起画", async () => {
+  const screen = await openFeed([card({})]);
+  await rightClickCard(screen);
+  const panel = screen.container.querySelector<HTMLElement>(".context-menu")!;
+  expect(panel.classList.contains("context-menu--compact")).toBe(false);
+  expect(panel.style.right).toBe("auto");
+  expect(panel.style.left).toBe("20px");
 });
 
 it("图片和视频的右键菜单都有放大那一级，紧跟在再次创作后面", async () => {

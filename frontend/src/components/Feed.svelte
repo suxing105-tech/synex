@@ -41,7 +41,7 @@
   import TextAssociateModal from "./TextAssociateModal.svelte";
   import CloneModal from "./CloneModal.svelte";
 import { cloneOpen, comparePair } from "../lib/clone";
-import { enqueueUpscale, upscaleFlatActions, upscaleGroups } from "../lib/upscale";
+import { enqueueUpscale, upscaleActions, upscaleGroups } from "../lib/upscale";
 import { hoverPlay } from "../lib/hover-play";
   import { textsApi } from "../lib/texts";
   import { FEED_SORT_OPTIONS, feedSort, setFeedSort } from "../lib/feed-sort";
@@ -151,7 +151,7 @@ import { hoverPlay } from "../lib/hover-play";
    * 替他挑一个等于替他担这个后果。所以只把两句话摆出来，点哪个算哪个。
    */
   let upscaleMenuOpen = $state(false);
-  let upscaleMenuX = $state(0);
+  let upscaleMenuRight = $state(0);
   let upscaleMenuY = $state(0);
   let upscaleMenuItems = $state<ContextMenuItem[]>([]);
 
@@ -173,9 +173,10 @@ import { hoverPlay } from "../lib/hover-play";
   /**
    * 卡片角标点开的两档：直接摊开，不再套一层父项。这一颗只管当前这一张卡，
    * 一共就两档，还先悬停开一级菜单，等于把同一个动作做两遍。
+   * 行名用短名（无损放大 / 细节放大）：这张卡就是它的上下文，再冠一次族别只是把菜单撑宽。
    */
   function upscaleFlatMenu(it: MediaFeedItem): ContextMenuItem[] {
-    return upscaleFlatActions(it.kind).map((action) => ({
+    return upscaleActions(it.kind).map((action) => ({
       label: action.label,
       hint: action.hint,
       onClick: () => {
@@ -185,9 +186,13 @@ import { hoverPlay } from "../lib/hover-play";
   }
 
   function openUpscaleMenu(e: MouseEvent | KeyboardEvent, it: MediaFeedItem) {
-    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const btn = e.currentTarget as HTMLElement;
+    const box = btn.getBoundingClientRect();
+    // 右沿对齐这张卡的右边（卡片没有左右内边距，所以也就是缩略图的右边）：
+    // 从角标的左边起画的话，菜单再窄也会往右捅出卡外，看着像贴错了东西。
+    const card = btn.closest(".media-card") as HTMLElement | null;
     upscaleMenuItems = upscaleFlatMenu(it);
-    upscaleMenuX = box.left;
+    upscaleMenuRight = (card ?? btn).getBoundingClientRect().right;
     upscaleMenuY = box.bottom + 4;
     upscaleMenuOpen = true;
   }
@@ -1596,7 +1601,7 @@ import { hoverPlay } from "../lib/hover-play";
 
 <ContextMenu bind:open={menuOpen} x={menuX} y={menuY} items={menuItems} />
 <ContextMenu bind:open={textMenuOpen} x={textMenuX} y={textMenuY} items={textMenuItems} />
-<ContextMenu bind:open={upscaleMenuOpen} x={upscaleMenuX} y={upscaleMenuY} items={upscaleMenuItems} />
+<ContextMenu bind:open={upscaleMenuOpen} y={upscaleMenuY} items={upscaleMenuItems} compact right={upscaleMenuRight} />
 
 {#if textDialog && textMenuTarget}
   <div class="text-dialog-backdrop" role="presentation">

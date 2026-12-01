@@ -20,7 +20,6 @@ import {
   enqueueUpscale,
   isUpscaleTemplate,
   upscaleActions,
-  upscaleFlatActions,
   upscaleGroups,
   upscaleMenuLabel,
   upscaleQueue,
@@ -100,21 +99,21 @@ it("两档只给图片和视频，音频连菜单都不出", () => {
   expect(lossless.hint).not.toBe(redraw.hint);
 });
 
-it("角标那一级摊开：两行的字自带是哪一族，右键那两级仍是短名", () => {
-  expect(upscaleFlatActions("image").map((one) => one.label)).toEqual(["图片无损放大", "图片细节放大"]);
-  expect(upscaleFlatActions("video").map((one) => one.label)).toEqual(["视频无损放大", "视频细节放大"]);
-  // 摊开只是换个写法：档位、hint、认模板用的 key 一个都不许变
-  const flat = upscaleFlatActions("image");
-  const nested = upscaleActions("image");
-  expect(flat.map((one) => one.mode)).toEqual(nested.map((one) => one.mode));
-  expect(flat.map((one) => one.hint)).toEqual(nested.map((one) => one.hint));
-  expect(flat.map((one) => one.bundledKey)).toEqual(nested.map((one) => one.bundledKey));
-  // 右键那两级由父项说明族别，子项用短名——两处的档位名必须是同一份
+it("两个入口同一份短名：都只写「无损放大 / 细节放大」，族别只在父项那一级说一次", () => {
+  // 苏醒 2026-12-01：右键那一级父项已写着「图片放大 / 视频放大」，角标那颗又长在具体那张卡上，
+  // 行名里重复族别只是把两行的菜单撑出一截空白。
+  expect(upscaleActions("image").map((one) => one.label)).toEqual(["无损放大", "细节放大"]);
+  expect(upscaleActions("video").map((one) => one.label)).toEqual(["无损放大", "细节放大"]);
+  // 字一样不影响它找对那两条工作流：认的是 key，两族各走各的
+  expect(upscaleActions("image").map((one) => one.bundledKey)).toEqual([
+    "seekx-upscale-image-lossless",
+    "seekx-upscale-image-redraw",
+  ]);
+  expect(upscaleActions("video").map((one) => one.bundledKey)).toEqual([
+    "seekx-upscale-video-lossless",
+    "seekx-upscale-video-redraw",
+  ]);
   expect(upscaleMenuLabel("video")).toBe("视频放大");
-  expect(nested.map((one) => one.label)).toEqual(["无损放大", "细节放大"]);
-  // 音频仍然一档都没有，摊开的那一级也不该凭空长出两行
-  expect(upscaleFlatActions("audio")).toEqual([]);
-  expect(upscaleFlatActions(undefined)).toEqual([]);
 });
 
 it("菜单那一级按族叫：图片放大 / 视频放大", () => {

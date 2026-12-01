@@ -3,19 +3,34 @@
   export type ContextMenuItem =
     | { kind?: "item"; label: string; danger?: boolean; active?: boolean; onClick?: () => void | Promise<void>; disabled?: boolean; children?: ContextMenuItem[]; hint?: string }
     | { kind: "sep" };
-  let { open = $bindable(), x, y, items }: { open: boolean; x: number; y: number; items: ContextMenuItem[] } = $props();
+  /**
+   * `right` 给的是「面板右沿要贴住的视口横坐标」，给了它就不再看 `x`；
+   * `compact` 让面板按内容收宽。这两个是给卡片角标那种两三项的小菜单用的，
+   * 其余菜单一个都不传，照旧固定宽、左上角定位。
+   */
+  let { open = $bindable(), x = 0, y, items, compact = false, right = undefined }:
+    { open: boolean; x?: number; y: number; items: ContextMenuItem[]; compact?: boolean; right?: number } = $props();
   let host: HTMLDivElement = $state()!;
-  let branches = $state<{ items: ContextMenuItem[]; x: number; y: number; label: string }[]>([]);
-  let panels = $derived([{ items, x, y }, ...branches]);
-  $effect(() => { open; x; y; items; branches = []; });
+  type Panel = { items: ContextMenuItem[]; x: number; y: number; label?: string; right?: number; compact?: boolean };
+  let branches = $state<Panel[]>([]);
+  let panels = $derived<Panel[]>([{ items, x, y, right, compact }, ...branches]);
+  $effect(() => { open; x; y; right; items; branches = []; });
   function close() { open = false; branches = []; }
-  function place(node: HTMLElement, position: { x: number; y: number }) {
-    function adjust(p: { x: number; y: number }) {
+  function place(node: HTMLElement, panel: Panel) {
+    function adjust(p: Panel) {
       const rect = node.getBoundingClientRect();
-      node.style.left = `${Math.max(4, Math.min(p.x, window.innerWidth - rect.width - 4))}px`;
+      if (p.right != null) {
+        // 定右沿而不是定左边：窄面板的宽是内容撑出来的，靠 left 定位就得先量宽度，
+        // 量到的还是上一帧那一下的值；直接交给浏览器算右沿，对齐卡片右边这件事就不会漂。
+        node.style.left = 'auto';
+        node.style.right = `${Math.max(4, window.innerWidth - Math.min(p.right, window.innerWidth - 4))}px`;
+      } else {
+        node.style.right = 'auto';
+        node.style.left = `${Math.max(4, Math.min(p.x, window.innerWidth - rect.width - 4))}px`;
+      }
       node.style.top = `${Math.max(4, Math.min(p.y, window.innerHeight - rect.height - 4))}px`;
     }
-    adjust(position);
+    adjust(panel);
     return { update: adjust };
   }
   function expand(it: ContextMenuItem, level: number, button: HTMLElement) {
@@ -49,7 +64,7 @@
 {#if open}
   <div bind:this={host}>
     {#each panels as panel, level (level)}
-      <div class="context-menu" role="menu" use:place={{ x: panel.x, y: panel.y }}>
+      <div class="context-menu" class:context-menu--compact={panel.compact} role="menu" use:place={panel}>
         {#each panel.items as it, i (i)}
           {#if it.kind === 'sep'}<div class="separator" role="separator"></div>
           {:else}
@@ -69,6 +84,9 @@
 {/if}
 <style>
   .context-menu { position: fixed; z-index: 100; width: 184px; max-width: calc(100vw - 8px); max-height: calc(100vh - 8px); overflow-y: auto; padding: var(--sp-1); border: 1px solid #3b3b40; border-radius: var(--r-1); background: #222225; box-shadow: 0 8px 28px #0007; font-size: var(--fs-xs); font-family: var(--font-sans); }
+  /* 卡片角标那种两三项的小菜单按内容收宽。固定 184 是给动辄七八项的右键菜单对齐用的，
+     摊在两行四字的菜单上，右半截全是空白（苏醒 2026-12-01 点名）。挂在它后面的同类选择器才赢得过上面那条。 */
+  .context-menu.context-menu--compact { width: max-content; }
   .ctx-item { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); width: 100%; padding: var(--sp-2) var(--sp-2); text-align: left; color: #e4e4e7; border: 0; border-radius: var(--r-1); background: transparent; cursor: pointer; }
   .ctx-item span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .ctx-item:hover, .ctx-item:focus-visible, .ctx-item[aria-expanded="true"] { background: #38383d; outline: none; }

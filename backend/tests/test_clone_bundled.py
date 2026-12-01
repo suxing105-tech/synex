@@ -1,4 +1,5 @@
-"""内置「再次创作」工作流：随包这九条（图片三条、视频三条、声音三种出声方式）能不能正确长进库里。
+"""内置工作流：随包这十三条（再次创作的九条——图片三条、视频三条、声音三种出声方式，
+另加一键放大的四条）能不能正确长进库里。
 
 只碰本地 SQLite 与随包资源，绝不连真机 ComfyUI——槽位固化在 JSON 里，
 首启不需要 object_info，这条本身就是要守住的性质。
@@ -35,8 +36,15 @@ VIDEO_V3_LABEL = "闪寻视频生成 H3 INT8"
 AUDIO_KEY = "qwen3-tts-voice-clone"
 DESIGN_KEY = "qwen3-tts-voice-design"
 CUSTOM_KEY = "qwen3-tts-custom-voice"
-ALL_KEYS = [IMAGE_KEY, MASK_KEY, OUTPAINT_KEY, VIDEO_KEY, VIDEO_V2_KEY, VIDEO_V3_KEY,
-            AUDIO_KEY, DESIGN_KEY, CUSTOM_KEY]
+# 一键放大那四条：没有提示词，素材进、成品出，只服务卡片上那颗「放大」，不进再次创作那份
+# 清单（前端认 bundled_key 的 seekx-upscale- 前缀，见 frontend/src/lib/upscale.ts）。
+UPSCALE_KEYS = ["seekx-upscale-image-lossless", "seekx-upscale-image-redraw",
+                "seekx-upscale-video-lossless", "seekx-upscale-video-redraw"]
+UPSCALE_LABELS = {"图片无损放大", "图片重绘放大", "视频无损放大", "视频重绘放大"}
+UPSCALE_PREFIX = "seekx-upscale-"
+CLONE_KEYS = [IMAGE_KEY, MASK_KEY, OUTPAINT_KEY, VIDEO_KEY, VIDEO_V2_KEY, VIDEO_V3_KEY,
+              AUDIO_KEY, DESIGN_KEY, CUSTOM_KEY]
+ALL_KEYS = CLONE_KEYS + UPSCALE_KEYS
 AUDIO_LABELS = {"闪寻参考音色", "闪寻音色描述", "闪寻指定音色"}
 # 2026-11-16 苏醒：三族并列时统一带「生成」，只写「闪寻图片」读着像左边那排的类型筛选。
 IMAGE_LABEL = "闪寻图片生成"
@@ -74,6 +82,11 @@ def _fake_entry(key="fake-workflow", label="假工作流", prompt="换我试试"
         "key": key, "label": label, "media_kind": media_kind,
         "slots": detect_slots(workflow)["slots"], "workflow": workflow, "_file": key + ".json",
     }
+
+
+def clone_rows(rows):
+    """再次创作的那几条：放大那四条不算一族配方，族别计数时先把它们摘出去。"""
+    return [r for r in rows if not str(r.get("bundled_key") or "").startswith(UPSCALE_PREFIX)]
 
 
 def _row_of_key(pool, key):
@@ -116,6 +129,12 @@ def test_ships_one_workflow_per_family():
     assert by_key[VIDEO_KEY].get("prefer_active") is None, "老那条不抢，别每次启动都翻案"
     assert {by_key[k]["media_kind"] for k in (AUDIO_KEY, DESIGN_KEY, CUSTOM_KEY)} == {"audio"}
     assert {by_key[k]["label"] for k in (AUDIO_KEY, DESIGN_KEY, CUSTOM_KEY)} == AUDIO_LABELS
+    # 一键放大那四条：图片、视频各一条无损、一条重绘，都没有提示词
+    assert {by_key[k]["media_kind"] for k in UPSCALE_KEYS[:2]} == {"image"}
+    assert {by_key[k]["media_kind"] for k in UPSCALE_KEYS[2:]} == {"video"}
+    assert {by_key[k]["label"] for k in UPSCALE_KEYS} == UPSCALE_LABELS
+    assert all(by_key[k].get("prefer_active") is None for k in UPSCALE_KEYS), \
+        "放大那四条不许顶掉任何一族的当前"
 
 
 def test_shipped_audio_workflow_is_the_trimmed_voice_clone_branch():
@@ -236,7 +255,9 @@ def test_shipped_slots_point_at_real_nodes():
     """内置 JSON 是生成出来的，槽位指到不存在的节点要在这里被拦住。"""
     for entry in clone_bundled.entries():
         nodes, slots = clone_bundled._prepare(entry)
-        assert [s for s in slots if s.get("kind") == "prompt"], entry["key"]
+        # 内置条目至少得有一处交得进东西：有文字位，或者（一键放大那四条）有参考素材位
+        assert [s for s in slots if s.get("kind") == "prompt"] or \
+            [s for s in slots if s.get("kind") in clone_templates.REFERENCE_KINDS], entry["key"]
         for slot in slots:
             assert str(slot.get("node")) in nodes, (entry["key"], slot)
 
@@ -281,7 +302,7 @@ def test_fresh_install_seeds_every_family(seeded):
     rows = clone_templates.list_templates()
     assert {r["name"] for r in rows} == (
         {IMAGE_LABEL, MASK_LABEL, OUTPAINT_LABEL, VIDEO_LABEL, VIDEO_V2_LABEL, VIDEO_V3_LABEL}
-        | AUDIO_LABELS)
+        | AUDIO_LABELS | UPSCALE_LABELS)
     assert all(r["is_builtin"] for r in rows)
     assert {r["media_kind"] for r in rows} == {"image", "video", "audio"}
     # 每族各自一个「当前」：声音三条也只能有一条是当前，弹窗开出来才有唯一默认
@@ -294,7 +315,7 @@ def test_fresh_install_seeds_every_family(seeded):
 def test_the_mask_template_is_seeded_but_not_the_default(seeded):
     """多一条图片工作流可以，但默认那条不能换：老用户点开「再次创作」认的是闪寻图片生成。"""
     rows = {r["name"]: r for r in clone_templates.list_templates()}
-    image = [r for r in rows.values() if r["media_kind"] == "image"]
+    image = clone_rows([r for r in rows.values() if r["media_kind"] == "image"])
     assert len(image) == 3
     assert [r["name"] for r in image if r["is_active"]] == [IMAGE_LABEL]
     mask = rows[MASK_LABEL]
@@ -309,7 +330,8 @@ def test_the_newest_video_template_takes_the_crown(seeded):
     换的是「默认」，不是「只有一条能选」——老那两条正文一字没动，
     用它们攒下来的配方还在，谁想回去在切换工作流里点一下就行。
     """
-    video = [r for r in clone_templates.list_templates() if r["media_kind"] == "video"]
+    video = clone_rows([r for r in clone_templates.list_templates()
+                        if r["media_kind"] == "video"])
     assert len(video) == 3
     assert [r["bundled_key"] for r in video if r["is_active"]] == [VIDEO_V3_KEY]
     assert {r["bundled_key"] for r in video if not r["is_active"]} == {VIDEO_KEY, VIDEO_V2_KEY}
@@ -606,7 +628,7 @@ def test_a_same_named_template_is_adopted_not_duplicated(tmp_path: Path, monkeyp
     assert result["adopted"] == [VIDEO_KEY]
     assert result["renamed"] == [VIDEO_KEY], "老名字顺势改成现在这个名字"
     rows = clone_templates.list_templates()
-    assert len(rows) == len(ALL_KEYS), "认领一条 + 装上另外四条"
+    assert len(rows) == len(ALL_KEYS), "认领一条 + 装上另外十二条"
     adopted = [r for r in rows if r["bundled_key"] == VIDEO_KEY][0]
     assert adopted["id"] == created["id"] and adopted["is_builtin"] is True
     assert adopted["name"] == VIDEO_LABEL
@@ -713,7 +735,7 @@ def test_deleting_the_active_one_promotes_a_sibling(seeded):
     clone_templates.delete_template(target["id"])
     rows = clone_templates.list_templates()
     video = [r for r in rows if r["media_kind"] == "video"]
-    assert [r["bundled_key"] for r in video if r["is_active"]] == [VIDEO_KEY], \
+    assert [r["bundled_key"] for r in clone_rows(video) if r["is_active"]] == [VIDEO_KEY], \
         "当前那条删了，顶上来的是同族留下的那一条，且只有这一条"
     # 图片族有两条（闪寻图片生成 + 闪寻局部编辑），删的是视频：图片族的当前不许跟着动
     image = [r for r in rows if r["media_kind"] == "image"]
@@ -723,7 +745,7 @@ def test_deleting_the_active_one_promotes_a_sibling(seeded):
     assert len(audio) == 3, "删掉视频不会牵连声音那三条"
     # 视频族整个空了才是真的没这一族：这时候族别从菜单里消失。
     # 删的是当前那条，顶上来的已经接着是 active，所以按「还剩几条」删，不按「未选中」筛。
-    assert len(video) == 2, "视频族三条，删掉当前还剩这两条"
+    assert len(clone_rows(video)) == 2, "视频族再次创作那三条，删掉当前还剩这两条"
     # 视频族整个空了才是真的没这一族：这时候族别从菜单里消失。
     # 一条条删光——中途每删掉「当前」，同族又会顶一条上来，族别一直还在。
     for row in video:
@@ -818,7 +840,7 @@ def test_switch_off_keeps_a_fresh_db_empty(tmp_path: Path, monkeypatch):
 
 
 def test_api_reports_builtin_templates(seeded):
-    """清单接口把九条都报出来，并把「这六颗画进画板」原样送到前端。
+    """清单接口把十三条都报出来，并把「这六颗画进画板」原样送到前端。
 
     后面那半句是接口层面的接缝：扩图画板只认接口给的 ui 键，库里存着、接口却把它过滤掉，
     前端就永远摆不出画板（和「槽位约定字段不许在往返里丢掉」是同一条尺）。
@@ -827,7 +849,7 @@ def test_api_reports_builtin_templates(seeded):
         items = client.get("/api/clone/templates").json()["items"]
     assert {i["name"] for i in items} == (
         {IMAGE_LABEL, MASK_LABEL, OUTPAINT_LABEL, VIDEO_LABEL, VIDEO_V2_LABEL, VIDEO_V3_LABEL}
-        | AUDIO_LABELS)
+        | AUDIO_LABELS | UPSCALE_LABELS)
     assert all(i["is_builtin"] for i in items)
     assert {i["media_kind"] for i in items} == {"image", "video", "audio"}
     board = [i for i in items if i["name"] == OUTPAINT_LABEL][0]

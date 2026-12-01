@@ -1,0 +1,62 @@
+{
+  "key": "seekx-upscale-image-lossless",
+  "label": "图片无损放大",
+  "media_kind": "image",
+  "no_prompt": true,
+  "notes": "RTX Video Super Resolution 逐张超分，2 倍，不进模型：快，而且不改画面内容。倍数写死在 1 号节点的 resize_type.scale。",
+  "slots": [
+    {
+      "kind": "image",
+      "node": "3",
+      "input": "image",
+      "label": "加载图像"
+    }
+  ],
+  "source": "F:/常用/放大工作流/图片放大/图片无损放大.json",
+  "workflow": {
+    "1": {
+      "inputs": {
+        "resize_type": "scale by multiplier",
+        "resize_type.scale": 2,
+        "quality": "ULTRA",
+        "images": [
+          "3",
+          0
+        ]
+      },
+      "class_type": "RTXVideoSuperResolution",
+      "_meta": {
+        "title": "RTX Video Super Resolution",
+        "cnr_id": "comfyui_nvidia_rtx_nodes",
+        "aux_id": "Comfy-Org/Nvidia_RTX_Nodes_ComfyUI",
+        "ver": "892515e3eb9a4920a131a502a047e47adca9eb0d"
+      }
+    },
+    "3": {
+      "inputs": {
+        "image": "角色资产_00003_.png"
+      },
+      "class_type": "LoadImage",
+      "_meta": {
+        "title": "加载图像",
+        "cnr_id": "comfy-core",
+        "ver": "0.18.1"
+      }
+    },
+    "4": {
+      "inputs": {
+        "filename_prefix": "SeekX_Upscale",
+        "images": [
+          "1",
+          0
+        ]
+      },
+      "class_type": "SaveImage",
+      "_meta": {
+        "title": "保存图像",
+        "cnr_id": "comfy-core",
+        "ver": "0.18.1"
+      }
+    }
+  }
+}

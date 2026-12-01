@@ -440,7 +440,9 @@ def _prepare(item: dict) -> tuple[dict, list[dict]]:
     """解析工作流并按内置槽位对齐；对不上就抛——内置文件坏了要吵，不能悄悄降级。"""
     nodes = parse_workflow(item["workflow"])
     slots = normalize_slots(item["slots"], nodes)
-    if not [s for s in slots if s.get("kind") == "prompt"]:
+    # 「素材进、成品出」的那几条（一键放大）本来就没有文字位，随包文件自己点名 no_prompt 才放行。
+    # 其余内置条目仍然必须有提示词槽：少了它，再次创作弹窗里连一个能写字的地方都没有。
+    if not [s for s in slots if s.get("kind") == "prompt"] and not item.get("no_prompt"):
         raise ValueError(f"内置工作流 {item.get('_file', item.get('key'))} 没有提示词槽位")
     return nodes, slots
 

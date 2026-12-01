@@ -206,9 +206,10 @@ def plan_request(*, template_id: int, references: list[dict], controls: dict | N
     for key in (slot_prompts or {}):
         if key not in prompt_keys:
             raise ValueError(f"{key} 不是这份工作流的文字位，关掉弹窗重开一次试试。")
-    if prompt is not None and not prompt.strip():
-        # 空提示词只有在工作流自己把「留空」当成一个模式时才合法——局部重绘那条就是
-        # 留空走移除、填写走重绘。别的工作流留空是整条链没有文本，出张没人要的图而已。
+    if prompt is not None and not prompt.strip() and prompt_keys:
+        # 空提示词只有两种情况合法：①工作流自己把「留空」当成一个模式——局部重绘那条就是
+        # 留空走移除、填写走重绘；②它压根没有文字位（prompt_keys 空，一键放大那四条：
+        # 素材进、成品出，本来就没话可写）。其余工作流留空是整条链没有文本，出张没人要的图而已。
         if not any(str(s.get("kind")) == "prompt" and s.get("allow_empty") for s in slots):
             raise ValueError("写一句提示词再生成。")
     return template, mode

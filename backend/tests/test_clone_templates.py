@@ -238,10 +238,19 @@ def test_normalize_slots_rejects_bogus_bindings():
             ct.normalize_slots(bad, nodes)
 
 
-def test_normalize_slots_requires_a_prompt_slot():
+def test_normalize_slots_needs_something_to_write_into():
+    """槽位表里既没有文字位也没有参考素材位 → 这份工作流交不进任何东西，拒。
+
+    只有一格参考位的那一条是合法的：一键放大那类「加载器 → 超分/重绘 → 保存」的工作流
+    本来就没有文字位，硬要它绑一个提示词槽才是把人往错的地方指。
+    """
     with pytest.raises(ValueError) as exc:
-        ct.normalize_slots([{"kind": "image", "node": "543", "input": "image"}], sample_nodes())
-    assert "提示词" in str(exc.value)
+        ct.normalize_slots([{"kind": "select", "node": "13", "input": "aspect_ratio",
+                             "options": ["1:1", "16:9"]}], sample_nodes())
+    assert "提示词" in str(exc.value) and "参考素材位" in str(exc.value)
+    assert [s["kind"] for s in
+            ct.normalize_slots([{"kind": "image", "node": "543", "input": "image"}],
+                               sample_nodes())] == ["image"]
 
 
 def test_normalize_slots_keeps_labels_and_dedupes():

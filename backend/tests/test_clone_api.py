@@ -262,11 +262,18 @@ def test_duplicate_name_is_conflict_on_create_and_rename(client):
 def test_bad_bodies_are_rejected_with_readable_chinese(client):
     assert create(client, "").status_code == 422
     assert create(client, "坏工作流", workflow=UI_WORKFLOW).status_code == 422
-    res = create(client, "缺提示词", slots=[{"kind": "image", "node": "543", "input": "image"}])
+    res = create(client, "交不进东西", slots=[])
     assert res.status_code == 400 and "提示词" in res.json()["detail"]
     assert client.patch("/api/clone/templates/4242", json={"name": "不存在"}).status_code == 404
     assert client.delete("/api/clone/templates/4242").status_code == 404
     assert client.get("/api/clone/templates/4242/workflow").status_code == 404
+
+
+def test_a_reference_only_template_is_allowed(client):
+    """只有一格参考位的工作流收得下来：一键放大那四条就是这副长相——素材进、成品出，本来没话可写。"""
+    created = create(client, "只交素材", slots=[{"kind": "image", "node": "543", "input": "image"}])
+    assert created.status_code == 201, created.json()
+    assert created.json()["prompt_count"] == 0 and created.json()["reference_count"] == 1
 
 
 def test_active_flag_stays_exclusive(client):

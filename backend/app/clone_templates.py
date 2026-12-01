@@ -1212,7 +1212,9 @@ def reference_kind_for(class_type: Any) -> str:
         return "image"
     if lowered.startswith("loadaudio"):
         return "audio"
-    if lowered.startswith("vhs_loadvideo"):
+    if lowered.startswith("vhs_loadvideo") or lowered.startswith("loadvideo"):
+        # comfy-core 0.44 起自带的 LoadVideo 也是视频加载器，吃参考视频位；
+        # 它的输入叫 file（不是 video），所以靠 reference_input_key 回落认唯一字符串输入
         return "video"
     return ""
 
@@ -1582,8 +1584,13 @@ def normalize_slots(raw: Any, nodes: dict) -> list[dict]:
             continue
         seen.add(key_id)
         out.append(slot)
-    if not any(s["kind"] == "prompt" for s in out):
-        raise ValueError("这份工作流里没有可写入提示词的文本输入，去设置里手动绑一个提示词槽。")
+    if not any(s["kind"] == "prompt" for s in out) \
+            and not any(s["kind"] in REFERENCE_KINDS for s in out):
+        # 「素材进、成品出」的那一类（一键放大：加载器 → 超分/重绘 → 保存）本来就没有文字位，
+        # 只要有一个参考素材位就交得进东西，合法。两样都没有的那份才是真没法用——
+        # 那种工作流导入进来只能干看着，所以照旧吵，并且要说清缺的是哪两样。
+        raise ValueError("这份工作流既没有可写入提示词的文本输入，也没有参考素材位，"
+                         "图库往它里面交不进任何东西。")
     return out
 
 

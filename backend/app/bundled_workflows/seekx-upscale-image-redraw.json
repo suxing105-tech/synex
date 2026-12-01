@@ -1,0 +1,211 @@
+{
+  "key": "seekx-upscale-image-redraw",
+  "label": "图片重绘放大",
+  "media_kind": "image",
+  "no_prompt": true,
+  "notes": "SeedVR2 重绘放大：先 lanczos 放大 2 倍，再让模型补一次细节（1 步采样）。比无损那条慢，细节会变，人脸、手指与画面里的文字都可能被改写。原工作流里那台 rgthree 对比预览已删掉——它只是预览，还多背一个第三方依赖。",
+  "slots": [
+    {
+      "kind": "image",
+      "node": "12",
+      "input": "image",
+      "label": "加载图像"
+    }
+  ],
+  "source": "F:/常用/放大工作流/图片放大/图片重绘放大.json（已删 49 号 rgthree 对比预览，前缀改成 SeekX_Upscale_HD）",
+  "workflow": {
+    "12": {
+      "inputs": {
+        "image": "11.png"
+      },
+      "class_type": "LoadImage",
+      "_meta": {
+        "title": "加载图像",
+        "cnr_id": "comfy-core",
+        "ver": "0.3.50"
+      }
+    },
+    "32": {
+      "inputs": {
+        "unet_name": "Seedvr2\\seedvr2_7b_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      },
+      "class_type": "UNETLoader",
+      "_meta": {
+        "title": "UNet加载器",
+        "cnr_id": "comfy-core",
+        "ver": "0.27.0"
+      }
+    },
+    "33": {
+      "inputs": {
+        "vae_name": "Seedvr2\\seedvr2_ema_vae_fp16.safetensors"
+      },
+      "class_type": "VAELoader",
+      "_meta": {
+        "title": "加载VAE",
+        "cnr_id": "comfy-core",
+        "ver": "0.27.0"
+      }
+    },
+    "34": {
+      "inputs": {
+        "tile_size": 512,
+        "overlap": 128,
+        "temporal_size": 4096,
+        "temporal_overlap": 8,
+        "pixels": [
+          "39",
+          0
+        ],
+        "vae": [
+          "33",
+          0
+        ]
+      },
+      "class_type": "VAEEncodeTiled",
+      "_meta": {
+        "title": "VAE编码（分块）",
+        "cnr_id": "comfy-core",
+        "ver": "0.27.0"
+      }
+    },
+    "35": {
+      "inputs": {
+        "model": [
+          "32",
+          0
+        ],
+        "vae_conditioning": [
+          "34",
+          0
+        ]
+      },
+      "class_type": "SeedVR2Conditioning",
+      "_meta": {
+        "title": "应用 SeedVR2 条件",
+        "cnr_id": "comfy-core",
+        "ver": "0.27.0"
+      }
+    },
+    "36": {
+      "inputs": {
+        "resize_type": "scale by multiplier",
+        "resize_type.multiplier": 2,
+        "scale_method": "lanczos",
+        "input": [
+          "12",
+          0
+        ]
+      },
+      "class_type": "ResizeImageMaskNode",
+      "_meta": {
+        "title": "调整图像/掩码大小",
+        "cnr_id": "comfy-core",
+        "ver": "0.27.0"
+      }
+    },
+    "39": {
+      "inputs": {
+        "resized_images": [
+          "36",
+          0
+        ]
+      },
+      "class_type": "SeedVR2Preprocess",
+      "_meta": {
+        "title": "预处理 SeedVR2 输入",
+        "cnr_id": "comfy-core",
+        "ver": "0.27.0"
+      }
+    },
+    "40": {
+      "inputs": {
+        "seed": 9527,
+        "steps": 1,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "32",
+          0
+        ],
+        "positive": [
+          "35",
+          0
+        ],
+        "negative": [
+          "35",
+          1
+        ],
+        "latent_image": [
+          "34",
+          0
+        ]
+      },
+      "class_type": "KSampler",
+      "_meta": {
+        "title": "K采样器",
+        "cnr_id": "comfy-core",
+        "ver": "0.27.0"
+      }
+    },
+    "43": {
+      "inputs": {
+        "tile_size": 512,
+        "overlap": 128,
+        "temporal_size": 4096,
+        "temporal_overlap": 8,
+        "samples": [
+          "40",
+          0
+        ],
+        "vae": [
+          "33",
+          0
+        ]
+      },
+      "class_type": "VAEDecodeTiled",
+      "_meta": {
+        "title": "VAE解码（分块）",
+        "cnr_id": "comfy-core",
+        "ver": "0.27.0"
+      }
+    },
+    "44": {
+      "inputs": {
+        "color_correction_method": "wavelet",
+        "images": [
+          "43",
+          0
+        ],
+        "original_resized_images": [
+          "36",
+          0
+        ]
+      },
+      "class_type": "SeedVR2PostProcessing",
+      "_meta": {
+        "title": "后处理 SeedVR2 输出",
+        "cnr_id": "comfy-core",
+        "ver": "0.27.0"
+      }
+    },
+    "45": {
+      "inputs": {
+        "filename_prefix": "SeekX_Upscale_HD",
+        "images": [
+          "44",
+          0
+        ]
+      },
+      "class_type": "SaveImage",
+      "_meta": {
+        "title": "保存图像",
+        "cnr_id": "comfy-core",
+        "ver": "0.41.0"
+      }
+    }
+  }
+}

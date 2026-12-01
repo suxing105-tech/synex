@@ -234,7 +234,11 @@ def test_the_outpaint_template_is_seeded_but_never_the_default(seeded):
     把名字改成排在它前面（例如 qwen-image-outpaint）就会悄悄换掉新装用户默认那条，
     而这条测试正是那笔改名的刹车。老库（已经有当前）走的是另一条路，不受影响。
     """
-    rows = [r for r in clone_templates.list_templates() if r["media_kind"] == "image"]
+    # 一键放大那两条图片工作流也在这族里，但它们不是再次创作的配方，先摘出去
+    # （key 以 seekx-upscale- 开头，排在 qwen- 之后，本来也当不成「当前」）
+    rows = [r for r in clone_templates.list_templates()
+            if r["media_kind"] == "image"
+            and not str(r["bundled_key"] or "").startswith("seekx-upscale-")]
     assert {r["bundled_key"] for r in rows} == {
         "qwen-multi-image-edit", "qwen-single-mask-edit", OUTPAINT_KEY}
     assert [r["name"] for r in rows if r["is_active"]] == ["闪寻图片生成"]

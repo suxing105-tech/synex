@@ -1,0 +1,183 @@
+{
+  "key": "seekx-upscale-video-redraw",
+  "label": "视频重绘放大",
+  "media_kind": "video",
+  "no_prompt": true,
+  "notes": "RelayVSR 逐帧重绘放大：comfy-core 的 LoadVideo 载入，GetVideoComponents 拆出帧与音轨，VSRDecode 出帧后 SaveVideo 存片。比无损那条慢，细节会变。",
+  "slots": [
+    {
+      "kind": "video",
+      "node": "1",
+      "input": "file",
+      "label": "加载视频"
+    }
+  ],
+  "source": "F:/常用/放大工作流/视频放大/视频重绘放大.json",
+  "workflow": {
+    "1": {
+      "inputs": {
+        "file": "MIniMaxH3-原视频i2v_00024-audio.mp4"
+      },
+      "class_type": "LoadVideo",
+      "_meta": {
+        "title": "加载视频",
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0"
+      }
+    },
+    "2": {
+      "inputs": {
+        "video": [
+          "1",
+          0
+        ]
+      },
+      "class_type": "GetVideoComponents",
+      "_meta": {
+        "title": "获取视频元素",
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0"
+      }
+    },
+    "4": {
+      "inputs": {
+        "unet_name": "RelayVSR\\relayvsr_x2_lightx2v_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      },
+      "class_type": "UNETLoader",
+      "_meta": {
+        "title": "UNet加载器",
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0"
+      }
+    },
+    "5": {
+      "inputs": {
+        "model": [
+          "4",
+          0
+        ],
+        "images": [
+          "2",
+          0
+        ]
+      },
+      "class_type": "RelayVSRConditioning",
+      "_meta": {
+        "title": "RelayVSRConditioning",
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0"
+      }
+    },
+    "6": {
+      "inputs": {
+        "seed": 0,
+        "steps": 1,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "4",
+          0
+        ],
+        "positive": [
+          "5",
+          0
+        ],
+        "negative": [
+          "5",
+          0
+        ],
+        "latent_image": [
+          "5",
+          1
+        ]
+      },
+      "class_type": "KSampler",
+      "_meta": {
+        "title": "K采样器",
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0"
+      }
+    },
+    "7": {
+      "inputs": {
+        "vae_name": "RelayVSR\\relayvsr_flash_vae_x2_fp32.safetensors"
+      },
+      "class_type": "VAELoader",
+      "_meta": {
+        "title": "加载VAE",
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0"
+      }
+    },
+    "104": {
+      "inputs": {
+        "detail": 1,
+        "vae": [
+          "7",
+          0
+        ],
+        "samples": [
+          "6",
+          0
+        ],
+        "images": [
+          "2",
+          0
+        ]
+      },
+      "class_type": "VSRDecode",
+      "_meta": {
+        "title": "VSR Decode",
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0"
+      }
+    },
+    "105": {
+      "inputs": {
+        "fps": [
+          "2",
+          2
+        ],
+        "bit_depth": "auto",
+        "color_space": "sRGB",
+        "chroma_subsampling": "auto",
+        "codec": "none",
+        "images": [
+          "104",
+          0
+        ],
+        "audio": [
+          "2",
+          1
+        ]
+      },
+      "class_type": "CreateVideo",
+      "_meta": {
+        "title": "创建视频",
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0"
+      }
+    },
+    "106": {
+      "inputs": {
+        "filename_prefix": "SeekX_Upscale/video_relay",
+        "format": "auto",
+        "format.codec": "auto",
+        "codec": "auto",
+        "video": [
+          "105",
+          0
+        ]
+      },
+      "class_type": "SaveVideo",
+      "_meta": {
+        "title": "保存视频",
+        "cnr_id": "comfy-core",
+        "ver": "0.44.0"
+      }
+    }
+  }
+}

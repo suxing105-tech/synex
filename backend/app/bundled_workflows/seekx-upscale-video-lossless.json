@@ -1,0 +1,98 @@
+{
+  "key": "seekx-upscale-video-lossless",
+  "label": "视频无损放大",
+  "media_kind": "video",
+  "no_prompt": true,
+  "notes": "整段片子逐帧走 RTX 超分，2 倍，不进模型；音轨由 VHS_VideoCombine 从原片带回。倍数写死在 6 号节点的 resize_type.scale。",
+  "slots": [
+    {
+      "kind": "video",
+      "node": "2",
+      "input": "video",
+      "label": "Load Video (Upload) 🎥🅥🅗🅢"
+    }
+  ],
+  "source": "F:/常用/放大工作流/视频放大/视频无损放大.json",
+  "workflow": {
+    "2": {
+      "inputs": {
+        "video": "一采_00035-audio.mp4",
+        "force_rate": 0,
+        "custom_width": 0,
+        "custom_height": 0,
+        "frame_load_cap": 0,
+        "skip_first_frames": 0,
+        "select_every_nth": 1,
+        "format": "AnimateDiff"
+      },
+      "class_type": "VHS_LoadVideo",
+      "_meta": {
+        "title": "Load Video (Upload) 🎥🅥🅗🅢",
+        "cnr_id": "comfyui-videohelpersuite",
+        "ver": "1.7.9"
+      }
+    },
+    "3": {
+      "inputs": {
+        "frame_rate": [
+          "4",
+          0
+        ],
+        "loop_count": 0,
+        "filename_prefix": "SeekX_Upscale/video_rtx",
+        "format": "video/h264-mp4",
+        "pix_fmt": "yuv420p",
+        "crf": 19,
+        "save_metadata": true,
+        "trim_to_audio": false,
+        "pingpong": false,
+        "save_output": true,
+        "images": [
+          "6",
+          0
+        ],
+        "audio": [
+          "2",
+          2
+        ]
+      },
+      "class_type": "VHS_VideoCombine",
+      "_meta": {
+        "title": "Video Combine 🎥🅥🅗🅢",
+        "cnr_id": "comfyui-videohelpersuite",
+        "ver": "1.7.9"
+      }
+    },
+    "4": {
+      "inputs": {
+        "video_info": [
+          "2",
+          3
+        ]
+      },
+      "class_type": "VHS_VideoInfo",
+      "_meta": {
+        "title": "Video Info 🎥🅥🅗🅢",
+        "cnr_id": "comfyui-videohelpersuite",
+        "ver": "1.7.9"
+      }
+    },
+    "6": {
+      "inputs": {
+        "resize_type": "scale by multiplier",
+        "resize_type.scale": 2,
+        "quality": "ULTRA",
+        "images": [
+          "2",
+          0
+        ]
+      },
+      "class_type": "RTXVideoSuperResolution",
+      "_meta": {
+        "title": "RTX Video Super Resolution",
+        "cnr_id": "comfyui_nvidia_rtx_nodes",
+        "ver": "0.2.1"
+      }
+    }
+  }
+}

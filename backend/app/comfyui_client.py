@@ -250,7 +250,9 @@ class ComfyUIClient:
 
     async def interrupt(self) -> bool:
         try:
-            await self._call("POST", "/interrupt", action="中止生成", json_body={})
+            # as_json=False：ComfyUI 这两个开关接口都只回 ``web.Response(status=200)``，
+            # 一个字节都没有。按 JSON 解析会把「已经生效」判成失败（真机实测：/free 回 200 空 body）。
+            await self._call("POST", "/interrupt", action="中止生成", json_body={}, as_json=False)
         except ComfyUIError:
             return False
         return True
@@ -269,6 +271,7 @@ class ComfyUIClient:
             await self._call(
                 "POST", "/free", action="释放显存",
                 json_body={"unload_models": unload_models, "free_memory": free_memory},
+                as_json=False,  # 同上：200 + 空 body
             )
         except ComfyUIError:
             return False

@@ -545,12 +545,16 @@ def test_scan_skips_scanning_when_already_connected(client, monkeypatch):
 
 
 async def test_free_vram_sends_both_flags():
-    """``/free`` 两个开关都要给 True：只交模型不还显存，等于没清。"""
+    """``/free`` 两个开关都要给 True：只交模型不还显存，等于没清。
+
+    应答照真机给：ComfyUI 这个接口回的是 ``web.Response(status=200)``——200 但一个字节都没有
+    （真机实测撞过一次，按 JSON 解析就把「已经清成了」报成失败）。
+    """
     seen: list[dict] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append({"method": request.method, "path": request.url.path, "body": json.loads(request.content)})
-        return httpx.Response(200, json={})
+        return httpx.Response(200)
 
     client = ComfyUIClient("http://127.0.0.1:8188", transport=httpx.MockTransport(handler))
     try:

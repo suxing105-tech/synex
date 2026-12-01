@@ -3,21 +3,33 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/svelte";
 import { get } from "svelte/store";
 import TextReaderHarness from "./fixtures/TextReaderHarness.svelte";
 import { textsApi } from "../lib/texts";
-import { closeTextReader, feedItems, openTextReader, readerItem, readerTerm, selectedText } from "../lib/stores";
+import { closeTextReader, feedItems, openTextReader, query, readerItem, readerTerm, selectedText } from "../lib/stores";
 import type { ItemSummary, TextFeedItem } from "../lib/types";
 
+/**
+ * stores.ts 给 folderId / scope / query / tag / kindFilter / feedSort 挂了六个防抖订阅，
+ * 导入这个文件时它们各立刻触发一次，200ms 后 refreshFeed() 拿 itemsApi.list 的结果覆盖 feedItems。
+ * 哪个用例正好跑在那 200ms 上，它在 beforeEach 里摆好的两篇就会被换成空表：翻页序列
+ * (feedItems.filter(isTextItem)) 一空，← / → 按下去不动也不报错，页码退成「不在当前列表」
+ * ——CI 上连续两次红掉的那条就是这个（本机跑不出，因为那 200ms 落在了别处）。
+ * 所以流里必须回同样两篇，这次覆盖才没有破坏力；seed 只有下面这一个来源。
+ */
+const { seedTextCard } = vi.hoisted(() => ({
+  seedTextCard: (id: number) => ({
+    item_type: "text", id, filename: `${id}.md`, path: `C:/demo/${id}.md`,
+    kind: "text", mtime: 1, tags: [] as string[], format: "md", excerpt: `摘录 ${id}`,
+  }),
+}));
 vi.mock("../lib/api", () => ({
-  itemsApi: { list: vi.fn(async () => ({ items: [], total: 0, counts: { image: 0, video: 0, audio: 0, text: 0 } })) },
+  itemsApi: { list: vi.fn(async () => ({ items: [seedTextCard(1), seedTextCard(2)], total: 2, counts: { image: 0, video: 0, audio: 0, text: 2 } })) },
   imagesApi: { list: vi.fn(async () => ({ items: [], total: 0 })), detail: vi.fn(), presence: vi.fn(), remove: vi.fn(), rename: vi.fn() },
   foldersApi: { tree: vi.fn(async () => []) },
   statsApi: { get: vi.fn(async () => ({ total_images: 0, total_videos: 0, total_audio: 0, total_texts: 0, folders: 0 })) },
   scanApi: { progress: vi.fn() }, comfyuiApi: {}, videosApi: { open: vi.fn(async () => ({ ok: true })) }, audioApi: { open: vi.fn() },
 }));
 
-const card = (id: number): TextFeedItem => ({
-  item_type: "text", id, filename: `${id}.md`, path: `C:/demo/${id}.md`, kind: "text",
-  mtime: 1, tags: [], format: "md", excerpt: `摘录 ${id}`,
-});
+// 与 mock 里的 itemsApi.list 同一个 seed（见上面注释）：流里和用例里永远是同两篇
+const card = (id: number): TextFeedItem => seedTextCard(id) as TextFeedItem;
 const detail = (id: number, body = `# 标题 ${id}\n\n正文段落 ${id}。`) => ({
   ...card(id), created: 1, opened: 1, missing: false, error: "",
   body, version: "v1", encoding: "utf-8", newline: "LF", bom: false, readonly: false, needs_encoding: false,
@@ -31,7 +43,7 @@ beforeEach(() => {
 afterEach(async () => {
   cleanup(); vi.restoreAllMocks();
   await closeTextReader();
-  readerItem.set(null); readerTerm.set(""); selectedText.set(null); feedItems.set([]);
+  query.set(""); readerItem.set(null); readerTerm.set(""); selectedText.set(null); feedItems.set([]);
 });
 
 it("阅读态：顶栏返回 + 底栏页码 + 只读没有输入框", async () => {
@@ -81,6 +93,19 @@ it("键盘 ← / → 翻文本，但在输入框里时不抢光标", async () =>
   openTextReader(card(1), "");
   const ui = render(TextReaderHarness);
   await ui.findByText(/正文段落 1/);
+  await fireEvent.keyDown(window, { key: "ArrowRight" });
+  await ui.findByText(/正文段落 2/);
+  expect(get(readerItem)?.id).toBe(2);
+});
+
+// 运行期搜索框一动就会走这条防抖重拉（和开屏那一次同一条路径）。
+// 重拉之后翻页序列必须还在：序列一空，← / → 就是「按了没反应」，而且不报错。
+it("自动重拉之后← / →仍翻得动（翻页序列不许被换空）", async () => {
+  openTextReader(card(1), "");
+  const ui = render(TextReaderHarness);
+  await ui.findByText(/正文段落 1/);
+  query.set("段落");
+  await new Promise((resolve) => setTimeout(resolve, 260));
   await fireEvent.keyDown(window, { key: "ArrowRight" });
   await ui.findByText(/正文段落 2/);
   expect(get(readerItem)?.id).toBe(2);

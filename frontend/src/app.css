@@ -454,22 +454,28 @@ html {
   text-overflow: ellipsis;
 }
 
-/* 「再次创作」角标：图片、视频、音频三类卡右下角共用这一颗，位置和尺寸只有一套规矩。
-   尺寸跟着页脚高度走：两行页脚 44px → 32px；单行 26px → 20px。没有页脚（卡太窄）时
-   角标根本不渲染。音频卡上原先那颗播放角标已经删掉了（整张卡就是播放控件），
-   所以让位公式这里只留一份。 */
+/* 「再次创作」与「放大」两颗角标：三类卡右下角共用同一套长相，位置和尺寸只有一套规矩。
+   尺寸跟着页脚高度走：两行页脚 44px → 32px；单行 26px → 20px。没有页脚（卡太窄）时角标根本不渲染。
+   音频卡上原先那颗播放角标已经删掉了（整张卡就是播放控件），所以让位公式这里只留一份。
+   几何与悬停写在 .media-card-corner 上、两颗都挂这个 class，各自只剩 right 不同：
+   同样的声明抄两遍，下次改角标必然只改到一颗。 */
 .media-card.is-cloneable {
   --clone-btn: clamp(20px, calc(var(--card-footer-h, 0px) - 12px), 34px);
 }
 
-/* 文件名要让开角标，否则长名字会伸到按钮底下 */
+/* 文件名要让开角标，否则长名字会伸到按钮底下。只有一颗（音频卡）时让一颗的宽度。 */
 .media-card.is-cloneable .media-card-footer {
   padding-right: calc(var(--sp-2) + var(--clone-btn) + var(--sp-2));
 }
 
-.media-clone-btn {
+/* 图片和视频还多一颗「放大」，挨在再次创作左边、中间隔一档间距，所以页脚多让开一颗角标加那档间距。
+   写在上面那条之后：特异度相同，后写的赢，图片/视频卡（两个 class 都挂着）拿到的就是这一条。 */
+.media-card.is-upscaleable .media-card-footer {
+  padding-right: calc(var(--sp-2) + var(--clone-btn) * 2 + var(--sp-1));
+}
+
+.media-card-corner {
   position: absolute;
-  right: 8px;
   bottom: max(4px, calc((var(--card-footer-h, 0px) - var(--clone-btn)) / 2));
   width: var(--clone-btn);
   height: var(--clone-btn);
@@ -486,23 +492,33 @@ html {
 }
 
 /* 图标本身占角标的 62%：20px 的角标里是 12px 的字，32px 的角标里是 20px，观感一致 */
-.media-clone-btn svg {
+.media-card-corner svg {
   width: 62%;
   height: 62%;
 }
 
 /* 悬停只把图标染成品牌色：不加边框、不加底色、也不放大。
    以前那套 opacity + scale(1.06) 落在白色描边图标上，看着就像凭空多了一圈高亮边框。 */
-.media-clone-btn:hover {
+.media-card-corner:hover {
   opacity: 1;
   color: var(--thumb-accent);
 }
 
 /* 关掉弹窗后焦点会退回这个图标，浏览器给它补一圈默认焦点环，看着像图标自带的亮边框。
    它是 tabindex="-1" 的纯鼠标控件（键盘走右键菜单那条路），这一圈环在这里只剩噪声。 */
-.media-clone-btn:focus,
-.media-clone-btn:focus-visible {
+.media-card-corner:focus,
+.media-card-corner:focus-visible {
   outline: none;
+}
+
+/* 两颗角标各站哪一边：再次创作钉右下角，放大贴在它左边（往左让开一颗角标 + 一档间距）。
+   这两条只写 right，尺寸和长相全部来自上面那颗共用规则，不在这里重复第二份。 */
+.media-clone-btn {
+  right: var(--sp-2);
+}
+
+.media-upscale-btn {
+  right: calc(var(--sp-2) + var(--clone-btn) + var(--sp-1));
 }
 
 /* 页脚第二行 = 所属文件夹徽标 + 元信息。整行不折行：放不下让徽标自己缩（见下），

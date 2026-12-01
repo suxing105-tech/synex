@@ -59,6 +59,7 @@
     OUTPAINT_MAX_EDGE, boardIssue, boardPads, boardReadout, boardShown, outpaintImageKey, outpaintSlots,
     outputGeometry, readBoard, writeBoard, type OutpaintBoardState,
   } from "../lib/outpaint";
+  import { isUpscaleTemplate } from "../lib/upscale";
   import type { ImageSummary, ImportResponse, MediaFeedItem } from "../lib/types";
   import { errorMessage } from "../lib/reverse-prompts";
   import {
@@ -1181,7 +1182,10 @@
   async function loadTemplates() {
     try {
       const res = await cloneApi.templates();
-      const items = Array.isArray(res?.items) ? res.items : [];
+      // 放大专用的那四条不进这份清单：它们没有提示词位也没有参数位，摆进「挑哪条工作流」
+      // 只会让人挑中一条点开以后连一个字都没地方写的配方。放大自己按 bundled_key 去库里取它们，
+      // 用户想看、想改、想删仍然在 设置 → 再次创作（那边不过滤）。
+      const items = (Array.isArray(res?.items) ? res.items : []).filter((one) => !isUpscaleTemplate(one));
       templates = items;
       const keep = templateId !== null && items.some((t) => t.id === templateId);
       if (!keep) templateId = pickDefaultTemplate(items);

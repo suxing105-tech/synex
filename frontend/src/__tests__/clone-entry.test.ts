@@ -80,29 +80,36 @@ it('角标的尺寸由页脚高度派生，位置是右下角，页脚让位公�
   const clone = appCss.slice(appCss.indexOf('.media-card.is-cloneable'), appCss.indexOf('.media-card-meta'));
   // 尺寸：clamp(20px, 页脚高 - 12px, 34px) —— 两行页脚 44px → 32px，单行 26px → 20px
   expect(clone).toContain('clamp(20px, calc(var(--card-footer-h, 0px) - 12px), 34px)');
-  // 位置：right: 8px + 在页脚高度里垂直居中
-  expect(clone).toContain('right: 8px');
+  // 位置：右下角一档间距 + 在页脚高度里垂直居中
+  expect(clone).toContain('right: var(--sp-2)');
   expect(clone).toContain('max(4px, calc((var(--card-footer-h, 0px) - var(--clone-btn)) / 2))');
-  // 名字要让开角标；音频卡上那颗播放角标删掉后，这条让位规矩只剩这一处
+  // 名字要让开角标：音频卡只有一颗（再次创作），图片/视频卡还要多让一颗「放大」+ 一颗间距。
+  // 两条都留在文档里、且多那颗的那条写在后面（特异度相同，后写的赢），改一条必须同时想到另一条。
   expect(clone).toContain('padding-right: calc(var(--sp-2) + var(--clone-btn) + var(--sp-2))');
+  expect(clone).toContain('padding-right: calc(var(--sp-2) + var(--clone-btn) * 2 + var(--sp-1))');
+  expect(clone.indexOf('padding-right: calc(var(--sp-2) + var(--clone-btn) + var(--sp-2))'))
+    .toBeLessThan(clone.indexOf('padding-right: calc(var(--sp-2) + var(--clone-btn) * 2 + var(--sp-1))'));
   expect(feedCss).not.toContain('--audio-btn');
 });
 
 it('角标不加边框也不加底色，悬停只是图标变品牌色，焦点环关掉', () => {
   const appCss = readFileSync('src/app.css', 'utf8');
-  const block = appCss.slice(appCss.indexOf('.media-clone-btn {'), appCss.indexOf('.media-card-meta'));
+  // 两颗角标（放大 + 再次创作）共用 .media-card-corner 那套长相，所以这里盯的是共用规则；
+  // 各自只留一条 right，位置在下面的放大角标用例里单独钉。
+  const block = appCss.slice(appCss.indexOf('.media-card-corner {'), appCss.indexOf('.media-card-meta'));
   // 静止态里不许出现 border / background / box-shadow
-  const base = /\.media-clone-btn \{[^}]*\}/.exec(block)?.[0] ?? '';
+  const base = /\.media-card-corner \{[^}]*\}/.exec(block)?.[0] ?? '';
+  expect(base, '共用规则丢了：两颗角标会各长各的').toContain('width: var(--clone-btn);');
   expect(base).not.toMatch(/border(?!-radius)/);
   expect(base).not.toMatch(/background/);
   expect(base).not.toMatch(/box-shadow/);
   // 悬停：只染颜色，不许放大、不许加底
-  const hover = /\.media-clone-btn:hover \{[^}]*\}/.exec(block)?.[0] ?? '';
+  const hover = /\.media-card-corner:hover \{[^}]*\}/.exec(block)?.[0] ?? '';
   expect(hover).toContain('color: var(--thumb-accent)');
   expect(hover).not.toMatch(/transform/);
   expect(hover).not.toMatch(/background|border|box-shadow/);
   // 关掉弹窗后焦点退回图标时那圈默认焦点环必须压掉
-  expect(/\.media-clone-btn:focus,\s*\.media-clone-btn:focus-visible \{\s*outline: none;/.test(block)).toBe(true);
+  expect(/\.media-card-corner:focus,\s*\.media-card-corner:focus-visible \{\s*outline: none;/.test(block)).toBe(true);
 });
 
 it('三类卡挂同一颗再次创作角标，量词按族：一张 / 一条 / 一段', async () => {

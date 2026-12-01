@@ -41,6 +41,7 @@
   import TextAssociateModal from "./TextAssociateModal.svelte";
   import CloneModal from "./CloneModal.svelte";
 import { cloneOpen, comparePair } from "../lib/clone";
+import { enqueueUpscale, upscaleGroups } from "../lib/upscale";
 import { hoverPlay } from "../lib/hover-play";
   import { textsApi } from "../lib/texts";
   import { FEED_SORT_OPTIONS, feedSort, setFeedSort } from "../lib/feed-sort";
@@ -144,6 +145,39 @@ import { hoverPlay } from "../lib/hover-play";
     if (it.kind !== "image" && it.kind !== "video" && it.kind !== "audio") return;
     cloneTarget = it;
   }
+  /**
+   * 右下角那颗「放大」点开的两档菜单。为什么不直接开跑：无损和重绘差在快慢、
+   * 以及会不会改动画面内容（重绘那一档真的会重画手部和小字），这是笔要用户自己认的账，
+   * 替他挑一个等于替他担这个后果。所以只把两句话摆出来，点哪个算哪个。
+   */
+  let upscaleMenuOpen = $state(false);
+  let upscaleMenuX = $state(0);
+  let upscaleMenuY = $state(0);
+  let upscaleMenuItems = $state<ContextMenuItem[]>([]);
+
+  /** 放大那两级菜单（右键菜单和卡片角标共用一份）。混选时一族一级，各管自己那族。 */
+  function upscaleMenu(items: MediaFeedItem[]): ContextMenuItem[] {
+    return upscaleGroups(items).map((group) => ({
+      label: group.label,
+      children: group.children.map((action) => ({
+        label: action.label,
+        hint: action.hint,
+        // 花括号包一下：enqueue 回的是排进去的那几条（给测试和调用方看的），菜单项要的是 void
+        onClick: () => {
+          enqueueUpscale(group.targets, action.mode);
+        },
+      })),
+    }));
+  }
+
+  function openUpscaleMenu(e: MouseEvent | KeyboardEvent, it: MediaFeedItem) {
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    upscaleMenuItems = upscaleMenu([it]);
+    upscaleMenuX = box.left;
+    upscaleMenuY = box.bottom + 4;
+    upscaleMenuOpen = true;
+  }
+
   function openCloneFromDetail(event: Event) {
     const id = (event as CustomEvent<{ id?: number }>).detail?.id;
     if (typeof id !== "number") return;
@@ -738,6 +772,8 @@ import { hoverPlay } from "../lib/hover-play";
         ...(t.kind === "image" || t.kind === "video" || t.kind === "audio"
           ? [{ label: "再次创作", onClick: () => openClone(t) }]
           : []),
+        // 一键放大：音频族拿不到动作，连父级那一级都不会摆出来（不是灰着让人点了才知道不行）
+        ...upscaleMenu([t]),
         { label: "重命名", onClick: () => renameImage(t) },
         { label: "复制文件所在位置", onClick: () => copyMediaLocation(t.path) },
         { label: `${noun}所在位置`, onClick: () => revealImage(t) },
@@ -751,6 +787,8 @@ import { hoverPlay } from "../lib/hover-play";
     return [
       { label: `复制 ${items.length} 个${noun}地址`, onClick: () => copyImageUrls(items) },
       { label: "复制文件所在位置", onClick: () => copyMediaLocation(items.map((it) => it.path).join("\n")) },
+      // 图片 + 视频混选时这里会出两级：图片放大管图片那几张，视频放大管视频那几条
+      ...upscaleMenu(items),
       { label: "移动到…", children: moveMenu(items) },
       { label: "排序", children: sortMenu },
       { kind: "sep" },
@@ -1363,7 +1401,7 @@ import { hoverPlay } from "../lib/hover-play";
                    ——文件名两遍，页脚徽标、时间和角标那句全糊在名字里。 -->
               <button
                 type="button"
-                class="thumb media-card {footerTier === 0 ? 'media-card--compact' : ''} {it.kind === 'audio' ? 'is-audio ' : ''}{(it.kind === 'image' || it.kind === 'video' || it.kind === 'audio') && footerTier > 0 ? 'is-cloneable ' : ''}text-left {$multiSelectedIds.has(it.id) ? 'is-selected' : ''} {$playingAudio?.id === it.id && it.kind === 'audio' ? 'is-playing' : ''}"
+                class="thumb media-card {footerTier === 0 ? 'media-card--compact' : ''} {it.kind === 'audio' ? 'is-audio ' : ''}{(it.kind === 'image' || it.kind === 'video' || it.kind === 'audio') && footerTier > 0 ? 'is-cloneable ' : ''}{(it.kind === 'image' || it.kind === 'video') && footerTier > 0 ? 'is-upscaleable ' : ''}text-left {$multiSelectedIds.has(it.id) ? 'is-selected' : ''} {$playingAudio?.id === it.id && it.kind === 'audio' ? 'is-playing' : ''}"
                 style="--card-footer-h: {footerHeightFor(columnWidth)}px"
                 aria-pressed={$multiSelectedIds.has(it.id)}
                 aria-label={footerTitleFor(it, $cardTitleMode)}
@@ -1490,14 +1528,14 @@ import { hoverPlay } from "../lib/hover-play";
                     {/if}
                   </div>
                   {#if it.kind === "image" || it.kind === "video" || it.kind === "audio"}
-                    <!-- 「再次创作」角标：图片、视频、音频三类卡共用同一颗，右下角位置与尺寸只有一套规矩。
-                         音频卡不再有播放角标（单击/双击卡片本身就播），右下角只有这一颗。
+                    <!-- 右下角这一排角标：图片、视频两颗（放大 + 再次创作），音频只有再次创作。
+                         尺寸、悬停、焦点那套规矩在 app.css 的 .media-card-corner 上，两颗共用，这里只管各自站哪边。
                          卡片本身是 <button>，所以这里只能再用 role="button" 的 div，并且按下的事件都要拦，
-                         否则点图标会变成选中/拖动那张卡。点开的是同一个弹窗，只是默认换成那一族的当前工作流。 -->
+                         否则点图标会变成选中/拖动那张卡。点开再次创作还是同一个弹窗，只是默认换成那一族的当前工作流。 -->
                     <div
                       role="button"
                       tabindex="-1"
-                      class="media-clone-btn"
+                      class="media-card-corner media-clone-btn"
                       title="再次创作"
                       aria-label={`用当前工作流再生成${it.kind === "image" ? "一张" : it.kind === "audio" ? "一段" : "一条"}`}
                       onclick={(e) => { e.stopPropagation(); e.preventDefault(); openClone(it); }}
@@ -1507,6 +1545,25 @@ import { hoverPlay } from "../lib/hover-play";
                     >
                       <Icon name="clone" size={20} />
                     </div>
+                    {#if it.kind === "image" || it.kind === "video"}
+                      <!-- 「放大」：点开的是两档二选一的小菜单，不直接开跑（理由见 openUpscaleMenu）。
+                           摆在再次创作左边；和它一样不进 Tab 序（键盘走右键菜单那条路），按下的事件也都要拦。
+                           位置有讲究：这一层的条件只能摆在再次创作那颗之后。当第一个节点时 Svelte 5 会解析错位、
+                           整排角标直接不渲染（页脚上面那行注释记过一次同一个坑，别挪到前头试）。 -->
+                      <div
+                        role="button"
+                        tabindex="-1"
+                        class="media-card-corner media-upscale-btn"
+                        title="放大"
+                        aria-label={`放大${it.kind === "image" ? "这张图" : "这条视频"}`}
+                        onclick={(e) => { e.stopPropagation(); e.preventDefault(); openUpscaleMenu(e, it); }}
+                        onpointerdown={(e) => e.stopPropagation()}
+                        onmousedown={(e) => e.stopPropagation()}
+                        onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); openUpscaleMenu(e, it); } }}
+                      >
+                        <Icon name="upscale" size={20} />
+                      </div>
+                    {/if}
                   {/if}
                 {/if}
               </button>
@@ -1526,6 +1583,7 @@ import { hoverPlay } from "../lib/hover-play";
 
 <ContextMenu bind:open={menuOpen} x={menuX} y={menuY} items={menuItems} />
 <ContextMenu bind:open={textMenuOpen} x={textMenuX} y={textMenuY} items={textMenuItems} />
+<ContextMenu bind:open={upscaleMenuOpen} x={upscaleMenuX} y={upscaleMenuY} items={upscaleMenuItems} />
 
 {#if textDialog && textMenuTarget}
   <div class="text-dialog-backdrop" role="presentation">

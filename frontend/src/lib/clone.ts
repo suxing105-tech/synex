@@ -108,6 +108,8 @@ export interface CloneTemplate {
   is_active: boolean;
   /** 安装包自带的官方工作流：删得掉，但删了不会下次启动又长回来 */
   is_builtin?: boolean;
+  /** 安装包带来的哪一条（用户自己导入的没有）。放大专用的那四条靠它认，别靠名字——名字能改。 */
+  bundled_key?: string;
   created_at: string;
   updated_at: string;
   node_count: number;

@@ -9,8 +9,10 @@
    *
    * 三条都是一个真源读一遍：不自己数进度、不自己拼缩略图地址、不另开一条状态通路。
    *
-   * 后端同一时刻只允许一条任务在跑（clone_jobs.CloneBusy 就是这条规矩），所以这一页没有「排队中」：
-   * 画一条假的排队列表比不画更坏——用户会以为多提交几次会轮着跑，实际后一次直接被 409 拒掉。
+   * 后端同一时刻只允许一条任务在跑（clone_jobs.CloneBusy 就是这条规矩），所以这一页不画「假的排队中」：
+   * 多提交几次不会轮着跑，后一次直接被 409 拒掉，列一张等待表是在骗人。
+   * 唯一的例外是下面那截「放大排队中」——那是 lib/upscale.ts 真在逐条提交的队，
+   * 上一条结束才推下一条，等待的那几条看得见、也能撤下来。
    */
   import { backendUrl } from "../lib/backend-url";
   import { refreshFeed } from "../lib/stores";
@@ -32,6 +34,7 @@
     stateLabel,
   } from "../lib/clone";
   import type { CloneHistoryEntry, CloneOutput, CloudPendingTask } from "../lib/clone";
+  import { UPSCALE_MODE_LABELS, dropUpscaleTask, upscaleQueue, upscaleRunning } from "../lib/upscale";
   import Icon from "./Icon.svelte";
 
   interface Props {
@@ -41,6 +44,8 @@
   let { active = true }: Props = $props();
 
   const job = $derived($cloneJob);
+  /** 放大那条队：正在跑的一条 + 还没开跑的几条。真源在 lib/upscale.ts，这里只读不数。 */
+  const upscaleNow = $derived($upscaleRunning);
   const outputs = $derived(cloneOutputsOf(job));
   const engineLabel = $derived(job.engine === "cloud" ? "云端 · " + (job.provider || "API") : "本机 · ComfyUI");
   /**
@@ -216,6 +221,31 @@
           <Icon name="download" size={12} />取回结果
         </button>
       {/if}
+    </section>
+  {/if}
+
+  {#if upscaleNow || $upscaleQueue.length}
+    <!-- 一键放大是唯一一条真队列：一次选二十张也会一条一条跑，所以这里必须让人看见还剩几条。
+         排队中的能撤下；正在跑的那一条要停，用上面那格里的「取消」（同一个任务，不在这里重复一颗按钮）。 -->
+    <section class="queue-block">
+      <h4 class="queue-label">放大排队中</h4>
+      {#if upscaleNow}
+        <div class="queue-row">
+          <div class="queue-row-main">
+            <span class="queue-row-title">{UPSCALE_MODE_LABELS[upscaleNow.mode]} · {upscaleNow.filename}</span>
+            <span class="queue-row-sub">正在跑</span>
+          </div>
+        </div>
+      {/if}
+      {#each $upscaleQueue as task, pos (task.uid)}
+        <div class="queue-row">
+          <div class="queue-row-main">
+            <span class="queue-row-title">{UPSCALE_MODE_LABELS[task.mode]} · {task.filename}</span>
+            <span class="queue-row-sub">前面还有 {pos} 条</span>
+          </div>
+          <button type="button" class="queue-btn" onclick={() => dropUpscaleTask(task.uid)}>移出队列</button>
+        </div>
+      {/each}
     </section>
   {/if}
 

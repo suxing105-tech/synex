@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   export type ContextMenuItem =
-    | { kind?: "item"; label: string; danger?: boolean; active?: boolean; onClick?: () => void | Promise<void>; disabled?: boolean; children?: ContextMenuItem[] }
+    | { kind?: "item"; label: string; danger?: boolean; active?: boolean; onClick?: () => void | Promise<void>; disabled?: boolean; children?: ContextMenuItem[]; hint?: string }
     | { kind: "sep" };
   let { open = $bindable(), x, y, items }: { open: boolean; x: number; y: number; items: ContextMenuItem[] } = $props();
   let host: HTMLDivElement = $state()!;
@@ -53,7 +53,7 @@
         {#each panel.items as it, i (i)}
           {#if it.kind === 'sep'}<div class="separator" role="separator"></div>
           {:else}
-            <button class="ctx-item" class:danger={it.danger} class:active={it.active} disabled={it.disabled} role="menuitem" title={it.label}
+            <button class="ctx-item" class:danger={it.danger} class:active={it.active} disabled={it.disabled} role="menuitem" title={it.hint || it.label}
               aria-haspopup={it.children?.length ? 'menu' : undefined}
               aria-expanded={it.children?.length ? branches[level]?.label === it.label : undefined}
               onpointerenter={(e) => expand(it, level, e.currentTarget)}

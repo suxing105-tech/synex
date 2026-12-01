@@ -175,10 +175,6 @@ export function dropUpscaleTask(uid: string): void {
   upscaleQueue.update((list) => list.filter((one) => one.uid !== uid));
 }
 
-/** 一次点选的条目数上限，超了就是用户手滑多选，别默默排几十条长队。 */
-export function clearUpscaleQueue(): void {
-  upscaleQueue.set([]);
-}
 
 let trackedJobId = "";
 

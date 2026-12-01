@@ -2238,6 +2238,13 @@ export const cloneApi = {
   cancelJob(): Promise<CloneJob> {
     return api.http<CloneJob>("/api/clone/jobs/current/cancel", { method: "POST" });
   },
+  /**
+   * 让 ComfyUI 把模型和显存交还给系统。放大专用：一批全跑完时在批尾打一次
+   * （见 lib/upscale.ts），后端不认的时候只回 released=false，不抛错。
+   */
+  freeVram(): Promise<{ released?: boolean; reason?: string }> {
+    return api.http<{ released?: boolean; reason?: string }>("/api/integrations/comfyui/free-vram", { method: "POST" });
+  },
 };
 
 // ---------- 云端生成（RunningHub 收费模型 API）----------

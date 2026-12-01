@@ -246,11 +246,30 @@ class ComfyUIClient:
         )
         return raw
 
-    # ---------- 中止 ----------
+    # ---------- 中止与收尾 ----------
 
     async def interrupt(self) -> bool:
         try:
             await self._call("POST", "/interrupt", action="中止生成", json_body={})
+        except ComfyUIError:
+            return False
+        return True
+
+    async def free_vram(self, *, unload_models: bool = True, free_memory: bool = True) -> bool:
+        """让 ComfyUI 把模型和显存交还给系统（``POST /free``）。
+
+        ComfyUI 默认是 smart-memory：跑完不清，模型连同中间张量一直占着显存（实测空转
+        也占十六个 G），整机被挤到共享显存里，这就是「越用越卡」的那部分。代价是下一条
+        要重新加载模型，所以只在一批任务全跑完时打一次，不逐条打。
+
+        best-effort：ComfyUI 没开、版本太老不认这个接口，都只是返回 False——不能让一次
+        已经跑完的放大因为收尾没打成而变成失败。
+        """
+        try:
+            await self._call(
+                "POST", "/free", action="释放显存",
+                json_body={"unload_models": unload_models, "free_memory": free_memory},
+            )
         except ComfyUIError:
             return False
         return True

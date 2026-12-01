@@ -13,17 +13,22 @@
   - 冲突时自动追加 ``_1`` / ``_2`` 后缀
 - ``sanitize_filename``：去扩展名 / 清洗非法字符 / 兜底
 - ``ImageSummary.has_workflow`` 字段在 feed 中能正确返回。
+- ``POST /free-vram``：批尾释放显存那一次。客户端两个开关都给 True、连不上时不出错；
+  路由开着就转发、关着就不去连、没清成也只回 200。
 """
 from __future__ import annotations
 
+import json
 import os
 import socket
 import urllib.error
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.comfyui_client import ComfyUIClient
 from app.db import init_pool
 from app.indexer import Indexer
 from app.integrations import comfyui
@@ -534,3 +539,92 @@ def test_scan_skips_scanning_when_already_connected(client, monkeypatch):
     body = client.get("/api/integrations/comfyui/scan").json()
     assert body["running"] is True
     assert body["candidates"] == []
+
+
+# ---------- 批尾释放显存 ----------
+
+
+async def test_free_vram_sends_both_flags():
+    """``/free`` 两个开关都要给 True：只交模型不还显存，等于没清。"""
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append({"method": request.method, "path": request.url.path, "body": json.loads(request.content)})
+        return httpx.Response(200, json={})
+
+    client = ComfyUIClient("http://127.0.0.1:8188", transport=httpx.MockTransport(handler))
+    try:
+        assert await client.free_vram() is True
+    finally:
+        await client.aclose()
+    assert seen == [{"method": "POST", "path": "/free", "body": {"unload_models": True, "free_memory": True}}]
+
+
+async def test_free_vram_is_quiet_when_comfyui_cannot_do_it():
+    """老版本没这个接口（404）、或者根本没开：都只是「这一次没清成」，不该抛错。"""
+
+    def missing(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404, json={"error": "not found"})
+
+    def refused(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("boom", request=request)
+
+    for handler in (missing, refused):
+        client = ComfyUIClient("http://127.0.0.1:8188", transport=httpx.MockTransport(handler))
+        try:
+            assert await client.free_vram() is False
+        finally:
+            await client.aclose()
+
+
+def _cfg(enabled: bool):
+    return lambda: type("Cfg", (), {"comfyui_url": "http://127.0.0.1:8188", "comfyui_enabled": enabled})()
+
+
+def _free_stub(record: dict, *, released: bool = True):
+    """替掉路由里的 ComfyUIClient：只记「有没有真去打那一枪、用完关没关」。"""
+
+    class Stub:
+        def __init__(self, base_url: str, **_kw) -> None:
+            record["url"] = base_url
+
+        async def free_vram(self) -> bool:
+            record["calls"] = record.get("calls", 0) + 1
+            return released
+
+        async def aclose(self) -> None:
+            record["closed"] = record.get("closed", 0) + 1
+
+    return Stub
+
+
+def test_free_vram_route_frees_when_integration_is_on(client, monkeypatch):
+    record: dict = {}
+    monkeypatch.setattr("app.routes.comfyui.load_config", _cfg(True))
+    monkeypatch.setattr("app.routes.comfyui.ComfyUIClient", _free_stub(record))
+    res = client.post("/api/integrations/comfyui/free-vram")
+    assert res.status_code == 200
+    assert res.json() == {"released": True, "reason": ""}
+    assert record == {"url": "http://127.0.0.1:8188", "calls": 1, "closed": 1}
+
+
+def test_free_vram_route_reports_unreachable_without_4xx(client, monkeypatch):
+    """没清成也不回 4xx：调用方是「跑完顺手收拾一下」，这里红一次就是白添一条错误。"""
+    record: dict = {}
+    monkeypatch.setattr("app.routes.comfyui.load_config", _cfg(True))
+    monkeypatch.setattr("app.routes.comfyui.ComfyUIClient", _free_stub(record, released=False))
+    res = client.post("/api/integrations/comfyui/free-vram")
+    assert res.status_code == 200
+    assert res.json() == {"released": False, "reason": "unreachable"}
+    assert record["closed"] == 1
+
+
+def test_free_vram_route_does_not_connect_when_integration_is_off(client, monkeypatch):
+    def boom(base_url: str, **_kw):
+        raise AssertionError("集成关着就不该去连 ComfyUI")
+
+    monkeypatch.setattr("app.routes.comfyui.load_config", _cfg(False))
+    monkeypatch.setattr("app.routes.comfyui.ComfyUIClient", boom)
+    res = client.post("/api/integrations/comfyui/free-vram")
+    assert res.status_code == 200
+    assert res.json() == {"released": False, "reason": "disabled"}

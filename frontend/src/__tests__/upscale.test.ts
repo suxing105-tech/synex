@@ -267,3 +267,85 @@ it("档位名字是队列面板要用的那一份", () => {
   expect(UPSCALE_MODE_LABELS.redraw).toBe("细节放大");
 });
 
+
+// ---------- 批尾释放显存 ----------
+//
+// ComfyUI 默认跑完不清显存（实测空转也占十六个 G，整机被挤到共享显存里）。
+// 清一次下一条就要重新加载模型，所以口径是「一批一次」，不是「一条一次」。
+
+it("整批跑完才让 ComfyUI 释放显存，批内不提前清", async () => {
+  vi.spyOn(cloneApi, "templates").mockResolvedValue({ items: FOUR });
+  const generate = vi.spyOn(cloneApi, "generate")
+    .mockResolvedValueOnce({ ...EMPTY_CLONE_JOB, active: true, job_id: "u1", state: "queued", running: true, template_id: 41 })
+    .mockResolvedValueOnce({ ...EMPTY_CLONE_JOB, active: true, job_id: "u2", state: "queued", running: true, template_id: 41 });
+  const free = vi.spyOn(cloneApi, "freeVram").mockResolvedValue({ released: true });
+
+  enqueueUpscale([source(30), source(31)], "lossless");
+  await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
+  // 第一条跑完、第二条接着跑：这时候清，下一条就得把模型重新加载一遍
+  applyCloneProgress({ active: true, job_id: "u1", state: "done", running: false, template_id: 41, image_ids: [70] });
+  await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(2));
+  expect(free).not.toHaveBeenCalled();
+
+  applyCloneProgress({ active: true, job_id: "u2", state: "done", running: false, template_id: 41, image_ids: [71] });
+  await vi.waitFor(() => expect(free).toHaveBeenCalledTimes(1));
+  expect(get(upscaleRunning)).toBeNull();
+  expect(get(upscaleQueue)).toEqual([]);
+});
+
+it("下一批重新算一次：清过之后不是从此不再清", async () => {
+  vi.spyOn(cloneApi, "templates").mockResolvedValue({ items: FOUR });
+  const generate = vi.spyOn(cloneApi, "generate")
+    .mockResolvedValueOnce({ ...EMPTY_CLONE_JOB, active: true, job_id: "v1", state: "queued", running: true, template_id: 41 })
+    .mockResolvedValueOnce({ ...EMPTY_CLONE_JOB, active: true, job_id: "v2", state: "queued", running: true, template_id: 41 });
+  const free = vi.spyOn(cloneApi, "freeVram").mockResolvedValue({ released: true });
+
+  enqueueUpscale([source(40)], "lossless");
+  await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
+  applyCloneProgress({ active: true, job_id: "v1", state: "done", running: false, template_id: 41, image_ids: [80] });
+  await vi.waitFor(() => expect(free).toHaveBeenCalledTimes(1));
+
+  enqueueUpscale([source(41)], "redraw");
+  await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(2));
+  applyCloneProgress({ active: true, job_id: "v2", state: "done", running: false, template_id: 42, image_ids: [81] });
+  await vi.waitFor(() => expect(free).toHaveBeenCalledTimes(2));
+});
+
+it("跑炸的那批同样要还：OOM 之后更要清", async () => {
+  vi.spyOn(cloneApi, "templates").mockResolvedValue({ items: FOUR });
+  const generate = vi.spyOn(cloneApi, "generate").mockResolvedValue({
+    ...EMPTY_CLONE_JOB, active: true, job_id: "w1", state: "queued", running: true, template_id: 42,
+  });
+  const free = vi.spyOn(cloneApi, "freeVram").mockResolvedValue({ released: true });
+
+  enqueueUpscale([source(50)], "redraw");
+  await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
+  applyCloneProgress({ active: true, job_id: "w1", state: "error", running: false, template_id: 42, error: "CUDA out of memory" });
+  await vi.waitFor(() => expect(free).toHaveBeenCalledTimes(1));
+});
+
+it("一条都没跑起来时不去打空的一枪", async () => {
+  vi.spyOn(cloneApi, "templates").mockResolvedValue({ items: [] });
+  const free = vi.spyOn(cloneApi, "freeVram").mockResolvedValue({ released: true });
+
+  enqueueUpscale([source(51)], "lossless");
+  await vi.waitFor(() => expect(toastLines().join("\n")).toContain("放大失败"));
+  expect(free).not.toHaveBeenCalled();
+});
+
+it("释放显存失败只是没清成，不该在放大完成的当口报错", async () => {
+  vi.spyOn(cloneApi, "templates").mockResolvedValue({ items: FOUR });
+  const generate = vi.spyOn(cloneApi, "generate").mockResolvedValue({
+    ...EMPTY_CLONE_JOB, active: true, job_id: "x1", state: "queued", running: true, template_id: 41,
+  });
+  vi.spyOn(cloneApi, "freeVram").mockRejectedValue(Object.assign(new Error("Bad Gateway"), { detail: "ComfyUI 没在跑" }));
+
+  enqueueUpscale([source(60)], "lossless");
+  await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
+  applyCloneProgress({ active: true, job_id: "x1", state: "done", running: false, template_id: 41, image_ids: [90] });
+  await flush();
+  const lines = toastLines().join("\n");
+  expect(lines).toContain("放大完成");
+  expect(lines).not.toContain("释放显存");
+});
+

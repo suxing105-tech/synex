@@ -16,6 +16,7 @@ import time
 
 from fastapi import APIRouter, HTTPException, Request
 
+from ..comfyui_client import ComfyUIClient
 from ..config import load_config, save_config
 from ..db import get_pool
 from ..integrations.comfyui import (
@@ -166,6 +167,30 @@ def open_workflow(image_id: int) -> OpenWorkflowResult:
         message=message,
         workflow=workflow,
     )
+
+
+# ---------- 释放显存 ----------
+
+
+@router.post("/free-vram")
+async def free_vram() -> dict:
+    """转发一次 ``POST /free``，让 ComfyUI 把模型和显存交还给系统。
+
+    放大那一批全跑完后由前端在批尾打一次（``frontend/src/lib/upscale.ts``）。逐条清
+    会让每条素材都重载一遍 7B 模型，批尾清一次才是「腾地方」而不是「拖时间」。
+
+    一律回 200：调用方是「跑完顺手收拾一下」，集成没开、ComfyUI 没起来、版本太老不认
+    ``/free``，都只是这一次没清成，不该在放大刚完成的当口弹一条红。
+    """
+    url, enabled = _current_url_and_enabled()
+    if not enabled:
+        return {"released": False, "reason": "disabled"}
+    client = ComfyUIClient(url)
+    try:
+        released = await client.free_vram()
+    finally:
+        await client.aclose()
+    return {"released": released, "reason": "" if released else "unreachable"}
 
 
 # ---------- 调试辅助：列出临时文件 ----------

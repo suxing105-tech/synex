@@ -10,6 +10,9 @@
  *
  * 队列只有一条硬规矩：**上一条结束才提交下一条**。本机 ComfyUI 一次只跑一单（后端 jobs/current 也是这个口径），
  * 中间坏一条就点名跳过，不把后面的一起堵死。
+ *
+ * 一批全跑完再让 ComfyUI 释放显存（releaseVramIfBatchDone）。逐条清会让下一条重新加载模型，
+ * 批尾清一次才是腾地方。
  */
 import { get, writable } from "svelte/store";
 import {
@@ -158,6 +161,8 @@ export function enqueueUpscale(items: readonly UpscaleSource[], mode: UpscaleMod
   const mine = items.filter((one) => upscaleActions(one.kind).some((action) => action.mode === mode));
   if (!mine.length) return [];
   const before = get(upscaleQueue).length;
+  // 空队列上开跑＝新的一批，这一批谁都还没碰上 GPU
+  if (!before && !get(upscaleRunning)) touchedComfyUI = false;
   const tasks: UpscaleTask[] = mine.map((one, offset) => ({
     uid: upscaleTaskUid(one.id, mode),
     id: one.id,
@@ -180,6 +185,23 @@ export function enqueueUpscale(items: readonly UpscaleSource[], mode: UpscaleMod
 /** 撤下还没开跑的一条。正在跑的那条不归这里管（取消走右侧栏任务面板那颗「取消」）。 */
 export function dropUpscaleTask(uid: string): void {
   upscaleQueue.update((list) => list.filter((one) => one.uid !== uid));
+}
+
+/** 这一批里有没有真跑过 ComfyUI。一次都没碰上 GPU 就别去打那一枪（清了个空，还白等一次请求）。 */
+let touchedComfyUI = false;
+
+/**
+ * 整批结束（没有正在跑的、也没有排着的）就让 ComfyUI 把显存交还给系统。
+ *
+ * ComfyUI 默认 smart-memory：跑完不清，模型连着一整批的中间张量一直占着显存——实测空转
+ * 也占十六个 G，整机被挤到共享显存里，这就是「越用越卡」。清一次之后下一条要重新加载模型，
+ * 所以只在批尾打一次。失败静默：收尾没打成不该在放大完成的当口报红。
+ */
+function releaseVramIfBatchDone(): void {
+  if (get(upscaleRunning) || get(upscaleQueue).length > 0) return;
+  if (!touchedComfyUI) return;
+  touchedComfyUI = false;
+  void cloneApi.freeVram().catch(() => undefined);
 }
 
 
@@ -226,6 +248,7 @@ async function submit(task: UpscaleTask): Promise<void> {
   }
   try {
     const job = await cloneApi.generate(upscaleRequest(template.id, slot, task.id));
+    touchedComfyUI = true; // ComfyUI 收了这一条，显存就开始欠了
     const state = job?.state;
     // 后端当场就给出终态（槽位对不上、模型缺文件）就别再等 WS 那一下推送
     if (state === "done" || state === "error" || state === "cancelled") {
@@ -262,6 +285,7 @@ function settle(task: UpscaleTask, outcome: { state: CloneState; error?: string;
     });
   }
   pump();
+  releaseVramIfBatchDone();
 }
 
 /**

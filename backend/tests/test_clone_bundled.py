@@ -596,6 +596,46 @@ def test_the_low_vram_switch_says_what_was_measured(seeded):
     assert stored.get("hint") == switch["hint"], "hint 没能活着过一遍 normalize_slots"
 
 
+def test_the_reference_video_second_cap_reaches_every_video_loader(seeded):
+    """「参考视频只取前几秒」要同时管住三台加载器，而且默认还是整段。
+
+    frame_load_cap 是 VHS_LoadVideo 唯一能把步时大幅压下来的旋钮（2026-12-03 实测：整段
+    一条 5.5 秒的片子是 131 帧、每步 25 秒起；只取 2 秒剩 48 帧），可它收的是**帧数**不是
+    秒数——让人在弹窗里自己乘 24 是一次谁都不该做的换算。所以工作流里多两颗节点替它换算：
+    420 PrimitiveFloat 收秒数（弹窗那颗旋钮就是它），421 ComfyMathExpression 算 round(a*24)
+    并从 INT 那一头（输出下标 1，FLOAT 那头接 INT 输入会被类型拦）连给三台加载器。
+    默认 0＝整段，和这颗节点原本的语义一字不差：加了这颗控件不改变任何老行为的出片。
+    """
+    entry = [e for e in clone_bundled.entries() if e["key"] == VIDEO_V3_KEY][0]
+    nodes, slots = clone_bundled._prepare(entry)
+    cap = next(s for s in slots if s.get("label") == "参考视频只取前几秒")
+    assert (cap["node"], cap["input"], cap["value"]) == ("420", "value", 0)
+    assert (cap["min"], cap["step"]) == (0, 1) and cap["max"] >= 15
+    assert nodes["420"]["class_type"] == "PrimitiveFloat"
+    assert nodes["421"]["class_type"] == "ComfyMathExpression"
+    assert nodes["421"]["inputs"]["values.a"] == ["420", 0]
+    assert nodes["421"]["inputs"]["expression"] == "round(a * 24)"
+    loaders = sorted(nid for nid, node in nodes.items()
+                     if node.get("class_type") == "VHS_LoadVideo")
+    assert loaders == ["25", "26", "27"]
+    for nid in loaders:
+        assert nodes[nid]["inputs"]["frame_load_cap"] == ["421", 1], nid
+
+    # 编译一遍才算数：裁参考位与剪死节点那两步在 build_workflow 尾部，
+    # 换算链要是被它们顺手摘掉，这颗旋钮就是摆设。
+    wired, _ = clone_templates.build_workflow(
+        nodes, slots, prompt="换一句", references={"25.video": "seekx_ref_9_deadbeef.mp4"},
+        controls={"420.value": 3}, randomize_seed=False)
+    assert wired["420"]["inputs"]["value"] == 3, "弹窗那个数送不到 PrimitiveFloat"
+    assert wired["25"]["inputs"]["frame_load_cap"] == ["421", 1]
+    assert "26" not in wired and "27" not in wired, "没喂参考视频的那两台该被裁掉"
+
+    bare, _ = clone_templates.build_workflow(nodes, slots, prompt="换一句",
+                                             references={}, randomize_seed=False)
+    for nid in loaders + ["420", "421"]:
+        assert nid not in bare, f"一台参考视频都没有，{nid} 和它的换算链该整条剪掉，留着是悬空连线"
+
+
 def test_seeding_twice_does_not_duplicate(seeded):
     again = clone_bundled.seed(seeded.main())
     assert again["inserted"] == []

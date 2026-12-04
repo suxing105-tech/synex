@@ -110,6 +110,17 @@
       "presets": [0.6, 0.7, 0.8, 0.9, 0.98, 1.0, 1.2, 1.5, 1.8, 2.0]
     },
     {
+      "kind": "number",
+      "node": "420",
+      "input": "value",
+      "label": "参考视频只取前几秒",
+      "hint": "只把参考视频的前几秒喂给模型，0＝整段（最慢）。实测每步耗时跟着参考帧数走：一条 5.5 秒的片子整段是 131 帧，同一套提示词每步 25 秒起；只取 2 秒是 48 帧。",
+      "value": 0,
+      "min": 0,
+      "max": 30,
+      "step": 1
+    },
+    {
       "kind": "select",
       "node": "401",
       "input": "chunks",
@@ -345,7 +356,10 @@
         "force_rate": 24,
         "custom_width": 0,
         "custom_height": 0,
-        "frame_load_cap": 0,
+        "frame_load_cap": [
+          "421",
+          1
+        ],
         "skip_first_frames": 0,
         "select_every_nth": 1,
         "format": "AnimateDiff"
@@ -363,7 +377,10 @@
         "force_rate": 24,
         "custom_width": 0,
         "custom_height": 0,
-        "frame_load_cap": 0,
+        "frame_load_cap": [
+          "421",
+          1
+        ],
         "skip_first_frames": 0,
         "select_every_nth": 1,
         "format": "AnimateDiff"
@@ -381,7 +398,10 @@
         "force_rate": 24,
         "custom_width": 0,
         "custom_height": 0,
-        "frame_load_cap": 0,
+        "frame_load_cap": [
+          "421",
+          1
+        ],
         "skip_first_frames": 0,
         "select_every_nth": 1,
         "format": "AnimateDiff"
@@ -1059,6 +1079,28 @@
         "title": "Licon H3 INT8 Backend",
         "aux_id": "liconstudio/ComfyUI-Licon-H3-INT8-Backend",
         "ver": "a3f03b7563f2c86c84df76c150ecd7b55164cd56"
+      }
+    },
+    "420": {
+      "inputs": {
+        "value": 0
+      },
+      "class_type": "PrimitiveFloat",
+      "_meta": {
+        "title": "参考视频秒数（0＝整段）"
+      }
+    },
+    "421": {
+      "inputs": {
+        "expression": "round(a * 24)",
+        "values.a": [
+          "420",
+          0
+        ]
+      },
+      "class_type": "ComfyMathExpression",
+      "_meta": {
+        "title": "参考视频帧数上限"
       }
     }
   }

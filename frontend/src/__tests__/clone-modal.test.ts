@@ -5015,3 +5015,23 @@ it('最大采样尺寸画成滑块：1024–3840、默认 2560，拖到最右就
   const sent = (submitted ?? {}) as unknown as { controls?: Record<string, unknown> };
   expect(sent.controls?.['288.值']).toBe(2500);
 });
+
+
+/* ── 整段视频当参考：实测每步慢 7 倍起，点生成之前要说 ─────────────────── */
+
+it('视频卡点开 H3 时参考位默认吃这条视频：预警常驻在生成钮下面，移除参考就消失', async () => {
+  routes({ ...videoRoutes(), '/api/clone/templates': { items: [H3] } });
+  const screen = await ready({ image: VIDEO_CARD });
+  const notes = () => [...document.querySelectorAll('.cm-foot-note.cm-warn')].map((p) => p.textContent);
+  // 弹窗把这条视频摆进参考视频位（默认口径），所以预警必须当场就在
+  expect(notes()).toHaveLength(1);
+  expect(notes()[0]).toContain('整段视频');
+  expect(notes()[0]).toContain('25 秒');
+  expect(notes()[0]).toContain('H3尾帧图');
+  // 只预警不拦人：这一路参考该不该用由用户定，生成钮不许因为它变灰
+  await fireEvent.input(screen.getByLabelText('提示词'), { target: { value: '一句话' } });
+  expect((screen.getByRole('button', { name: '生成' }) as HTMLButtonElement).disabled).toBe(false);
+  await fireEvent.click(screen.getByRole('button', { name: '移除视频1' }));
+  await tick();
+  expect(notes()).toHaveLength(0);
+});

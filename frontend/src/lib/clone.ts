@@ -1497,6 +1497,32 @@ export function referenceIssues(
   return issues;
 }
 
+/**
+ * 「整段视频当参考」这句提醒，只在提示词驱动的视频工作流里说。
+ *
+ * 2026-12-03 本机实测（RTX 5090 D 32GB、闪寻视频生成 H3）：只放图片参考时采样每步 3.5 秒；
+ * 把上一段成片整段塞进参考视频位，同一套提示词每步 25 秒起（0.9 百万像素），降到 0.4 还要 12 秒。
+ * 机理是 H3 的文本编码器 15GB + DiT 20GB 本来就装不进 32GB，参考视频再常驻 3.2GB，采样期权重就被
+ * 挤成边跑边搬，步时一路涨到 200 秒以上——用户看到的「换个提示词再跑就卡死」是这一条，不是提示词。
+ * 这句只预警、不拦生成。视频放大那两条不说：它们唯一的视频参考就是要处理的素材本身，不是多加的一路
+ * 条件，判据用「有没有提示词位」把两类分开。
+ */
+export function heavyVideoReferenceNote(
+  template: CloneTemplate | null | undefined,
+  refs: Record<string, ImageSummary | null>,
+): string {
+  if (!isVideoTemplate(template) || !promptSlots(template).length) return "";
+  const filled = referenceCells(template)
+    .some((cell) => cell.kind === "video" && Boolean(refs[cell.key]));
+  return filled ? HEAVY_VIDEO_REFERENCE_NOTE : "";
+}
+
+/** 上面那句的正文。数字全部来自 2026-12-03 的实测，没量过的说法别往里加。 */
+export const HEAVY_VIDEO_REFERENCE_NOTE =
+  "参考素材里放整段视频会慢很多：实测每步从 3.5 秒涨到 25 秒起，显存吃紧还会更慢。"
+  + "想接着上一段画面做，改用上一次存的「H3尾帧图」当图片参考；一定要用整段就把分辨率降到 0.4 百万像素。";
+
+
 export function defaultControlValues(template: CloneTemplate | null | undefined): Record<string, string | number> {
   const out: Record<string, string | number> = {};
   for (const slot of controlSlots(template)) {

@@ -18,6 +18,7 @@ import {
   CREATION_KIND_ORDER, CREATION_KIND_WORDS, rowsForKind, rowForKindSwitch, tallyByKind,
   voiceNativeLanguage, isLanguageSlot, languageSlotAmong, languageOptionFor, nativeLanguageOverride,
   firstFreeRefKey, mergedRefCells, openRefKinds, REF_DISPLAY_ORDER, sortByDisplayFamily, cloneGoneOutputs, probeCloneOutputGone,
+  heavyVideoReferenceNote,
   type CloneMode, type CloneSlot, type CloneTemplate,
 } from "../lib/clone";
 
@@ -1785,5 +1786,26 @@ describe("队列产出「已经不在了」的登记", () => {
     vi.spyOn(imagesApi, "presence").mockRejectedValue(new Error("后端没答"));
     expect(await probeCloneOutputGone(13)).toBe(false);
     expect(get(cloneGoneOutputs).has(13)).toBe(false);
+  });
+});
+
+
+describe("整段视频当参考的预警（2026-12-03 实测每步 7 倍慢）", () => {
+  const video = (id: number) => ({ id, filename: `v${id}.mp4`, kind: "video" } as any);
+
+  it("提示词驱动的视频工作流里放了参考视频就要预警，摘掉就闭嘴", () => {
+    expect(heavyVideoReferenceNote(h3Slots(), { "185.video": video(3) })).toContain("25 秒");
+    expect(heavyVideoReferenceNote(h3Slots(), { "188.image": image(1) })).toBe("");
+    expect(heavyVideoReferenceNote(h3Slots(), {})).toBe("");
+  });
+
+  it("视频放大那两条不许说这句：那儿的视频就是要处理的素材本身，不是多加的一路条件", () => {
+    const upscale = tpl([{ kind: "video", node: "9", input: "file", label: "视频" }],
+      { name: "闪寻视频放大", media_kind: "video", modes: ["single"] });
+    expect(heavyVideoReferenceNote(upscale, { "9.file": video(1) })).toBe("");
+  });
+
+  it("图片工作流没有视频参考位，不许冒出这句", () => {
+    expect(heavyVideoReferenceNote(tpl([promptSlot, imageSlot]), { "543.image": image(1) })).toBe("");
   });
 });

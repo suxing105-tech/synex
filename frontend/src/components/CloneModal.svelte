@@ -35,7 +35,7 @@
     pickedRatioOption,
     promptGroupValues, modeFromRefCount, modeLabel, numberPresets, numberUnit, presetLabel, switchPair, isBoardSlot,
     primaryPromptGroup, promptGroupHint, promptPlaceholder, promptSlots, promptSourceLabel, secondaryPromptGroups,
-    ratioShape, referenceCells, referenceIssues, resolvePromptSource, shouldOfferWorkflowPrompt, slotKey, slotVisible, visibleRefCells, voiceAvatar, voiceSample, nativeLanguageOverride,
+    ratioShape, referenceCells, referenceIssues, heavyVideoReferenceNote, resolvePromptSource, shouldOfferWorkflowPrompt, slotKey, slotVisible, visibleRefCells, voiceAvatar, voiceSample, nativeLanguageOverride,
     firstFreeRefKey, mergedRefCells, openRefKinds, REF_DISPLAY_ORDER,
     CLONE_SETTINGS_TAB, cloneOpen, cloneBatches, clearCloneBatches, armCloneBatchAspect, cloneOutputsOf,
     cloudApi, coinsLabel, isCloudTemplate, mentionsTags, supportsRefFamily,
@@ -492,6 +492,8 @@
   const mode = $derived(modeFromRefCount(refCount));
   const canText = $derived(allowsTextMode(template));
   const issues = $derived(referenceIssues(template, refs, canText));
+  // 参考位里出现整段视频＝每步慢 7 倍起步，而且会随显存压力继续恶化（实测口径见 heavyVideoReferenceNote）
+  const videoRefNote = $derived(heavyVideoReferenceNote(template, refs));
   /**
    * 参考区是一行，不是一族一行：三族各排一行时，用户看到的是三块互不相干的东西，
    * 加一份素材得先判断「这算哪一块」；合成一行之后它就是一个参考列表，末尾一颗「+ 参考」。
@@ -3071,6 +3073,13 @@
                   <p class="cm-foot-note" class:cm-error={Boolean(boardBlock)} class:cm-status={!boardBlock}
                     role="status">{boardBlock || boardNote}</p>
                 {/if}
+                {#if videoRefNote}
+                  <!-- 整段视频当参考实测慢 7 倍起，还会随显存压力越来越慢：钉在生成钮下面常驻，
+                       点生成之前就得看见。只预警不拦人——这一路参考该不该用由用户定。
+                       role 用 note 不用 status：它是常驻的说明，不是会变的活动状态，
+                       多挂一处活动区域还会把「刚弹了哪条错」那类读取搅混。 -->
+                  <p class="cm-foot-note cm-warn" role="note">{videoRefNote}</p>
+                {/if}
                 {#if error}
                   <p class="cm-foot-note cm-error" role="status">{error}</p>
                 {:else if job && job.state === "error"}
@@ -3935,6 +3944,7 @@
   }
   .cm-error { margin: 0; font-size: var(--fs-xs); color: #f28b82; }
   .cm-status { margin: 0; font-size: var(--fs-xs); color: #9ad1a4; }
+  .cm-warn { margin: 0; font-size: var(--fs-xs); color: var(--warn); }
 /* 状态与报错单独占操作行下面一行：生成前后那颗按钮一动不动。 */
 .cm-foot-note { margin: var(--sp-2) 0 0; }
   /* 卡底那排「本次产出」缩略图连同这几条样式一起撤了：刚出来的那一份现在直接摆在顶上那一格，

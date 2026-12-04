@@ -636,27 +636,64 @@ def test_an_image_only_batch_gets_no_tails(init_db):
     assert clone_jobs._tail_images_by_output(nodes, outputs, [produced[0]]) == {}
 
 
-def test_the_shipped_h3_workflow_really_saves_a_tail_frame(init_db):
-    """这条钉的是包里那份 H3 图本身，不是测试里手搓的同构体。
-
-    真机接法：253 VAEDecode 分一路给 414 选择图像（索引 -1＝最后一帧）→ 415 保存图像，
-    同一个 253 又喂着 364 出片。哪天有人重接这几颗节点、或把索引改成 0（存的就成了首帧图），
-    弹窗那颗默认参考会静悄悄变成错的一帧，只有对着真图的这条会红。
-    """
+def _bundled(name: str) -> dict:
+    """包里那份 H3 工作流原文，不是测试里手搓的同构体。"""
     doc = json.loads((Path(__file__).resolve().parents[1] / "app" / "bundled_workflows"
-                      / "h3-reference-video-v3.json").read_text(encoding="utf-8"))
-    nodes = doc["workflow"]
-    assert nodes["414"]["inputs"]["indexes"] == "-1"
-    assert nodes["415"]["inputs"]["images"] == ["414", 0]
-    assert nodes["364"]["inputs"]["images"] == ["253", 0]
-    # 产物按 2026-12-04 真机 /history 那一条的形状给：ComfyUI 只报回尾帧图与带音频那份片子
+                      / f"{name}.json").read_text(encoding="utf-8"))
+    return doc["workflow"]
+
+
+def _frame_savers(nodes: dict) -> dict[str, str]:
+    """包里那些「把某一帧存成图」的节点：{存图节点号: 给它喂图的那颗节点号}。"""
+    out: dict[str, str] = {}
+    for nid, node in nodes.items():
+        if node.get("class_type") != "SaveImage":
+            continue
+        if "尾帧" not in str(node.get("inputs", {}).get("filename_prefix", "")):
+            continue
+        out[nid] = clone_jobs._link_node(node["inputs"].get("images"))
+    return out
+
+
+# 用户库里躺着的「闪寻视频生成 H3」正是 v2 那一份（INT8 才是 v3），所以包里这两份都得钉住：
+# 只钉 v3 的话 v2 被改坏不会有人知道，而弹窗那颗默认参考会静悄悄变成错的一帧。
+@pytest.mark.parametrize("workflow_name", ["h3-reference-video-v2", "h3-reference-video-v3"])
+def test_every_shipped_h3_workflow_saves_a_tail_frame(workflow_name):
+    """随包每一份 H3 都要真的在存「最后一帧」，而且接法得让后端认得出来。
+
+    真机接法：VAEDecode 分一路给选择图像（索引 -1＝最后一帧）→ 保存图像，同一颗 VAEDecode
+    又喂着出片那颗。哪天有人重接这几颗节点、或把索引改成 0（存的就成了首帧图），只有对着包里
+    原文的这条会红——手搓的同构体证明不了真图。
+    """
+    nodes = _bundled(workflow_name)
+    savers = _frame_savers(nodes)
+    assert len(savers) == 1, f"{workflow_name} 里那颗存尾帧的节点不见了"
+    saver, selector = next(iter(savers.items()))
+    assert nodes[selector]["class_type"] == "VHS_SelectImages"
+    assert nodes[selector]["inputs"]["indexes"] == "-1", f"{workflow_name} 存的不是最后一帧"
+    combines = [nid for nid, node in nodes.items()
+                if node.get("class_type") == "VHS_VideoCombine"]
+    assert combines, f"{workflow_name} 里找不到出片那颗节点"
+    # 产物按 2026-12-04 真机 /history 那一条的形状给：只报回尾帧图与带音频那份片子
     outputs = {
-        "415": {"images": [{"filename": "H3尾帧图_00006_.png", "subfolder": "ComfyUI", "type": "output"}]},
-        "364": {"gifs": [{"filename": "SUX_H3_00003-audio.mp4", "subfolder": "", "type": "output"}]},
+        saver: {"images": [{"filename": "H3尾帧图_00006_.png",
+                            "subfolder": "ComfyUI", "type": "output"}]},
+        combines[0]: {"gifs": [{"filename": "SUX_H3_00003-audio.mp4",
+                                "subfolder": "", "type": "output"}]},
     }
     produced = [{"id": 11, "kind": "image", "filename": "H3尾帧图_00006_.png"},
                 {"id": 12, "kind": "video", "filename": "SUX_H3_00003-audio.mp4"}]
     assert clone_jobs._tail_images_by_output(nodes, outputs, produced) == {12: [11]}
+
+
+def test_the_legacy_h3_workflow_saves_no_tail_frame():
+    """最早那份 H3 没有存尾帧那一路：点开它出的片子，弹窗就什么都不摆。
+
+    这是如实登记，不是待办——老那份里没有选择图像 + 保存图像那两颗节点，后端认不出尾帧，
+    弹窗就不会自己摆一张来路不明的图进去（宁缺不错，见 clone.ts 的 defaultReferences）。
+    哪天给老那份补上那一路，这条会红，那时把它并进上面那条按名跑的用例。
+    """
+    assert _frame_savers(_bundled("h3-reference-video")) == {}
 
 
 # ── 跑完清显存那颗节点：每跑一条都卸一次模型，提交前摘掉 ────────────────────────

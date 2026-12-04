@@ -29,6 +29,11 @@
   // 删掉的内置工作流。以前删了就是永别，这一栏是后悔药；老后端没这个接口时留空。
   let hidden = $state<CloneHiddenBuiltin[]>([]);
 
+  // 手动清一次显存。批尾那次自动清只在「这一批真跑过 ComfyUI」时才打（见 lib/upscale.ts），
+  // 在图库外面跑完一批、或者只是想把显存让给别的应用，以前没有入口，只能重启 ComfyUI。
+  let freeingVram = $state(false);
+  let vramNotice = $state("");
+
   // 导入口只有「选文件」这一条：桌面版走原生文件框（只回路径，读文件是后端的活），
   // 浏览器 dev 没有原生框，退化成一颗 display:none 的文件框——真机上它不进版面。
   let pickedFile = $state("");
@@ -283,6 +288,27 @@
   let confirmDelete = $state<number | null>(null);
 
   /** 导出走 Blob：图库不新增上传接口，也不该替用户决定文件存哪儿。 */
+  /**
+   * 让 ComfyUI 交还显存。这一枪是 best-effort，三种结果都要说人话：清成了、
+   * 后端说不行（集成关了 / ComfyUI 没起 / 那个版本不认 /free）、请求根本没走通。
+   * 三条都只写那行灰字，不走 run() 那套报红——清不成不是谁的错，更不值得一块红。
+   */
+  async function releaseVram(): Promise<void> {
+    if (freeingVram) return;
+    freeingVram = true;
+    vramNotice = "";
+    try {
+      const res = await cloneApi.freeVram();
+      vramNotice = res?.released
+        ? "已让 ComfyUI 交还模型与显存。下一条要重新加载模型，头几步会慢一些。"
+        : "没清成：ComfyUI 的集成没开，或者它现在没在跑。";
+    } catch {
+      vramNotice = "没清成：问 ComfyUI 要显存这一步没走通。";
+    } finally {
+      freeingVram = false;
+    }
+  }
+
   async function exportTemplate(tpl: CloneTemplate) {
     await run(async () => {
       const raw = await cloneApi.workflow(tpl.id);
@@ -513,6 +539,17 @@
       <p class="settings-hint">内置提示词：{pending.inspect.default_prompt ? pending.inspect.default_prompt.slice(0, 80) : "（没有）"}</p>
     </div>
   {/if}
+
+  <div class="settings-card">
+    <SettingsRow title="释放显存" description="ComfyUI 跑完默认不清：模型连同中间结果一直占着显存（实测空转也占十几个 G），整机被挤到共享显存里就是「越用越卡」。点一下让它把模型和显存交还给系统。代价是下一条要重新加载模型——实测首步 3.4 秒变 6 秒、整条多几秒，连着跑的时候别点。" top>
+      {#snippet control()}
+        <button class="setting-button" disabled={freeingVram} onclick={() => void releaseVram()}>
+          {freeingVram ? "释放中…" : "释放显存"}
+        </button>
+      {/snippet}
+      {#if vramNotice}<p class="settings-hint" role="status">{vramNotice}</p>{/if}
+    </SettingsRow>
+  </div>
 
   {#if error}<p class="settings-hint text-danger" role="alert">{error}</p>{/if}
   {#if notice}<p class="settings-hint" role="status">{notice}</p>{/if}

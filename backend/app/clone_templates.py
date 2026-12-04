@@ -25,15 +25,12 @@ from __future__ import annotations
 
 import copy
 import json
-import logging
 import re
 from typing import Any
 
 from . import workflow_edit
 from .comfyui_client import random_seed, widget_spec
 from .db import get_pool
-
-log = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS clone_templates (
@@ -1310,7 +1307,7 @@ def detect_media_kind(nodes: dict) -> str:
 # 是作者写下的用法。object_info 只给得出上下限和步长，给不出「0.98 这一档值得单独一颗按钮」。
 SLOT_CONTRACT_KEYS = ("mask", "allow_empty", "empty_hint", "sync_to", "show_when",
                       "lora_group", "lora_on", "lora", "option_writes", "slider",
-                      "mode_only", "ui", "presets", "hint")
+                      "mode_only", "ui", "presets")
 # 其中这几样连「槽位本身」都检测不出来：lora 控件的值不是某个 node.input 的字面量，
 # 而是那份清单里的条目，所以 object_info 里根本没有对应的旋钮。
 LORA_CONTRACT_KEYS = ("lora_group", "lora_on", "lora", "option_writes", "slider")
@@ -1412,13 +1409,6 @@ def normalize_slots(raw: Any, nodes: dict) -> list[dict]:
             "kind": kind, "node": node, "input": key,
             "label": (str(item.get("label") or "").strip() or key)[:40],
         }
-        if kind in ("select", "number"):
-            # 作者写给这一颗的那句实测说明（「低显存模式」开与不开峰值显存基本同高、
-            # 「参考视频秒数」填 0 是整段）。它和滑块／开关同一类：object_info 只给得出
-            # 上下限，给不出「这一颗该怎么用」，所以只认作者写的，并按 empty_hint 的口径封顶。
-            authored_hint = str(item.get("hint") or "").strip()
-            if authored_hint:
-                slot["hint"] = authored_hint[:200]
         if kind == "prompt" and isinstance(item.get("value"), str):
             # 弹窗里那第二段文字要有初始值（工作流里现在写的是什么），否则用户面对的是
             # 一个空框，填了反而把参考音频的原话冲成空字符串——节点会当场报错。
@@ -1841,12 +1831,6 @@ def build_workflow(
     # 出图尺寸交给比例/分辨率：工作流自带的 Latent 开关必须站到空 Latent 那头，
     # 否则弹窗里那两颗控件是死的。
     workflow_edit.prefer_empty_latent(workflow)
-    # 跑完清显存那类节点（easy cleanGpuUsed）：留着它，每提交一条任务 ComfyUI 就把模型整个
-    # 卸一遍，下一条从冷启动重新加载。随包那几份已经摘掉，老库里没重新导入的那几份在这里
-    # 一并治好；摘了哪些进日志，用户说「显存怎么不释放了」时看得见这一刀。
-    workflow, cleared = workflow_edit.drop_vram_clear_nodes(workflow)
-    if cleared:
-        log.info("再次创作：摘掉清显存节点 %s", "、".join(cleared))
     if randomize_seed:
         randomize_seeds(workflow)
     return workflow, titles

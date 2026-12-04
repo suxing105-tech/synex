@@ -151,18 +151,6 @@ export function isCloudTemplate(template: CloneTemplate | null | undefined): boo
   return template.engine === "cloud";
 }
 
-/**
- * 提示词驱动的视频工作流（H3 这类）：画成什么样由提示词说了算，参考视频只是多一路条件。
- *
- * 这一判据把两类视频工作流分开，两边对「参考位默认摆什么」的处理正好相反：这一类默认
- * 不吃整段成片（实测慢 7 倍起，见 HEAVY_VIDEO_REFERENCE_NOTE），也不该被这句预警打扰的
- * 是视频放大那两条——它们没有提示词位，那条片子就是它要处理的素材本身，不摆进去工作流
- * 根本没事可做。heavyVideoReferenceNote 与 defaultReferences 共用这一条判据，不分两处各写一遍。
- */
-export function isPromptDrivenVideo(template: CloneTemplate | null | undefined): boolean {
-  return isVideoTemplate(template) && promptSlots(template).length > 0;
-}
-
 export function isVideoTemplate(template: CloneTemplate | null | undefined): boolean {
   return (template?.media_kind ?? "image") === "video";
 }
@@ -1429,58 +1417,18 @@ export function firstFreeRefKey(cells: RefCell[], refs: Record<string, ImageSumm
  *
  * 从图片卡点开进「图片1」，从视频卡点开进「视频1」。这份工作流没接那一族的加载器时
  * 退回第一格，至少用户放的素材不会凭空消失。要文生图点掉 X。
- *
- * 唯一不收这条素材的情况：点开一条视频 + 提示词驱动的视频工作流（2026-12-04 本机实测）。
- * 把那条片子摆进参考视频位＝同一套提示词每步从 3.5 秒涨到 25 秒起，显存吃紧还会一路涨到
- * 200 秒以上——用户说的「换个提示词再生成就卡死」就是这么来的。所以这条路不吃整段片子，
- * 改吃上次生成存下的那张尾帧图（摆在图片一族第一格）：「接着上一段画面做下一条」要的本来就是
- * 那一帧，不是整段。没有尾帧记录就什么都不摆——宁得多点一次「+ 参考」，也不把一条必慢的路当默认。
- * 视频放大那两条照旧吃素材本身：那条片子就是它要处理的东西，判据见 isPromptDrivenVideo。
  */
 export function defaultReferences(
   template: CloneTemplate | null | undefined,
   source: ImageSummary | null,
-  options: { kind?: RefKind; tailImage?: ImageSummary | null } = {},
+  options: { kind?: RefKind } = {},
 ): Record<string, ImageSummary | null> {
   const out: Record<string, ImageSummary | null> = {};
   const cells = referenceCells(template);
   const want = options.kind ?? "image";
-  const tail = options.tailImage ?? null;
-  if (want === "video" && isPromptDrivenVideo(template)) {
-    const cell = familyCells(cells, "image")[0];
-    if (cell && tail) out[cell.key] = tail;
-    return out;
-  }
   const first = familyCells(cells, want)[0] ?? cells[0];
   if (first) out[first.key] = source ?? null;
   return out;
-}
-
-/**
- * 默认摆位替用户做了选择，就得说清做了什么、为什么（摆法见 defaultReferences）。
- *
- * 只在「默认那份还摆在位子上」或「参考位彻底空着」时才说：用户自己动手换过素材，
- * 这句就已经是过去式，继续挂着只会误导。「整段视频当参考会慢」那句归 heavyVideoReferenceNote
- * 管（它只在真放了视频时才亮），这边不重复一遍。
- */
-export function defaultReferenceNote(
-  template: CloneTemplate | null | undefined,
-  refs: Record<string, ImageSummary | null>,
-  options: { kind?: RefKind; tailImage?: ImageSummary | null } = {},
-): string {
-  if ((options.kind ?? "image") !== "video" || !isPromptDrivenVideo(template)) return "";
-  const cells = referenceCells(template);
-  const cell = familyCells(cells, "image")[0];
-  // 这份工作流连图片参考位都没有：那句「点 + 参考挑一张尾帧图」没有能执行的地方，别瞎指挥
-  if (!cell) return "";
-  const tail = options.tailImage ?? null;
-  const placed = refs[cell.key];
-  if (tail && placed && placed.id === tail.id) {
-    return `${cell.label}＝这条片子的最后一帧（上次生成存下的尾帧图），接着做下一条不用重新选图。`;
-  }
-  if (cells.some((one) => refs[one.key])) return "";
-  return "这条视频没自动放进参考位：整段当参考实测每步从 3.5 秒涨到 25 秒起，显存吃紧还会更慢。"
-    + "要接着上一段画面做，点下面的「+ 参考」挑上次生成存下的「H3尾帧图」。";
 }
 
 /** 这份工作流是不是只有图片一族（＝图片再次创作的老样子）。 */
@@ -1548,32 +1496,6 @@ export function referenceIssues(
   }
   return issues;
 }
-
-/**
- * 「整段视频当参考」这句提醒，只在提示词驱动的视频工作流里说。
- *
- * 2026-12-03 本机实测（RTX 5090 D 32GB、闪寻视频生成 H3）：只放图片参考时采样每步 3.5 秒；
- * 把上一段成片整段塞进参考视频位，同一套提示词每步 25 秒起（0.9 百万像素），降到 0.4 还要 12 秒。
- * 机理是 H3 的文本编码器 15GB + DiT 20GB 本来就装不进 32GB，参考视频再常驻 3.2GB，采样期权重就被
- * 挤成边跑边搬，步时一路涨到 200 秒以上——用户看到的「换个提示词再跑就卡死」是这一条，不是提示词。
- * 这句只预警、不拦生成。视频放大那两条不说：它们唯一的视频参考就是要处理的素材本身，不是多加的一路
- * 条件，判据用「有没有提示词位」把两类分开。
- */
-export function heavyVideoReferenceNote(
-  template: CloneTemplate | null | undefined,
-  refs: Record<string, ImageSummary | null>,
-): string {
-  if (!isPromptDrivenVideo(template)) return "";
-  const filled = referenceCells(template)
-    .some((cell) => cell.kind === "video" && Boolean(refs[cell.key]));
-  return filled ? HEAVY_VIDEO_REFERENCE_NOTE : "";
-}
-
-/** 上面那句的正文。数字全部来自 2026-12-03 的实测，没量过的说法别往里加。 */
-export const HEAVY_VIDEO_REFERENCE_NOTE =
-  "参考素材里放整段视频会慢很多：实测每步从 3.5 秒涨到 25 秒起，显存吃紧还会更慢。"
-  + "想接着上一段画面做，改用上一次存的「H3尾帧图」当图片参考；一定要用整段就把分辨率降到 0.4 百万像素。";
-
 
 export function defaultControlValues(template: CloneTemplate | null | undefined): Record<string, string | number> {
   const out: Record<string, string | number> = {};
@@ -2244,11 +2166,6 @@ export interface CloneSources {
   prompt?: string;
   /** 附框当初的值，键是「节点.输入」。只用于当初那条工作流。 */
   slot_prompts?: Record<string, string>;
-  /**
-   * 这条片子当初存下的尾帧图（只有本机生成过的视频才有，认法见 clone_jobs._tail_images_by_output）。
-   * 弹窗拿它当「接着上一帧做下一条」的默认参考，见 defaultReferences。
-   */
-  tail_images?: CloneSourceImage[];
 }
 
 export const CLONE_SETTINGS_TAB = "再次创作";

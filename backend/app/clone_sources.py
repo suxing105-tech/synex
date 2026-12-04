@@ -64,9 +64,6 @@ _GROW_NAME = re.compile(r"^(?P<stem>.+)_(?P<index>\d+)$")
 _ADDED_COLUMNS = (
     ("prompt", "TEXT NOT NULL DEFAULT ''"),
     ("slot_prompts", "TEXT NOT NULL DEFAULT '{}'"),
-    # 成图当初顺带存下的尾帧图（谁存的见 clone_jobs._tail_images_by_output）。视频卡的「同款」
-    # 接着做下一条靠的是这一帧，不是整段成片：整段进参考视频位实测每步 3.5 秒涨到 25 秒起。
-    ("tail_images", "TEXT NOT NULL DEFAULT '[]'"),
 )
 
 
@@ -121,7 +118,6 @@ def record(
     references: list[dict],
     prompt: str = "",
     slot_prompts: dict | None = None,
-    tails: dict[int, list[int]] | None = None,
 ) -> int:
     """把这一批成图的来源写进库，返回写了几条。
 
@@ -131,9 +127,6 @@ def record(
     提示词也一起记：成图带不带走提示词取决于文件类型（PNG 有 tEXt、VHS 出的片子有元数据、
     音频什么都没有），把当初喂进去的那句原样存下来，「同款」才不用用户重新打一遍——
     尤其是音色克隆，台词本身就是这条声音的一半。
-
-    tails 是「哪条成图的尾帧图是哪一张」：键＝成图 id，值＝图库 id 列表。只有本机跑出来的
-    才有这份账，认法的条件与代价都写在 clone_jobs._tail_images_by_output。
     """
     snapshot: list[dict[str, Any]] = []
     for ref in references:
@@ -156,26 +149,8 @@ def record(
         text = str(value or "")
         if str(key) and text.strip():
             slots[str(key)] = text
-    # 尾帧按成图分别记：一次出多条片子时每条配自己那一帧，不能共用一份。
-    tail_map: dict[int, list[dict[str, Any]]] = {}
-    for raw_owner, raw_tails in (tails or {}).items():
-        try:
-            owner = int(raw_owner)
-        except (TypeError, ValueError):
-            continue
-        frames: list[dict[str, Any]] = []
-        for raw_tail in (raw_tails or []):
-            try:
-                tail_id = int(raw_tail)
-            except (TypeError, ValueError):
-                continue
-            got = _ref_snapshot(tail_id) if tail_id > 0 else None
-            if got is not None:
-                frames.append(got)
-        if owner > 0 and frames:
-            tail_map[owner] = frames
-    # 参考、提示词、尾帧一样都没有就没必要占一行：弹窗退回老行为，读文件那条路照样能认参考图。
-    if not image_ids or (not snapshot and not prompt_text.strip() and not slots and not tail_map):
+    # 没参考也没提示词就没必要占一行：弹窗退回老行为，读文件那条路照样能认参考图。
+    if not image_ids or (not snapshot and not prompt_text.strip() and not slots):
         return 0
     conn = get_pool().main()
     payload = json.dumps(snapshot, ensure_ascii=False)
@@ -189,18 +164,16 @@ def record(
             continue
         conn.execute(
             "INSERT INTO clone_sources(image_id, template_id, source_image_id, refs,"
-            " prompt, slot_prompts, tail_images)"
-            " VALUES(?,?,?,?,?,?,?)"
+            " prompt, slot_prompts)"
+            " VALUES(?,?,?,?,?,?)"
             " ON CONFLICT(image_id) DO UPDATE SET"
             " template_id=excluded.template_id,"
             " source_image_id=excluded.source_image_id,"
             " refs=excluded.refs,"
             " prompt=excluded.prompt,"
-            " slot_prompts=excluded.slot_prompts,"
-            " tail_images=excluded.tail_images",
+            " slot_prompts=excluded.slot_prompts",
             (out_id, template_id, source_image_id, payload, prompt_text,
-             json.dumps(slots, ensure_ascii=False),
-             json.dumps(tail_map.get(out_id, []), ensure_ascii=False)),
+             json.dumps(slots, ensure_ascii=False)),
         )
         written += 1
     conn.commit()
@@ -208,21 +181,18 @@ def record(
 
 
 def lookup(image_id: int) -> dict[str, Any]:
-    """这张图的来源：{references, dropped, template_id, source_image_id, origin, tail_images}。
+    """这张图的来源：{references, dropped, template_id, source_image_id, origin}。
 
     origin 说清这份来源是怎么来的，前端据此决定要不要跟用户解释：
       db         生成当时记下的
       file       从成图自己的 workflow 里认回来的
       unrecorded 这张是 AI 出的图，但参考图认不出来（多半不是在本机库外面跑的）
       ""         说不清（不是 PNG、没带 workflow、或压根是张导入的照片）
-
-    tail_images 是这条片子当初存下的尾帧图（只有本机生成过的视频卡才有）：弹窗拿它当
-    「接着上一帧做下一条」的默认参考，摆法见 clone.ts 的 defaultReferences。
     库里那条能认出参考图就用它（它还知道工作流和当初点的那张）；一条都没认出来才退回读文件，
     这样换数据目录重扫把 path 全弄断的库也有第二次机会。
     """
     row = get_pool().main().execute(
-        "SELECT template_id, source_image_id, refs, prompt, slot_prompts, tail_images"
+        "SELECT template_id, source_image_id, refs, prompt, slot_prompts"
         " FROM clone_sources WHERE image_id=?",
         (image_id,),
     ).fetchone()
@@ -234,7 +204,6 @@ def lookup(image_id: int) -> dict[str, Any]:
     # 提示词只有库里这一份来源：文件带不带走看运气，记下来的那次一定说得准。
     prompt_text = str(row["prompt"] or "") if row is not None else ""
     slot_prompts = _json_dict(row["slot_prompts"]) if row is not None else {}
-    tails = _tail_summaries(row["tail_images"]) if row is not None else []
     if row is not None:
         refs, dropped = _from_row(row["refs"])
         if refs:
@@ -255,7 +224,6 @@ def lookup(image_id: int) -> dict[str, Any]:
         "origin": origin,
         "prompt": prompt_text,
         "slot_prompts": slot_prompts,
-        "tail_images": tails,
     }
 
 
@@ -268,25 +236,6 @@ def _json_dict(raw: Any) -> dict[str, str]:
     if not isinstance(data, dict):
         return {}
     return {str(k): str(v) for k, v in data.items() if isinstance(v, (str, int, float))}
-
-
-def _tail_summaries(raw: Any) -> list[dict[str, Any]]:
-    """库里记的那几张尾帧图：认不出来（删了、换目录重扫对不上）就当没有。
-
-    不像参考图那样计 dropped：尾帧只是「接着上一帧做下一条」的一个入口，少了它弹窗就什么都不
-    摆、让人自己 +参考，没有「少了一张要如实交代」的场景——这里报个 dropped 反而要前端解释一句
-    「你当初的尾帧图不见了」，那句话对没存过尾帧的片子纯属误导。
-    """
-    try:
-        saved = json.loads(raw or "[]")
-    except (TypeError, ValueError):
-        return []
-    out: list[dict[str, Any]] = []
-    for item in saved if isinstance(saved, list) else []:
-        found = _resolve(item)
-        if found is not None:
-            out.append(found)
-    return out
 
 
 def _from_row(raw: Any) -> tuple[list[dict[str, Any]], int]:

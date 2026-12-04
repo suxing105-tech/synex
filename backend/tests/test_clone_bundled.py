@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app import clone_bundled, clone_templates, workflow_edit
+from app import clone_bundled, clone_templates
 from app.clone_templates import detect_slots
 from app.main import app
 
@@ -573,67 +573,6 @@ def test_seeded_video_template_keeps_every_cell_and_control(seeded):
     assert video["reference_cells"][0]["label"] == "图片1"
     controls = {s.get("label") for s in video["slots"] if s.get("kind") in ("select", "number")}
     assert {"时长", "比例", "分辨率"} <= controls
-
-
-def test_the_low_vram_switch_says_what_was_measured(seeded):
-    """「低显存模式」只写名字会让人以为开了就能省显存，实测并不是。
-
-    2026-12-03 本机实测（RTX 5090 D 32GB、0.9 百万像素 x 8 秒、参考视频整段）：
-    开＝每步 27.6/24.6/24.8 秒、峰值 31680 MiB；关＝每步 30.6/27.8 秒、峰值 31529 MiB。
-    两份原始日志在 outputs/h3-second-run-slow/_log_R1_lowram.txt 与 _log_B0_original.txt。
-    峰值一点没降、步时也没拉开——分块那两节点论上给的是「装不下」的卡，32GB 不在其列。
-    包里那句承诺因此改成实测口径，并且钉住：notes 是给下一轮改这份工作流的人看的，
-    hint 是弹窗里唯一用户看得见的那句（画在开关下面，见 CloneModal 的 .cm-pop-hint）。
-    """
-    entry = [e for e in clone_bundled.entries() if e["key"] == VIDEO_V3_KEY][0]
-    assert "2026-12-03" in entry["notes"] and "31680" in entry["notes"], "notes 要写实测那天量到的数"
-    assert "峰值显存降下来" not in entry["notes"], "没实测过的承诺不许回来"
-    switch = next(s for s in entry["slots"] if s.get("label") == "低显存模式")
-    assert switch["ui"] == "toggle" and switch["mode_only"] is True
-    assert "实测" in switch["hint"]
-    stored = next(s for s in json.loads(_row_of_key(seeded, VIDEO_V3_KEY)["slots"])
-                  if s.get("label") == "低显存模式")
-    assert stored.get("hint") == switch["hint"], "hint 没能活着过一遍 normalize_slots"
-
-
-def test_the_reference_video_second_cap_reaches_every_video_loader(seeded):
-    """「参考视频只取前几秒」要同时管住三台加载器，而且默认还是整段。
-
-    frame_load_cap 是 VHS_LoadVideo 唯一能把步时大幅压下来的旋钮（2026-12-03 实测：整段
-    一条 5.5 秒的片子是 131 帧、每步 25 秒起；只取 2 秒剩 48 帧），可它收的是**帧数**不是
-    秒数——让人在弹窗里自己乘 24 是一次谁都不该做的换算。所以工作流里多两颗节点替它换算：
-    420 PrimitiveFloat 收秒数（弹窗那颗旋钮就是它），421 ComfyMathExpression 算 round(a*24)
-    并从 INT 那一头（输出下标 1，FLOAT 那头接 INT 输入会被类型拦）连给三台加载器。
-    默认 0＝整段，和这颗节点原本的语义一字不差：加了这颗控件不改变任何老行为的出片。
-    """
-    entry = [e for e in clone_bundled.entries() if e["key"] == VIDEO_V3_KEY][0]
-    nodes, slots = clone_bundled._prepare(entry)
-    cap = next(s for s in slots if s.get("label") == "参考视频只取前几秒")
-    assert (cap["node"], cap["input"], cap["value"]) == ("420", "value", 0)
-    assert (cap["min"], cap["step"]) == (0, 1) and cap["max"] >= 15
-    assert nodes["420"]["class_type"] == "PrimitiveFloat"
-    assert nodes["421"]["class_type"] == "ComfyMathExpression"
-    assert nodes["421"]["inputs"]["values.a"] == ["420", 0]
-    assert nodes["421"]["inputs"]["expression"] == "round(a * 24)"
-    loaders = sorted(nid for nid, node in nodes.items()
-                     if node.get("class_type") == "VHS_LoadVideo")
-    assert loaders == ["25", "26", "27"]
-    for nid in loaders:
-        assert nodes[nid]["inputs"]["frame_load_cap"] == ["421", 1], nid
-
-    # 编译一遍才算数：裁参考位与剪死节点那两步在 build_workflow 尾部，
-    # 换算链要是被它们顺手摘掉，这颗旋钮就是摆设。
-    wired, _ = clone_templates.build_workflow(
-        nodes, slots, prompt="换一句", references={"25.video": "seekx_ref_9_deadbeef.mp4"},
-        controls={"420.value": 3}, randomize_seed=False)
-    assert wired["420"]["inputs"]["value"] == 3, "弹窗那个数送不到 PrimitiveFloat"
-    assert wired["25"]["inputs"]["frame_load_cap"] == ["421", 1]
-    assert "26" not in wired and "27" not in wired, "没喂参考视频的那两台该被裁掉"
-
-    bare, _ = clone_templates.build_workflow(nodes, slots, prompt="换一句",
-                                             references={}, randomize_seed=False)
-    for nid in loaders + ["420", "421"]:
-        assert nid not in bare, f"一台参考视频都没有，{nid} 和它的换算链该整条剪掉，留着是悬空连线"
 
 
 def test_seeding_twice_does_not_duplicate(seeded):
@@ -1361,28 +1300,3 @@ def test_the_video_family_ships_one_resolution_ladder(seeded):
     image = next(s for s in json.loads(_row_of_key(seeded, IMAGE_KEY)["slots"])
                  if s.get("label") == "分辨率")   # 图片那条的输入口自己就叫「百万像素」
     assert "presets" not in image, "图片那条不许跟着视频收窄档位（它最高到 50 MP）"
-
-
-def test_no_builtin_workflow_unloads_the_models_after_every_run():
-    """内置工作流里不许留「跑完清显存」那颗节点。
-
-    它是 ComfyUI 的输出节点，图里有就一定会执行，execute 把模型整个卸一遍——下一条任务
-    从冷启动重新加载 20GB。释放显存是一批任务跑完那一次 /free 的事（comfyui_client.free_vram
-    的注释就是这条口径），不逐条打。
-    """
-    for entry in clone_bundled.entries():
-        nodes, _slots = clone_bundled._prepare(entry)
-        bad = sorted(nid for nid, node in nodes.items()
-                     if str(node.get("class_type") or "").strip().lower()
-                     in workflow_edit.VRAM_CLEAR_CLASSES)
-        assert bad == [], f"{entry['key']} 里还留着清显存节点：{bad}"
-
-
-def test_the_image_workflow_still_saves_after_the_clearer_was_removed():
-    """那颗原本夹在 VAE解码 与 保存图像（高级）中间：摘掉之后保存这一头必须还连着出图。"""
-    entry = [e for e in clone_bundled.entries() if e["key"] == IMAGE_KEY][0]
-    nodes, _slots = clone_bundled._prepare(entry)
-    savers = [node for node in nodes.values() if node.get("class_type") == "SaveImageAdvanced"]
-    assert len(savers) == 1
-    decoded = {nid for nid, node in nodes.items() if node.get("class_type") == "VAEDecode"}
-    assert str(savers[0]["inputs"]["images"][0]) in decoded

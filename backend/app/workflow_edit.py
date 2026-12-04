@@ -237,38 +237,6 @@ def drop_reference_images(nodes: dict, node_ids: list[str], info: dict | None = 
     return working
 
 
-# 跑完顺手把显存全卸掉的那类节点。它们在 ComfyUI 里是输出节点，图里有就一定会执行，
-# execute 干的是 remove_cache("*") + gc.collect() + unload_all_models()：一条任务跑完，
-# 20GB 的模型整个卸一遍，下一条从冷启动开始。项目 2026-12-01 已经定过口径——释放显存只在
-# 一批任务全跑完时打一次 /free，不逐条打（见 comfyui_client.free_vram 的注释）；这几颗是
-# 比那更早留下的。2026-12-03 实测：上一条清过的这条首步 12.3s、采样总时长 89.5s，
-# 没清的冷启动首步 6.7s、56.1s。名单只登记实测过的类名，认宽了会误删正常节点。
-VRAM_CLEAR_CLASSES = {"easy cleangpuused"}
-
-
-def drop_vram_clear_nodes(nodes: dict) -> tuple[dict, list[str]]:
-    """摘掉「跑完清显存」那类节点，返回 (改好的副本, 摘掉的节点号)。
-
-    这颗节点是一进一出的直通：下游连着它就把下游改接到它的输入源——qwen 多宫格那份把它
-    夹在 VAE解码 与 保存图像 中间，直接删会把出片这一头整条剪断；没人连就直接删。
-    认不出直通（连线不止一份）就不动：宁可省不下这点显存，也不能把图剪坏。
-    """
-    out = copy.deepcopy(nodes)
-    dropped: list[str] = []
-    for nid in list(out):
-        if _class_of(out[nid]).strip().lower() not in VRAM_CLEAR_CLASSES:
-            continue
-        links = [value for value in _inputs(out[nid]).values() if _is_link(value)]
-        downstream = _consumers(out).get(nid, [])
-        if downstream and len(links) != 1:
-            continue
-        if downstream:
-            _rewire(out, nid, links[0])
-        del out[nid]
-        dropped.append(nid)
-    return out, dropped
-
-
 def _branch_class(nodes: dict, link: Any) -> str:
     src = _link_node(link)
     return _class_of(nodes.get(src)) if src else ""

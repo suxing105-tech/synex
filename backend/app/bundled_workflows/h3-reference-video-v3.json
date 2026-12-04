@@ -3,7 +3,7 @@
   "label": "闪寻视频生成 H3 INT8",
   "media_kind": "video",
   "prefer_active": true,
-  "notes": "MiniMax H3 参考生视频。模型链在 332 与 333 之间多一颗 Licon H3 INT8 Backend：内核钉在 Kitchen 0.2.35 那条 INT8 路，不跟随 ComfyUI 自带的版本。「低显存模式」管那两颗省显存节点（FFN 分块 2 + 注意力头分块 4）：关＝采样器直接从 SigmaShift 取模型，那两颗不执行，出片一模一样、只有快慢之差；开＝多绕一道分块，理论上是给装不下这批模型的卡少搬几趟权重。2026-12-03 在 RTX 5090 D 32GB 上这条没兑现：开与不开的峰值显存基本同高（31680 与 31529 MiB），每步 27.6/24.6/24.8 秒与 30.6/27.8 秒落在同一区间——显存够用的卡不必开，它是给更小的卡留的备选。文戏＝407 那四颗武戏 lora 全关、采样 10 步；武戏＝四颗全开、12 步，另有一颗「武打速度」调 H3_speed_slider_1.1 的强度（1-6）。空间关系 lora 用 H3-Licon-VBVR-I2V-V2。VHS_LoadVideo 的 force_rate 已固化成 24。",
+  "notes": "MiniMax H3 参考生视频。模型链在 332 与 333 之间多一颗 Licon H3 INT8 Backend：内核钉在 Kitchen 0.2.35 那条 INT8 路，不跟随 ComfyUI 自带的版本。「低显存模式」管那两颗省显存节点（FFN 分块 2 + 注意力头分块 4）：关＝采样器直接从 SigmaShift 取模型，那两颗不执行，出片一模一样、只有快慢之差；开＝多绕一道分块，峰值显存降下来，显存吃紧的卡用这一档。文戏＝407 那四颗武戏 lora 全关、采样 10 步；武戏＝四颗全开、12 步，另有一颗「武打速度」调 H3_speed_slider_1.1 的强度（1-6）。空间关系 lora 用 H3-Licon-VBVR-I2V-V2。VHS_LoadVideo 的 force_rate 已固化成 24。",
   "source": "F:/常用/闪寻视频生成 H3.json（INT8 内核版）＋把 v2 的 401/403 两颗省显存节点补回来做成「低显存模式」开关；412 空间关系 lora 换 V2",
   "slots": [
     {
@@ -110,22 +110,10 @@
       "presets": [0.6, 0.7, 0.8, 0.9, 0.98, 1.0, 1.2, 1.5, 1.8, 2.0]
     },
     {
-      "kind": "number",
-      "node": "420",
-      "input": "value",
-      "label": "参考视频只取前几秒",
-      "hint": "只把参考视频的前几秒喂给模型，0＝整段（最慢）。实测每步耗时跟着参考帧数走：一条 5.5 秒的片子整段是 131 帧，同一套提示词每步 25 秒起；只取 2 秒是 48 帧。",
-      "value": 0,
-      "min": 0,
-      "max": 30,
-      "step": 1
-    },
-    {
       "kind": "select",
       "node": "401",
       "input": "chunks",
       "label": "低显存模式",
-      "hint": "实测在 32GB 卡上开与不开的峰值显存基本同高（31.6GB 对 31.5GB），每步耗时也没拉开。显存够用就关着。",
       "options": [
         "关",
         "开"
@@ -356,10 +344,7 @@
         "force_rate": 24,
         "custom_width": 0,
         "custom_height": 0,
-        "frame_load_cap": [
-          "421",
-          1
-        ],
+        "frame_load_cap": 0,
         "skip_first_frames": 0,
         "select_every_nth": 1,
         "format": "AnimateDiff"
@@ -377,10 +362,7 @@
         "force_rate": 24,
         "custom_width": 0,
         "custom_height": 0,
-        "frame_load_cap": [
-          "421",
-          1
-        ],
+        "frame_load_cap": 0,
         "skip_first_frames": 0,
         "select_every_nth": 1,
         "format": "AnimateDiff"
@@ -398,10 +380,7 @@
         "force_rate": 24,
         "custom_width": 0,
         "custom_height": 0,
-        "frame_load_cap": [
-          "421",
-          1
-        ],
+        "frame_load_cap": 0,
         "skip_first_frames": 0,
         "select_every_nth": 1,
         "format": "AnimateDiff"
@@ -1066,6 +1045,20 @@
         "ver": "0.45.0"
       }
     },
+    "416": {
+      "inputs": {
+        "anything": [
+          "415",
+          0
+        ]
+      },
+      "class_type": "easy cleanGpuUsed",
+      "_meta": {
+        "title": "清理显存占用",
+        "cnr_id": "comfyui-easy-use",
+        "ver": "1.4.1"
+      }
+    },
     "417": {
       "inputs": {
         "mode": "Legacy INT8 (Kitchen 0.2.35)",
@@ -1079,28 +1072,6 @@
         "title": "Licon H3 INT8 Backend",
         "aux_id": "liconstudio/ComfyUI-Licon-H3-INT8-Backend",
         "ver": "a3f03b7563f2c86c84df76c150ecd7b55164cd56"
-      }
-    },
-    "420": {
-      "inputs": {
-        "value": 0
-      },
-      "class_type": "PrimitiveFloat",
-      "_meta": {
-        "title": "参考视频秒数（0＝整段）"
-      }
-    },
-    "421": {
-      "inputs": {
-        "expression": "round(a * 24)",
-        "values.a": [
-          "420",
-          0
-        ]
-      },
-      "class_type": "ComfyMathExpression",
-      "_meta": {
-        "title": "参考视频帧数上限"
       }
     }
   }

@@ -19,9 +19,9 @@
   "charsetGroups": {
     "latin+punct": 2898,
     "gb2312": 6763,
-    "source": 1905
+    "source": 1900
   },
-  "totalBytes": 5942576,
+  "totalBytes": 5939772,
   "licenseFile": "frontend/src-tauri/resources/OFL-SeekX-Sans.txt",
   "files": [
     {
@@ -29,40 +29,40 @@
       "family": "SeekX Sans",
       "subfamily": "Regular",
       "weight": 400,
-      "bytes": 1171040,
-      "sha256": "8d2fc3a5fdd3495eb2745a756ab8399b17909308abe8597978fd09505262d6f1"
+      "bytes": 1170400,
+      "sha256": "1ef8df066f314a3763eb2b3a3eab70a844ab6e41f7474bc90b239f6d0795f9dc"
     },
     {
       "file": "seekx-sans-medium.woff2",
       "family": "SeekX Sans",
       "subfamily": "Medium",
       "weight": 500,
-      "bytes": 1199076,
-      "sha256": "8b7b974da9cbaec01fb56a1cf69de4168d843fd29bd4fcbfc5deb0390a271495"
+      "bytes": 1199612,
+      "sha256": "9dc68552cb62f359b69411e14a7c2887232729319b5200d8897e0b9fa8f6807a"
     },
     {
       "file": "seekx-sans-semibold.woff2",
       "family": "SeekX Sans",
       "subfamily": "SemiBold",
       "weight": 600,
-      "bytes": 1211148,
-      "sha256": "cb7bbcc804119bd9a6188463d3fc1c9aae1cf941920469794505783769cfd263"
+      "bytes": 1209460,
+      "sha256": "edc993fc561ce0c7ca6b93ed757eecd7ca199b54240faf95219a1979bb99bf72"
     },
     {
       "file": "seekx-sans-bold.woff2",
       "family": "SeekX Sans",
       "subfamily": "Bold",
       "weight": 700,
-      "bytes": 1210352,
-      "sha256": "e722a63f3ff2730742762a0e963ec007a3e2049970c4ec8b76a2721f07589b93"
+      "bytes": 1210328,
+      "sha256": "761aca48297796d3a6077fb75ece05031ec10025c8f9bf3f232a529edac7a754"
     },
     {
       "file": "seekx-sans-condensed-regular.woff2",
       "family": "SeekX Sans Condensed",
       "subfamily": "Regular",
       "weight": 400,
-      "bytes": 1150960,
-      "sha256": "a87fa243c19bbd666985b271b60496493754a4215ea19ac7f5df8bc10b4626bf"
+      "bytes": 1149972,
+      "sha256": "2fe419f212234bbd05493879d9e4bc7e7aebf9233f99011b1e45473bfdd45741"
     }
   ]
 }

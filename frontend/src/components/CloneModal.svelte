@@ -31,11 +31,11 @@
   } from "../lib/clone-pop-anchor";
   import {
     applyCloneProgress, buildGenerateRequest, cloneApi, cloneError, cloneJob, cloneStatusLabel,
-    allowsTextMode, cleanNodeTitle, controlContextLine, controlSlots, controlSummary, defaultControlValues, defaultReferenceNote, defaultReferences, formatTargetSize, latestReversePrompt, sceneTypeOf,
+    allowsTextMode, cleanNodeTitle, controlContextLine, controlSlots, controlSummary, defaultControlValues, defaultReferences, formatTargetSize, latestReversePrompt, sceneTypeOf,
     pickedRatioOption,
     promptGroupValues, modeFromRefCount, modeLabel, numberPresets, numberUnit, presetLabel, switchPair, isBoardSlot,
     primaryPromptGroup, promptGroupHint, promptPlaceholder, promptSlots, promptSourceLabel, secondaryPromptGroups,
-    ratioShape, referenceCells, referenceIssues, heavyVideoReferenceNote, resolvePromptSource, shouldOfferWorkflowPrompt, slotKey, slotVisible, visibleRefCells, voiceAvatar, voiceSample, nativeLanguageOverride,
+    ratioShape, referenceCells, referenceIssues, resolvePromptSource, shouldOfferWorkflowPrompt, slotKey, slotVisible, visibleRefCells, voiceAvatar, voiceSample, nativeLanguageOverride,
     firstFreeRefKey, mergedRefCells, openRefKinds, REF_DISPLAY_ORDER,
     CLONE_SETTINGS_TAB, cloneOpen, cloneBatches, clearCloneBatches, armCloneBatchAspect, cloneOutputsOf,
     cloudApi, coinsLabel, isCloudTemplate, mentionsTags, supportsRefFamily,
@@ -492,15 +492,6 @@
   const mode = $derived(modeFromRefCount(refCount));
   const canText = $derived(allowsTextMode(template));
   const issues = $derived(referenceIssues(template, refs, canText));
-  // 参考位里出现整段视频＝每步慢 7 倍起步，而且会随显存压力继续恶化（实测口径见 heavyVideoReferenceNote）
-  const videoRefNote = $derived(heavyVideoReferenceNote(template, refs));
-  /**
-   * 点开的是视频卡、这条片子当初又存过尾帧图：那份尾帧就是「接着上一帧做下一条」的默认参考。
-   * 只在视频卡上取——图片卡的尾帧位永远是空的，摆过去只会凭空多出一张没选过的图。
-   */
-  const tailImage = $derived(cardKind === "video" ? sources?.tail_images?.[0] ?? null : null);
-  // 默认摆位替用户挑了素材（或故意什么都没摆），这一行说清做了什么、为什么（见 defaultReferenceNote）
-  const defaultRefNote = $derived(defaultReferenceNote(template, refs, { kind: cardKind, tailImage }));
   /**
    * 参考区是一行，不是一族一行：三族各排一行时，用户看到的是三块互不相干的东西，
    * 加一份素材得先判断「这算哪一块」；合成一行之后它就是一个参考列表，末尾一颗「+ 参考」。
@@ -1271,7 +1262,7 @@
     // 这一族这条 API 根本不吃时别硬塞：把音频塞进「图1」只会换来一句
     // 「先转成 PNG 或 JPG」，那是最没用的报错。不放，并把它写在参考区下面。
     const supported = !isCloudTemplate(next) || supportsRefFamily(next, cardKind);
-    refs = defaultReferences(next, supported ? image : null, { kind: cardKind, tailImage });
+    refs = defaultReferences(next, supported ? image : null, { kind: cardKind });
     // 母语对齐只读这份局部值：bindTemplate 是被 $effect 调的，在这里读一次 controls
     // 再写回去，effect 就会自己追自己——Svelte 5 这个坑本轮踩过一次，别再踩第二遍。
     const values = defaultControlValues(next);
@@ -2926,11 +2917,6 @@
                                 <span class="switch-track"></span>
                               </label>
                             </div>
-                            {#if slot.hint}
-                              <!-- 作者写在这颗开关上的那句实测结论：开关只看名字会让人瞎试
-                                   （低显存模式就是例子），所以把「开了到底有什么用」摆在它下面。 -->
-                              <p class="cm-pop-hint" role="note">{slot.hint}</p>
-                            {/if}
                           {:else}
                             <p class="cm-pop-title">{cleanNodeTitle(slot.label)}</p>
                             <div class="cm-ratio-grid" role="group" aria-label={`${slot.label}选项`}>
@@ -3041,9 +3027,6 @@
                               />
                             </label>
                           {/if}
-                          {#if slot.hint}
-                            <p class="cm-pop-hint" role="note">{slot.hint}</p>
-                          {/if}
                         {/each}
                         {#if targetSize}
                           <!-- 上面那几颗的合算结果：挑完比例与分辨率，这一行就是这一趟的出图尺寸，点一档就跟着走 -->
@@ -3087,19 +3070,6 @@
                        不用为了确认开一次画板。拦人的那句和画板底部完全同一句（都来自 boardBlock）。 -->
                   <p class="cm-foot-note" class:cm-error={Boolean(boardBlock)} class:cm-status={!boardBlock}
                     role="status">{boardBlock || boardNote}</p>
-                {/if}
-                {#if videoRefNote}
-                  <!-- 整段视频当参考实测慢 7 倍起，还会随显存压力越来越慢：钉在生成钮下面常驻，
-                       点生成之前就得看见。只预警不拦人——这一路参考该不该用由用户定。
-                       role 用 note 不用 status：它是常驻的说明，不是会变的活动状态，
-                       多挂一处活动区域还会把「刚弹了哪条错」那类读取搅混。 -->
-                  <p class="cm-foot-note cm-warn" role="note">{videoRefNote}</p>
-                {/if}
-                {#if defaultRefNote}
-                  <!-- 点开一条视频时参考位默认不再吃这条视频（吃整段实测每步 3.5 秒涨到 25 秒起），
-                       改成上次存的尾帧图，或者干脆什么都不摆。两种都替用户做了选择，就得说明白，
-                       否则「参考图1这张我没选过的图是哪来的」只能靠猜。 -->
-                  <p class="cm-foot-note cm-status" role="note">{defaultRefNote}</p>
                 {/if}
                 {#if error}
                   <p class="cm-foot-note cm-error" role="status">{error}</p>
@@ -3742,8 +3712,6 @@
 .cm-switch-row .cm-pop-title { margin: 0; }
   /* 弹层最底那行是上面那几颗的合算结果：只写数字，不套「尺寸：」这类前缀（2026-11-12 定稿）。
      用 --text-2 不用 --text-3：这行压在 #1a1a1e 的弹层底上还要读得出，是结论不是注脚。 */
-  /* 控件下面那句实测说明：注脚不是结论，所以走 --text-3（弹层底是 #1a1a1e，够 4.5:1）。 */
-  .cm-pop-hint { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-ui); color: var(--text-3); }
   .cm-pop-size { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-label); color: var(--text-2); font-family: var(--font-condensed); font-variant-numeric: tabular-nums; }
   /* 弹层锚点跟着胶囊在这一排里的位置走。竖排之后这颗恒在底部那一排的最左边（先挑来源、再定参数），
      所以一律贴它左边缘往右长——贴右长会顶穿面板左边界。横排时代它贴着右栏的右边缘，才有 right:0 那条。
@@ -3967,7 +3935,6 @@
   }
   .cm-error { margin: 0; font-size: var(--fs-xs); color: #f28b82; }
   .cm-status { margin: 0; font-size: var(--fs-xs); color: #9ad1a4; }
-  .cm-warn { margin: 0; font-size: var(--fs-xs); color: var(--warn); }
 /* 状态与报错单独占操作行下面一行：生成前后那颗按钮一动不动。 */
 .cm-foot-note { margin: var(--sp-2) 0 0; }
   /* 卡底那排「本次产出」缩略图连同这几条样式一起撤了：刚出来的那一份现在直接摆在顶上那一格，

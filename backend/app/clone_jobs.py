@@ -426,7 +426,7 @@ async def _run_comfyui(job: dict, url: str) -> None:
             message += "；没收进图库：" + "、".join(missing[:2])
         # 来源赶在「已完成」广播之前落库：前端收到 done 就可能立刻点产出图重开同款，
         # 那一刻读不到来源，弹窗又会退回复用被点的这张图当唯一参考——正是这次要修的毛病。
-        await asyncio.to_thread(_record_sources, job, ids, produced, workflow, outputs)
+        await asyncio.to_thread(_record_sources, job, ids)
         await _set(job, state="done", message=message, image_ids=ids, outputs=produced)
     except asyncio.CancelledError:
         await _set(job, state="cancelled", message="已取消生成")
@@ -848,132 +848,17 @@ def _register_output(path: Path) -> int | None:
     return int(payload.get("id") or 0) or None
 
 
-# 视频保存节点里代表「画面」的输入名：只有挂在这些接线上游的存图节点，存的才可能是这条片子的一帧
-FRAME_INPUT_KEYS = ("images", "image", "frames")
-
-
-def _link_node(value: object) -> str:
-    """ComfyUI 的连线写法 ["253", 0] 里的节点号；不是连线给空字符串。"""
-    if isinstance(value, list) and value:
-        node = str(value[0])
-        return node if node.isdigit() else ""
-    return ""
-
-
-def _node_inputs(nodes: dict, node: str) -> dict:
-    entry = nodes.get(str(node))
-    inputs = entry.get("inputs") if isinstance(entry, dict) else None
-    return inputs if isinstance(inputs, dict) else {}
-
-
-def _upstream_nodes(nodes: dict, node: str, cap: int = 400) -> set[str]:
-    """这颗节点往上的全部节点号（含它自己）。提交图就几十颗，cap 只是防环的保险。"""
-    seen = {str(node)}
-    stack = [str(node)]
-    while stack and len(seen) < cap:
-        for value in _node_inputs(nodes, stack.pop()).values():
-            up = _link_node(value)
-            if up and up not in seen:
-                seen.add(up)
-                stack.append(up)
-    return seen
-
-
-def _node_that_reported(outputs: dict, filename: str) -> str:
-    """ComfyUI 报回来的产物按节点号分组，靠文件名找回是谁存的那一份。"""
-    if not filename:
-        return ""
-    for node, block in (outputs or {}).items():
-        if not isinstance(block, dict):
-            continue
-        for bucket in OUTPUT_HISTORY_KEYS:
-            for item in block.get(bucket) or []:
-                if isinstance(item, dict) and str(item.get("filename") or "") == filename:
-                    return str(node)
-    return ""
-
-
-def _silent_sibling_id(video_id: int) -> int:
-    """同一条片子的另一份文件在图库里那一行的 id，找不到给 0。
-
-    VHS 的 Video Combine 接了音频就写两个文件（正片 + 尾巴带 `-audio` 的那份），却只把带音频的
-    那份报回来（见它 nodes.py 里的 output_file_with_audio）：另一份是文件监视顺手收进图库的，
-    于是图库里同一条片子两张卡，用户点开的很可能是没被报回来的那张。尾帧两份都记，否则
-    「点开另一张就没有尾帧」这种半灵不灵最难解释。
-    """
-    row = get_pool().main().execute("SELECT path FROM images WHERE id=?", (video_id,)).fetchone()
-    if row is None:
-        return 0
-    path = Path(str(row["path"]))
-    stem = path.stem
-    other = stem[: -len("-audio")] if stem.endswith("-audio") else f"{stem}-audio"
-    if not other or other == stem:
-        return 0
-    found = repository.image_summary(path=str(path.with_name(other + path.suffix)))
-    return int(found.get("id") or 0) if found else 0
-
-
-def _tail_images_by_output(nodes: dict, outputs: dict, produced: list[dict]) -> dict[int, list[int]]:
-    """这批产出里哪张图是哪条片子的尾帧：{成图 id: [尾帧图 id]}。认不出就返回空，什么都不记。
-
-    为什么要记这件事：换一套提示词接着做下一条，要的是上一条的**最后一帧**（一张图），不是整段
-    成片。整段塞进参考视频位实测每步从 3.5 秒涨到 25 秒起，显存吃紧还会一路涨到 200 秒以上——
-    「换个提示词再跑就卡死」是这一条。而随包的 H3 那份本来就会把最后一帧存成图（选择图像 索引-1
-    → 保存图像），认出来记一笔，弹窗就能替用户把参考位摆好，不用自己去图库里翻那张尾帧图。
-
-    认的三条条件，缺一条就不记（弹窗什么都不摆，让人自己 +参考）：
-      1. 这批产出里有视频，且图片只有一张——两张以上说不清哪张才是那一帧；
-      2. 存这张图的节点，上游里正好有给视频节点喂画面的那颗节点（同一次解码出来的才算它的一帧；
-         挂在某张 LoadImage 上的海报、封面就此被排除）；
-      3. 只认 ComfyUI 自己报回来的产物：同一次任务还会往输出目录落一张内嵌 workflow 的首帧图，
-         那是文件监视扫进来的、不在报回来的清单里，正好当不上。
-    """
-    videos = [item for item in produced if str(item.get("kind") or "") == "video"]
-    stills = [item for item in produced if str(item.get("kind") or "image") == "image"]
-    if not videos or len(stills) != 1:
-        return {}
-    saver = _node_that_reported(outputs, str(stills[0].get("filename") or ""))
-    if not saver:
-        return {}
-    frames: set[str] = set()
-    for video in videos:
-        node = _node_that_reported(outputs, str(video.get("filename") or ""))
-        for key, value in _node_inputs(nodes, node).items():
-            if str(key).split(".", 1)[0] in FRAME_INPUT_KEYS:
-                source = _link_node(value)
-                if source:
-                    frames.add(source)
-    if not frames or not (frames & _upstream_nodes(nodes, saver)):
-        return {}
-    tail = int(stills[0].get("id") or 0)
-    if tail <= 0:
-        return {}
-    owners = {int(video.get("id") or 0) for video in videos} - {0}
-    owners |= {sibling for sibling in (_silent_sibling_id(owner) for owner in sorted(owners)) if sibling}
-    return {owner: [tail] for owner in owners}
-
-
-def _record_sources(job: dict, image_ids: list[int], produced: list[dict] | None = None,
-                    workflow: dict | None = None, outputs: dict | None = None) -> None:
-    """登记「这批产出当初喂了哪几张参考、说了哪几句话、哪张图是哪条片子的尾帧」。
-    失败只写日志：来源只是替用户省一次重新选图和重新打字，不能因为它把已经出好的东西说成生成失败。
-
-    尾帧那份要等产物收进图库、知道每条是哪一类之后才算得出来，所以 produced／workflow／outputs
-    只有本机那条路传（云端那边没有提交图可对，就不记尾帧）。
-    """
+def _record_sources(job: dict, image_ids: list[int]) -> None:
+    """登记「这批产出当初喂了哪几张参考、说了哪几句话」。失败只写日志：来源只是替用户省一次
+    重新选图和重新打字，不能因为它把已经出好的东西说成生成失败。"""
     try:
-        tails = _tail_images_by_output(workflow or {}, outputs or {}, produced or [])
-        # 同一条片子那份没被报回来的文件（见 _silent_sibling_id）也是这一次跑出来的同一份内容，
-        # 参考与提示词对它同样成立：一并登记，点开另一张卡时「同款」不再是空的。
-        ids = list(image_ids) + [owner for owner in tails if owner not in image_ids]
         clone_sources.record(
-            image_ids=ids,
+            image_ids=image_ids,
             template_id=job.get("template_id"),
             source_image_id=job.get("source_image_id"),
             references=job.get("references") or [],
             prompt=str(job.get("prompt") or ""),
             slot_prompts=job.get("slot_prompts") or {},
-            tails=tails,
         )
     except Exception as exc:  # noqa: BLE001 - 图已经出来了，记不上来源不值得惊动用户
         log.warning("clone sources record failed: %s", exc)

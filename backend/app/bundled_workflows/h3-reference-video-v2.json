@@ -1018,6 +1018,20 @@
     "cnr_id": "comfy-core",
     "ver": "0.35.0"
    }
+  },
+  "416": {
+   "inputs": {
+    "anything": [
+     "415",
+     0
+    ]
+   },
+   "class_type": "easy cleanGpuUsed",
+   "_meta": {
+    "title": "清理显存占用",
+    "cnr_id": "comfyui-easy-use",
+    "ver": "1.4.1"
+   }
   }
  }
 }

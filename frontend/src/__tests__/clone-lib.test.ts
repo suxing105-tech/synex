@@ -18,7 +18,6 @@ import {
   CREATION_KIND_ORDER, CREATION_KIND_WORDS, rowsForKind, rowForKindSwitch, tallyByKind,
   voiceNativeLanguage, isLanguageSlot, languageSlotAmong, languageOptionFor, nativeLanguageOverride,
   firstFreeRefKey, mergedRefCells, openRefKinds, REF_DISPLAY_ORDER, sortByDisplayFamily, cloneGoneOutputs, probeCloneOutputGone,
-  heavyVideoReferenceNote, defaultReferenceNote,
   type CloneMode, type CloneSlot, type CloneTemplate,
 } from "../lib/clone";
 
@@ -862,63 +861,25 @@ describe("生成中那一行说人话", () => {
 
 describe("从哪一类卡片点开，素材就落进哪一族", () => {
   const videoCard = { id: 21, filename: "shot.mp4", kind: "video" } as any;
-  const tail = image(88, "H3尾帧图_00001_.png");
-  /** 视频放大那两条：没有提示词位，唯一的视频参考就是要放大的素材本身。 */
-  const upscale = () => tpl([{ kind: "video", node: "185", input: "video", label: "待放大视频" }],
-    { name: "视频放大", media_kind: "video" });
 
-  it("图片卡站「图片1」；视频卡不再吃这条片子——整段当参考实测每步 3.5 秒涨到 25 秒起", () => {
+  it("视频卡默认站「视频1」，图片卡默认站「图片1」", () => {
+    expect(Object.keys(defaultReferences(h3Slots(), videoCard, { kind: "video" }))).toEqual(["185.video"]);
     expect(Object.keys(defaultReferences(h3Slots(), image(22, "a.png")))).toEqual(["188.image"]);
-    expect(defaultReferences(h3Slots(), videoCard, { kind: "video" })).toEqual({});
   });
 
-  it("尾帧图顶上来站「图片1」，参考视频位照旧空着", () => {
-    const refs = defaultReferences(h3Slots(), videoCard, { kind: "video", tailImage: tail });
-    expect(Object.keys(refs)).toEqual(["188.image"]);
-    expect(refs["188.image"]?.id).toBe(88);
-  });
-
-  it("视频放大那两条照旧吃素材本身：没有提示词位，那条片子就是它要处理的东西", () => {
-    expect(Object.keys(defaultReferences(upscale(), videoCard, { kind: "video" }))).toEqual(["185.video"]);
-    // 这条路上尾帧图也不掺和：默认摆的还是素材本身
-    expect(Object.keys(defaultReferences(upscale(), videoCard, { kind: "video", tailImage: tail })))
-      .toEqual(["185.video"]);
-  });
-
-  it("这份工作流没接视频加载器：图片卡退回第一格不许凭空消失，视频卡仍不摆整段、尾帧落在那唯一那格", () => {
+  it("这份工作流没接视频加载器时退回第一格，素材不许凭空消失", () => {
     const onlyImage = tpl([promptSlot, imageSlot], { media_kind: "video" });
-    expect(Object.keys(defaultReferences(onlyImage, image(23, "a.png")))).toEqual(["543.image"]);
-    expect(defaultReferences(onlyImage, videoCard, { kind: "video" })).toEqual({});
-    expect(Object.keys(defaultReferences(onlyImage, videoCard, { kind: "video", tailImage: tail })))
-      .toEqual(["543.image"]);
+    expect(Object.keys(defaultReferences(onlyImage, videoCard, { kind: "video" }))).toEqual(["543.image"]);
   });
 
-  it("来源记录不再决定参考位：图片卡点开只占「图片1」，别的族留空", () => {
-    const refs = defaultReferences(h3Slots(), image(22, "a.png"));
-    expect(Object.keys(refs)).toEqual(["188.image"]);
+  it("来源记录不再决定参考位：视频卡点开只占「视频1」，图片位与音频位留空", () => {
+    const refs = defaultReferences(h3Slots(), videoCard, { kind: "video" });
+    expect(Object.keys(refs)).toEqual(["185.video"]);
+    expect(refs["185.video"]?.id).toBe(21);
     // 跨族补位那套已经整个删掉：曾经它会拿 clone_sources 里的旧素材占住别的族，
-    // 于是点开这张图、参考位里躺着的是上一趟的音频和视频
+    // 于是点开这条视频、参考位里躺着的是上一趟的图和音频
+    expect(refs["188.image"]).toBeUndefined();
     expect(refs["182.audio"]).toBeUndefined();
-    expect(refs["185.video"]).toBeUndefined();
-  });
-
-  it("默认摆位替用户挑了素材就要说一句：摆好尾帧一句、什么都没摆另一句", () => {
-    const placed = defaultReferences(h3Slots(), videoCard, { kind: "video", tailImage: tail });
-    expect(defaultReferenceNote(h3Slots(), placed, { kind: "video", tailImage: tail }))
-      .toContain("图片1＝这条片子的最后一帧");
-    expect(defaultReferenceNote(h3Slots(), {}, { kind: "video" })).toContain("这条视频没自动放进参考位");
-    // 出口要给准：图库里那个文件就叫「H3尾帧图_0000x_.png」，说全名人才点得中
-    expect(defaultReferenceNote(h3Slots(), {}, { kind: "video" })).toContain("H3尾帧图");
-  });
-
-  it("这句说明不越界：用户自己挂过素材、不是视频卡、不是提示词驱动的视频流都闭嘴", () => {
-    expect(defaultReferenceNote(h3Slots(), { "182.audio": image(9, "声音.mp3") }, { kind: "video" })).toBe("");
-    expect(defaultReferenceNote(h3Slots(), {}, { kind: "image" })).toBe("");
-    expect(defaultReferenceNote(upscale(), {}, { kind: "video" })).toBe("");
-    // 这份工作流连图片参考位都没有，那句「点 + 参考挑尾帧图」没有能执行的地方
-    const videoOnly = tpl([promptSlot, { kind: "video", node: "185", input: "video", label: "参考视频" }],
-      { media_kind: "video" });
-    expect(defaultReferenceNote(videoOnly, {}, { kind: "video" })).toBe("");
   });
 });
 
@@ -1824,26 +1785,5 @@ describe("队列产出「已经不在了」的登记", () => {
     vi.spyOn(imagesApi, "presence").mockRejectedValue(new Error("后端没答"));
     expect(await probeCloneOutputGone(13)).toBe(false);
     expect(get(cloneGoneOutputs).has(13)).toBe(false);
-  });
-});
-
-
-describe("整段视频当参考的预警（2026-12-03 实测每步 7 倍慢）", () => {
-  const video = (id: number) => ({ id, filename: `v${id}.mp4`, kind: "video" } as any);
-
-  it("提示词驱动的视频工作流里放了参考视频就要预警，摘掉就闭嘴", () => {
-    expect(heavyVideoReferenceNote(h3Slots(), { "185.video": video(3) })).toContain("25 秒");
-    expect(heavyVideoReferenceNote(h3Slots(), { "188.image": image(1) })).toBe("");
-    expect(heavyVideoReferenceNote(h3Slots(), {})).toBe("");
-  });
-
-  it("视频放大那两条不许说这句：那儿的视频就是要处理的素材本身，不是多加的一路条件", () => {
-    const upscale = tpl([{ kind: "video", node: "9", input: "file", label: "视频" }],
-      { name: "闪寻视频放大", media_kind: "video", modes: ["single"] });
-    expect(heavyVideoReferenceNote(upscale, { "9.file": video(1) })).toBe("");
-  });
-
-  it("图片工作流没有视频参考位，不许冒出这句", () => {
-    expect(heavyVideoReferenceNote(tpl([promptSlot, imageSlot]), { "543.image": image(1) })).toBe("");
   });
 });

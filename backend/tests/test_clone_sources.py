@@ -37,7 +37,7 @@ def test_lookup_without_history_is_empty(init_db, tmp_path: Path):
     image_id = index(tmp_path, "a.png")
     assert clone_sources.lookup(image_id) == {
         "template_id": None, "source_image_id": None, "references": [], "dropped": 0, "origin": "",
-        "prompt": "", "slot_prompts": {}}
+        "prompt": "", "slot_prompts": {}, "tail_images": []}
 
 
 def test_record_then_lookup_keeps_order(init_db, tmp_path: Path):
@@ -140,6 +140,73 @@ def test_reference_row_already_gone_is_not_recorded(init_db, tmp_path: Path):
         image_ids=[produced], template_id=1, source_image_id=None,
         references=[{"slot": "543.image", "image_id": 99999}]) == 0
     assert clone_sources.lookup(produced)["references"] == []
+
+
+# ---------- 尾帧图：片子记着自己那一帧，弹窗才不至于拿整段当参考 ----------
+
+
+def test_tails_are_recorded_per_output_and_read_back(init_db, tmp_path: Path):
+    """一次出两条片子、只有一条有尾帧：各认各的，别把同一帧记到两条头上。"""
+    tail = index(tmp_path, "尾帧图.png")
+    clip, other = index(tmp_path, "片子A.mp4"), index(tmp_path, "片子B.mp4")
+    written = clone_sources.record(
+        image_ids=[clip, other], template_id=7, source_image_id=None, references=[],
+        prompt="接着做下一条", tails={clip: [tail]},
+    )
+    assert written == 2
+    out = clone_sources.lookup(clip)
+    assert [t["id"] for t in out["tail_images"]] == [tail]
+    # 口径和 references 一致（同一套 image_summary），前端拿到就能直接画参考位
+    assert out["tail_images"][0]["filename"] == "尾帧图.png"
+    assert out["tail_images"][0]["thumbnail_url"] and out["tail_images"][0]["kind"] == "image"
+    assert clone_sources.lookup(other)["tail_images"] == []
+
+
+def test_tails_alone_are_worth_a_row(init_db, tmp_path: Path):
+    """没参考也没提示词、只有尾帧也要留下这一行：这正是文生视频那条路最常见的样子。"""
+    tail = index(tmp_path, "尾帧图.png")
+    clip = index(tmp_path, "片子.mp4")
+    assert clone_sources.record(image_ids=[clip], template_id=3, source_image_id=None,
+                                references=[], tails={clip: [tail]}) == 1
+    assert [t["id"] for t in clone_sources.lookup(clip)["tail_images"]] == [tail]
+
+
+def test_a_vanished_tail_is_simply_gone_not_dropped(init_db, tmp_path: Path):
+    """尾帧图被删出图库：读回来是空，弹窗什么都不摆。不计 dropped——
+    「你当初的尾帧图不见了」对从来没存过尾帧的片子纯属误导。"""
+    tail = index(tmp_path, "会被删的尾帧.png")
+    clip = index(tmp_path, "片子.mp4")
+    clone_sources.record(image_ids=[clip], template_id=1, source_image_id=None,
+                         references=[], prompt="一句", tails={clip: [tail]})
+    get_pool().main().execute("DELETE FROM images WHERE id=?", (tail,)).connection.commit()
+    out = clone_sources.lookup(clip)
+    assert out["tail_images"] == [] and out["dropped"] == 0
+    assert out["prompt"] == "一句"     # 其余那份照旧读得回来
+
+
+def test_tails_survive_a_rescan_that_renumbers_ids(init_db, tmp_path: Path):
+    """换数据目录重扫把 id 整个重排：尾帧靠 path 仍然认得出同一个文件（和参考图同一套判据）。"""
+    tail = index(tmp_path, "尾帧图.png")
+    clip = index(tmp_path, "片子.mp4")
+    clone_sources.record(image_ids=[clip], template_id=1, source_image_id=None,
+                         references=[], prompt="一句", tails={clip: [tail]})
+    conn = get_pool().main()
+    conn.execute("UPDATE images SET id = id + 1000")
+    conn.commit()
+    out = clone_sources.lookup(clip)
+    assert [t["filename"] for t in out["tail_images"]] == ["尾帧图.png"]
+    assert out["tail_images"][0]["id"] == tail + 1000
+
+
+def test_recording_again_replaces_the_old_tail(init_db, tmp_path: Path):
+    """同一张片子被重新登记（重新认领）：尾帧跟着换成最后一次那份，不留旧的。"""
+    old, new = index(tmp_path, "旧尾帧.png"), index(tmp_path, "新尾帧.png")
+    clip = index(tmp_path, "片子.mp4")
+    clone_sources.record(image_ids=[clip], template_id=1, source_image_id=None,
+                         references=[], prompt="一句", tails={clip: [old]})
+    clone_sources.record(image_ids=[clip], template_id=1, source_image_id=None,
+                         references=[], prompt="一句", tails={clip: [new]})
+    assert [t["id"] for t in clone_sources.lookup(clip)["tail_images"]] == [new]
 
 
 def test_endpoint_reports_the_references(tmp_path: Path, monkeypatch):
@@ -253,7 +320,7 @@ def test_an_imported_photo_stays_silent(init_db, tmp_path: Path):
     out = clone_sources.lookup(photo)
     assert out == {"template_id": None, "source_image_id": None,
                    "references": [], "dropped": 0, "origin": "",
-                   "prompt": "", "slot_prompts": {}}
+                   "prompt": "", "slot_prompts": {}, "tail_images": []}
 
 
 def test_the_recorded_row_wins_over_the_workflow(init_db, tmp_path: Path):

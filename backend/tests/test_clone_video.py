@@ -528,6 +528,137 @@ async def test_sources_round_trip_keeps_kind(fake_video, tmp_path, init_db):
     assert [(r["slot"], r["kind"]) for r in refs] == [("188.image", "image"), ("182.audio", "audio")]
 
 
+# ── 尾帧图：跑完一条片子要记住「同一次存下的那张尾帧」是哪一张 ──────────────────────
+
+
+def tail_nodes() -> dict:
+    """H3 那份工作流真机就是这么存尾帧的：解码出来的画面分一路给「选择图像 索引-1 → 保存图像」。
+
+    这里把「选择图像」省掉，直接 SaveImage 接 VAE解码——配对判据看的是「存图节点的上游里有没有
+    给视频喂画面的那颗节点」，两条路一样成立。
+    """
+    nodes = h3_nodes()
+    nodes["150"] = {"class_type": "SaveImage", "_meta": {"title": "保存图像"},
+                    "inputs": {"images": ["122", 0], "filename_prefix": "H3尾帧图"}}
+    return nodes
+
+
+def tail_refs(tmp_path: Path) -> list[dict]:
+    """图片1/音频1/视频1 各喂一份，走的正是那条不摘参考链的路（不依赖摘链后的剪枝）。"""
+    cells = ct.reference_cells(video_template()["slots"])
+    want = {("image", 1), ("audio", 1), ("video", 1)}
+    out = []
+    for cell in cells:
+        if (cell["kind"], cell["ordinal"]) not in want:
+            continue
+        name = {"image": "参考图.png", "audio": "参考音频.mp3", "video": "参考视频.mp4"}[cell["kind"]]
+        out.append({"slot": cell["key"], "image_id": ref_media(tmp_path, name, cell["kind"])})
+    return out
+
+
+async def test_a_video_run_remembers_its_tail_frame(fake_video, tmp_path, init_db):
+    """跑完一条片子，同一次存下的那张尾帧图要记在这条片子身上。
+
+    换提示词接着做下一条时，弹窗拿这一帧当默认参考，而不是把整段成片塞进参考视频位：
+    后者实测每步从 3.5 秒涨到 25 秒起、显存吃紧还会一路涨到 200 秒以上，就是用户说的「卡死」。
+    """
+    watch = tmp_path / "comfyui_output"
+    tail = watch / "ComfyUI" / "H3尾帧图_00001_.png"
+    tail.parent.mkdir(parents=True, exist_ok=True)
+    tail.write_bytes(make_png(tail, width=6, height=6).read_bytes())
+    # VHS 带音频出片会写两份、只报回带音频那份：另一张卡（图库里由文件监视收进来）也要记上，
+    # 否则用户点开「另一张」就没有尾帧，这种半灵不灵最难解释。
+    (watch / "AnimateDiff_00001_-audio.mp4").write_bytes(b"\x00" * 64)   # 报回来的那份
+    silent = int(Indexer()._process_path_sync(watch / "AnimateDiff_00001_.mp4")["id"])
+    fake_video.outputs = {
+        "150": {"images": [{"filename": "H3尾帧图_00001_.png", "subfolder": "ComfyUI", "type": "output"}]},
+        "148": {"gifs": [{"filename": "AnimateDiff_00001_-audio.mp4", "subfolder": "", "type": "output",
+                          "format": "video/h264-mp4"}]},
+    }
+    det = ct.detect_slots(h3_nodes(), h3_info())
+    tpl = ct.create_template("H3 带尾帧", tail_nodes(), det["slots"])
+    await clone_jobs.start(template_id=tpl["id"], prompt="换一句", references=tail_refs(tmp_path),
+                           controls=None, source_image_id=None)
+    await asyncio.wait_for(clone_jobs._task, 10)
+    state = clone_jobs.public_state()
+    assert state["state"] == "done", state.get("error")
+    assert {o["kind"] for o in state["outputs"]} == {"video", "image"}
+    clip = next(o["id"] for o in state["outputs"] if o["kind"] == "video")
+    frames = clone_sources.lookup(clip)["tail_images"]
+    assert [f["filename"] for f in frames] == ["H3尾帧图_00001_.png"]
+    assert [f["filename"] for f in clone_sources.lookup(silent)["tail_images"]] == ["H3尾帧图_00001_.png"]
+    # 尾帧图自己是张普通图，它自己没有尾帧
+    assert clone_sources.lookup(next(o["id"] for o in state["outputs"] if o["kind"] == "image"))[
+        "tail_images"] == []
+
+
+def _produced(tail_node: str) -> tuple[dict, dict, list[dict]]:
+    """一份「报回来的产物 + 提交图 + 收进图库的产出」：图/片子各一颗节点，id 用 11 和 12。"""
+    nodes = {
+        "122": {"class_type": "VAEDecode", "inputs": {"samples": ["125", 0], "vae": ["234", 0]}},
+        "148": {"class_type": "VHS_VideoCombine", "inputs": {"images": ["122", 0]}},
+        tail_node: {"class_type": "SaveImage", "inputs": {"images": ["122", 0]}},
+        "199": {"class_type": "LoadImage", "inputs": {"image": "旧图.png"}},
+    }
+    outputs = {
+        tail_node: {"images": [{"filename": "H3尾帧图_00001_.png", "subfolder": "", "type": "output"}]},
+        "148": {"gifs": [{"filename": "AnimateDiff_00001_.mp4", "subfolder": "", "type": "output"}]},
+    }
+    produced = [{"id": 11, "kind": "image", "filename": "H3尾帧图_00001_.png"},
+                {"id": 12, "kind": "video", "filename": "AnimateDiff_00001_.mp4"}]
+    return nodes, outputs, produced
+
+
+def test_the_tail_frame_is_the_still_that_came_from_the_same_decode(init_db):
+    """判据是接线：存图节点的上游里有给视频喂画面的那颗节点，才算那条片子的一帧。"""
+    nodes, outputs, produced = _produced("150")
+    assert clone_jobs._tail_images_by_output(nodes, outputs, produced) == {12: [11]}
+
+
+def test_a_still_from_another_branch_is_not_claimed_as_a_tail(init_db):
+    """挂在某张 LoadImage 上的封面/海报不是任何一帧：宁可不记，也不能把别的图说成尾帧。"""
+    nodes, outputs, produced = _produced("150")
+    nodes["150"]["inputs"]["images"] = ["199", 0]
+    assert clone_jobs._tail_images_by_output(nodes, outputs, produced) == {}
+
+
+def test_two_stills_in_one_batch_are_left_alone(init_db):
+    """一批里存了两张图就说不清哪张是那帧：什么都不记，弹窗退回让人自己 +参考。"""
+    nodes, outputs, produced = _produced("150")
+    outputs["150"]["images"].append({"filename": "H3尾帧图_00002_.png", "subfolder": "", "type": "output"})
+    produced.append({"id": 13, "kind": "image", "filename": "H3尾帧图_00002_.png"})
+    assert clone_jobs._tail_images_by_output(nodes, outputs, produced) == {}
+
+
+def test_an_image_only_batch_gets_no_tails(init_db):
+    """纯出图那批（没有视频）不该有尾帧这一说。"""
+    nodes, outputs, produced = _produced("150")
+    assert clone_jobs._tail_images_by_output(nodes, outputs, [produced[0]]) == {}
+
+
+def test_the_shipped_h3_workflow_really_saves_a_tail_frame(init_db):
+    """这条钉的是包里那份 H3 图本身，不是测试里手搓的同构体。
+
+    真机接法：253 VAEDecode 分一路给 414 选择图像（索引 -1＝最后一帧）→ 415 保存图像，
+    同一个 253 又喂着 364 出片。哪天有人重接这几颗节点、或把索引改成 0（存的就成了首帧图），
+    弹窗那颗默认参考会静悄悄变成错的一帧，只有对着真图的这条会红。
+    """
+    doc = json.loads((Path(__file__).resolve().parents[1] / "app" / "bundled_workflows"
+                      / "h3-reference-video-v3.json").read_text(encoding="utf-8"))
+    nodes = doc["workflow"]
+    assert nodes["414"]["inputs"]["indexes"] == "-1"
+    assert nodes["415"]["inputs"]["images"] == ["414", 0]
+    assert nodes["364"]["inputs"]["images"] == ["253", 0]
+    # 产物按 2026-12-04 真机 /history 那一条的形状给：ComfyUI 只报回尾帧图与带音频那份片子
+    outputs = {
+        "415": {"images": [{"filename": "H3尾帧图_00006_.png", "subfolder": "ComfyUI", "type": "output"}]},
+        "364": {"gifs": [{"filename": "SUX_H3_00003-audio.mp4", "subfolder": "", "type": "output"}]},
+    }
+    produced = [{"id": 11, "kind": "image", "filename": "H3尾帧图_00006_.png"},
+                {"id": 12, "kind": "video", "filename": "SUX_H3_00003-audio.mp4"}]
+    assert clone_jobs._tail_images_by_output(nodes, outputs, produced) == {12: [11]}
+
+
 # ── 跑完清显存那颗节点：每跑一条都卸一次模型，提交前摘掉 ────────────────────────
 
 def _clean_chain() -> dict:

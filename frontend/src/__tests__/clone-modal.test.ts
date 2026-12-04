@@ -1812,6 +1812,16 @@ const AUDIO = {
   original_url: '/api/audio/22/file', thumbnail_url: '/api/audio/22/waveform', play_url: '/api/audio/22/file',
 } as any;
 
+/** 本机跑出来的片子才有：上次生成存下的那张尾帧图（认法见 clone_jobs._tail_images_by_output）。 */
+const TAIL = {
+  id: 91, filename: 'H3尾帧图_00001_.png', kind: 'image',
+  original_url: '/api/images/91/file', thumbnail_url: '/api/images/91/thumb', width: 1280, height: 720,
+};
+/** 来源记录带着尾帧图的样子：references 照旧是空的（2026-11-29 起参考位不照它摆），只有 tail_images。 */
+const SOURCES_TAIL = {
+  references: [], template_id: 9, source_image_id: 31, dropped: 0, origin: 'db', tail_images: [TAIL],
+};
+
 const videoRoutes = () => ({
   ...baseRoutes(),
   '/api/clone/sources/31': NO_SOURCES,
@@ -1831,12 +1841,16 @@ it('视频卡点开默认吃出片那条工作流；这一族没有就退回库�
 });
 
 it('三族参考合成一摞：已填的按 图片→视频→音频 排，末尾只有一颗「+ 参考」', async () => {
-  routes({ ...videoRoutes(), '/api/clone/templates': { items: [H3] } });
+  // 默认不再吃整段片子，参考位本来是空的；这条测的是「已填的怎么排」，
+  // 所以预演一条本机跑出来的片子——库里存着它的尾帧图，默认落在图片一族第一格
+  routes({ ...videoRoutes(), '/api/clone/sources/31': SOURCES_TAIL, '/api/clone/templates': { items: [H3] } });
   const screen = await ready({ image: VIDEO_CARD });
+  await vi.waitFor(() => expect(screen.getByTitle(/^参考图片｜H3尾帧图_00001_\.png$/)).toBeTruthy());
   // 一摞，不是一族一摞：参考就是一个列表，加素材不必先判断「这算哪一块」
   expect(document.querySelectorAll('.cm-ref-stack')).toHaveLength(1);
   expect(screen.getByRole('group', { name: '参考素材（图生视频）' })).toBeTruthy();
-  expect(screen.getByTitle(/^参考视频｜shot\.mp4$/)).toBeTruthy();
+  // 默认摆进来的是那张尾帧图，不是这条片子本身（整段当参考实测每步慢 7 倍起）
+  expect(screen.queryByTitle(/^参考视频｜shot\.mp4$/)).toBeNull();
   // 空格子不再替每一族各摆一颗：整行末尾就这一颗，而且它不绑族
   expect(document.querySelectorAll('.cm-ref-add')).toHaveLength(1);
   expect(screen.getByRole('button', { name: '添加参考素材' }).getAttribute('title'))
@@ -1844,7 +1858,7 @@ it('三族参考合成一摞：已填的按 图片→视频→音频 排，末�
   expect(screen.queryByRole('button', { name: '添加图片1参考图' })).toBeNull();
   expect(screen.queryByRole('button', { name: '添加音频1' })).toBeNull();
   // 移除之后一份素材都不放——「文生视频」这个档位照样点得动
-  await fireEvent.click(screen.getByRole('button', { name: '移除视频1' }));
+  await fireEvent.click(screen.getByRole('button', { name: '移除图片1' }));
   await tick();
   expect(document.querySelector('[aria-label="参考素材（文生视频）"]')).toBeTruthy();
 });
@@ -1858,12 +1872,14 @@ it('图片工作流仍只有一摞参考位，分组名一个字没改', async (
 
 it('「+ 参考」不绑族：选择器出族 tab，挑到哪一族落哪一族的第一个空位', async () => {
   (imagesApi.list as ReturnType<typeof vi.fn>).mockResolvedValue({ items: [PICKED, AUDIO], total: 2 });
-  routes({ ...videoRoutes(), '/api/clone/templates': { items: [H3] } });
+  routes({ ...videoRoutes(), '/api/clone/sources/31': SOURCES_TAIL, '/api/clone/templates': { items: [H3] } });
   const screen = await ready({ image: VIDEO_CARD });
+  await vi.waitFor(() => expect(screen.getByTitle(/^参考图片｜H3尾帧图_00001_\.png$/)).toBeTruthy());
   await fireEvent.click(screen.getByRole('button', { name: '添加参考素材' }));
-  // 视频位已经被被点的片子占了，tab 只给还有空位的两族，顺序仍按展示序（图片 → 音频）
+  // 默认只占了图片一族第一格（那张尾帧图），视频位空着：三族都还有空位，tab 全出，
+  // 顺序仍按展示序（图片 → 视频 → 音频）
   const dialog = await screen.findByRole('dialog', { name: '从图库选一张图片' });
-  expect([...dialog.querySelectorAll('.mp-tab')].map((el) => el.textContent?.trim())).toEqual(['图片', '音频']);
+  expect([...dialog.querySelectorAll('.mp-tab')].map((el) => el.textContent?.trim())).toEqual(['图片', '视频', '音频']);
   expect(imagesApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'image' }));
   // 切族＝换一批素材：重新按族读一次，标题与量词跟着换
   await fireEvent.click(screen.getByRole('button', { name: '音频' }));
@@ -1874,8 +1890,8 @@ it('「+ 参考」不绑族：选择器出族 tab，挑到哪一族落哪一族�
   const tile = screen.getByTitle(/^参考音频｜bgm\.mp3$/);
   expect(tile.className).toContain('cm-tile-audio');
   expect(tile.querySelector('img')?.getAttribute('src')).toContain('/api/audio/22/waveform');
-  // 合并行的编号顺序＝H3 摆参考的顺序：图片 → 视频 → 音频
-  expect([...document.querySelectorAll('.cm-ref-caption')].map((el) => el.textContent)).toEqual(['视频1', '音频1']);
+  // 合并行的编号顺序＝H3 摆参考的顺序：图片 → 视频 → 音频（视频位空着，默认那张尾帧图排最前）
+  expect([...document.querySelectorAll('.cm-ref-caption')].map((el) => el.textContent)).toEqual(['图片1', '音频1']);
 });
 
 it('时长是滑块：3–15 秒拖到几秒就是几秒，数字框与胶囊跟着同步', async () => {
@@ -1907,8 +1923,9 @@ it('视频工作流里 @ 出来的是 H3 原生标签 <Picture 1>，遮罩把它
   const box = screen.getByLabelText('提示词') as HTMLTextAreaElement;
   await fireEvent.input(box, { target: { value: '让 @' } });
   await tick();
-  // 菜单只列挂上参考位的素材：音频位还空着，所以出现的是图片1与视频1
-  expect(document.querySelector('.cm-mention')?.textContent).toContain('视频1');
+  // 菜单只列挂上参考位的素材：这条片子没有尾帧记录，默认什么都不摆，
+  // 所以刚挂上的那张 bg.png 是唯一一份（音频位也还空着）
+  expect(document.querySelector('.cm-mention')?.textContent).toContain('图片1');
   // 末尾那颗「再去挂一份」指向第一个空格：这儿图片位还有空，所以仍是「一张参考图」
   expect(document.querySelector('.cm-mention-add')?.textContent).toContain('从图库再挂一张参考图');
   await fireEvent.click(menuItems()[0]);
@@ -5017,24 +5034,71 @@ it('最大采样尺寸画成滑块：1024–3840、默认 2560，拖到最右就
 });
 
 
-/* ── 整段视频当参考：实测每步慢 7 倍起，点生成之前要说 ─────────────────── */
+/* ── 点开视频卡不再把整段片子塞进参考位：慢的根子就在这一条 ─────────────────── */
 
-it('视频卡点开 H3 时参考位默认吃这条视频：预警常驻在生成钮下面，移除参考就消失', async () => {
+/** 生成钮下面那两行注脚各管一件事：预警只在真放了整段视频时亮，说明只说默认摆位。 */
+const warnNotes = () => [...document.querySelectorAll('p.cm-foot-note.cm-warn')].map((p) => p.textContent);
+const placeNotes = () => [...document.querySelectorAll('p.cm-foot-note.cm-status[role="note"]')].map((p) => p.textContent);
+
+it('视频卡点开不再默认吃这条视频：参考位空着，为什么、去哪儿补都写在生成钮下面', async () => {
   routes({ ...videoRoutes(), '/api/clone/templates': { items: [H3] } });
   const screen = await ready({ image: VIDEO_CARD });
-  const notes = () => [...document.querySelectorAll('.cm-foot-note.cm-warn')].map((p) => p.textContent);
-  // 弹窗把这条视频摆进参考视频位（默认口径），所以预警必须当场就在
-  expect(notes()).toHaveLength(1);
-  expect(notes()[0]).toContain('整段视频');
-  expect(notes()[0]).toContain('25 秒');
-  expect(notes()[0]).toContain('H3尾帧图');
-  // 只预警不拦人：这一路参考该不该用由用户定，生成钮不许因为它变灰
+  // 旧口径（点开视频卡＝这条片子站在参考视频位上）就是「换个提示词再跑慢七倍」的来源，
+  // 先钉住它不再发生：既不占参考位，也就轮不到那条整段视频的预警
+  expect(screen.queryByTitle(/^参考视频｜shot\.mp4$/)).toBeNull();
+  expect(warnNotes()).toHaveLength(0);
+  // 空着得说清为什么，再给出出口（去挑「H3尾帧图」），否则人只会以为弹窗坏了
+  expect(placeNotes()).toHaveLength(1);
+  expect(placeNotes()[0]).toContain('这条视频没自动放进参考位');
+  expect(placeNotes()[0]).toContain('25 秒');
+  expect(placeNotes()[0]).toContain('H3尾帧图');
+  // 这一行只是说明，不拦生成
   await fireEvent.input(screen.getByLabelText('提示词'), { target: { value: '一句话' } });
   expect((screen.getByRole('button', { name: '生成' }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+it('上次生成存下的尾帧图默认摆进图片位：这一行说清它是这条片子的最后一帧', async () => {
+  routes({ ...videoRoutes(), '/api/clone/sources/31': SOURCES_TAIL, '/api/clone/templates': { items: [H3] } });
+  const screen = await ready({ image: VIDEO_CARD });
+  await vi.waitFor(() => expect(screen.getByTitle(/^参考图片｜H3尾帧图_00001_\.png$/)).toBeTruthy());
+  expect(screen.queryByTitle(/^参考视频｜shot\.mp4$/)).toBeNull();
+  expect(warnNotes()).toHaveLength(0);
+  expect(placeNotes()).toHaveLength(1);
+  expect(placeNotes()[0]).toContain('这条片子的最后一帧');
+  // 用户自己挪过素材之后「默认」那句就成过去式：格子空了，换成「没自动放进参考位」
+  await fireEvent.click(screen.getByRole('button', { name: '移除图片1' }));
+  await tick();
+  expect(placeNotes()).toHaveLength(1);
+  expect(placeNotes()[0]).toContain('这条视频没自动放进参考位');
+});
+
+it('用户自己把整段片子挂进参考位：预警常驻在生成钮下面，移除参考就消失', async () => {
+  (imagesApi.import as ReturnType<typeof vi.fn>).mockResolvedValue({
+    saved: [{ ...IMPORTED(55, '片子.mp4'), kind: 'video', play_url: '/api/videos/55/file', playable: true }],
+    skipped: [],
+  });
+  routes({ ...videoRoutes(), '/api/clone/templates': { items: [H3] } });
+  const screen = await ready({ image: VIDEO_CARD });
+  expect(warnNotes()).toHaveLength(0);
+  await fireEvent.drop(screen.getByRole('button', { name: '添加参考素材' }), {
+    dataTransfer: { files: [new File(['x'], '片子.mp4', { type: 'video/mp4' })] },
+  });
+  await vi.waitFor(() => expect(screen.getByTitle(/^参考视频｜片子\.mp4$/)).toBeTruthy());
+  // 预警常驻在生成钮下面：点生成之前就得看见；只预警不拦人
+  expect(warnNotes()).toHaveLength(1);
+  expect(warnNotes()[0]).toContain('整段视频');
+  expect(warnNotes()[0]).toContain('25 秒');
+  expect(warnNotes()[0]).toContain('H3尾帧图');
+  // 只预警不拦人：填好提示词，生成钮依旧是点得动的
+  await fireEvent.input(screen.getByLabelText('提示词'), { target: { value: '一句话' } });
+  expect((screen.getByRole('button', { name: '生成' }) as HTMLButtonElement).disabled).toBe(false);
+  // 素材是用户自己挂的，那句「默认摆位」说明不许插嘴
+  expect(placeNotes()).toHaveLength(0);
   await fireEvent.click(screen.getByRole('button', { name: '移除视频1' }));
   await tick();
-  expect(notes()).toHaveLength(0);
+  expect(warnNotes()).toHaveLength(0);
 });
+
 /* ── 控件下面那句实测说明：开关只写名字，没人知道开了有什么用 ─────────────── */
 
 it('作者写的 hint 画在控件下面：开关与数字那颗都算，没有 hint 的不多一行空注脚', async () => {

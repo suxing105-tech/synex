@@ -31,7 +31,7 @@
   } from "../lib/clone-pop-anchor";
   import {
     applyCloneProgress, buildGenerateRequest, cloneApi, cloneError, cloneJob, cloneStatusLabel,
-    allowsTextMode, cleanNodeTitle, controlContextLine, controlSlots, controlSummary, defaultControlValues, defaultReferences, formatTargetSize, latestReversePrompt, sceneTypeOf,
+    allowsTextMode, cleanNodeTitle, controlContextLine, controlSlots, controlSummary, defaultControlValues, defaultReferenceNote, defaultReferences, formatTargetSize, latestReversePrompt, sceneTypeOf,
     pickedRatioOption,
     promptGroupValues, modeFromRefCount, modeLabel, numberPresets, numberUnit, presetLabel, switchPair, isBoardSlot,
     primaryPromptGroup, promptGroupHint, promptPlaceholder, promptSlots, promptSourceLabel, secondaryPromptGroups,
@@ -494,6 +494,13 @@
   const issues = $derived(referenceIssues(template, refs, canText));
   // 参考位里出现整段视频＝每步慢 7 倍起步，而且会随显存压力继续恶化（实测口径见 heavyVideoReferenceNote）
   const videoRefNote = $derived(heavyVideoReferenceNote(template, refs));
+  /**
+   * 点开的是视频卡、这条片子当初又存过尾帧图：那份尾帧就是「接着上一帧做下一条」的默认参考。
+   * 只在视频卡上取——图片卡的尾帧位永远是空的，摆过去只会凭空多出一张没选过的图。
+   */
+  const tailImage = $derived(cardKind === "video" ? sources?.tail_images?.[0] ?? null : null);
+  // 默认摆位替用户挑了素材（或故意什么都没摆），这一行说清做了什么、为什么（见 defaultReferenceNote）
+  const defaultRefNote = $derived(defaultReferenceNote(template, refs, { kind: cardKind, tailImage }));
   /**
    * 参考区是一行，不是一族一行：三族各排一行时，用户看到的是三块互不相干的东西，
    * 加一份素材得先判断「这算哪一块」；合成一行之后它就是一个参考列表，末尾一颗「+ 参考」。
@@ -1264,7 +1271,7 @@
     // 这一族这条 API 根本不吃时别硬塞：把音频塞进「图1」只会换来一句
     // 「先转成 PNG 或 JPG」，那是最没用的报错。不放，并把它写在参考区下面。
     const supported = !isCloudTemplate(next) || supportsRefFamily(next, cardKind);
-    refs = defaultReferences(next, supported ? image : null, { kind: cardKind });
+    refs = defaultReferences(next, supported ? image : null, { kind: cardKind, tailImage });
     // 母语对齐只读这份局部值：bindTemplate 是被 $effect 调的，在这里读一次 controls
     // 再写回去，effect 就会自己追自己——Svelte 5 这个坑本轮踩过一次，别再踩第二遍。
     const values = defaultControlValues(next);
@@ -3087,6 +3094,12 @@
                        role 用 note 不用 status：它是常驻的说明，不是会变的活动状态，
                        多挂一处活动区域还会把「刚弹了哪条错」那类读取搅混。 -->
                   <p class="cm-foot-note cm-warn" role="note">{videoRefNote}</p>
+                {/if}
+                {#if defaultRefNote}
+                  <!-- 点开一条视频时参考位默认不再吃这条视频（吃整段实测每步 3.5 秒涨到 25 秒起），
+                       改成上次存的尾帧图，或者干脆什么都不摆。两种都替用户做了选择，就得说明白，
+                       否则「参考图1这张我没选过的图是哪来的」只能靠猜。 -->
+                  <p class="cm-foot-note cm-status" role="note">{defaultRefNote}</p>
                 {/if}
                 {#if error}
                   <p class="cm-foot-note cm-error" role="status">{error}</p>

@@ -526,3 +526,52 @@ async def test_sources_round_trip_keeps_kind(fake_video, tmp_path, init_db):
                                      {"slot": "182.audio", "image_id": audio_id}])
     refs = clone_sources.lookup(produced)["references"]
     assert [(r["slot"], r["kind"]) for r in refs] == [("188.image", "image"), ("182.audio", "audio")]
+
+
+# ── 跑完清显存那颗节点：每跑一条都卸一次模型，提交前摘掉 ────────────────────────
+
+def _clean_chain() -> dict:
+    """VAE解码 → 清显存 → 保存图像，另加一台谁都没连的清显存（内置那份就是这么躺着的）。"""
+    return {
+        "10": {"class_type": "VAEDecode", "inputs": {"samples": ["9", 0], "vae": ["8", 0]}},
+        "11": {"class_type": "easy cleanGpuUsed", "inputs": {"anything": ["10", 0]}},
+        "12": {"class_type": "SaveImageAdvanced", "inputs": {"images": ["11", 0]}},
+        "13": {"class_type": "easy cleanGpuUsed", "inputs": {"anything": ["10", 0]}},
+    }
+
+
+def test_the_vram_clearer_between_decode_and_save_is_rewired_away():
+    nodes = _clean_chain()
+    kept, dropped = workflow_edit.drop_vram_clear_nodes(nodes)
+    assert sorted(dropped) == ["11", "13"]
+    assert kept["12"]["inputs"]["images"] == ["10", 0]
+    assert all(node.get("class_type") != "easy cleanGpuUsed" for node in kept.values())
+
+
+def test_the_vram_clearer_drops_without_touching_the_callers_graph():
+    nodes = _clean_chain()
+    before = json.dumps(nodes, sort_keys=True, ensure_ascii=False)
+    workflow_edit.drop_vram_clear_nodes(nodes)
+    assert json.dumps(nodes, sort_keys=True, ensure_ascii=False) == before
+
+
+def test_a_vram_clearer_that_is_not_a_simple_passthrough_is_left_in_place():
+    nodes = {
+        "10": {"class_type": "VAEDecode", "inputs": {"samples": ["9", 0]}},
+        "11": {"class_type": "easy cleanGpuUsed", "inputs": {"anything": ["10", 0], "also": ["9", 0]}},
+        "12": {"class_type": "SaveImage", "inputs": {"images": ["11", 0]}},
+    }
+    kept, dropped = workflow_edit.drop_vram_clear_nodes(nodes)
+    assert dropped == []
+    assert kept["12"]["inputs"]["images"] == ["11", 0]
+
+
+def test_submissions_drop_the_clearer_left_in_an_older_library_row():
+    """老库里那份没重新导入的模板：提交这一头顺手摘掉，别再让每条任务都从冷启动开始。"""
+    nodes = _clean_chain()
+    nodes["9"] = {"class_type": "EmptyLatentImage", "inputs": {"width": 1024, "height": 1024}}
+    nodes["8"] = {"class_type": "VAELoader", "inputs": {"vae_name": "x.safetensors"}}
+    workflow, _titles = ct.build_workflow(nodes, [])
+    assert [nid for nid, node in workflow.items()
+            if node.get("class_type") == "easy cleanGpuUsed"] == []
+    assert workflow["12"]["inputs"]["images"] == ["10", 0]

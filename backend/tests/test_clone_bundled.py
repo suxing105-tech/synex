@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app import clone_bundled, clone_templates
+from app import clone_bundled, clone_templates, workflow_edit
 from app.clone_templates import detect_slots
 from app.main import app
 
@@ -1300,3 +1300,28 @@ def test_the_video_family_ships_one_resolution_ladder(seeded):
     image = next(s for s in json.loads(_row_of_key(seeded, IMAGE_KEY)["slots"])
                  if s.get("label") == "分辨率")   # 图片那条的输入口自己就叫「百万像素」
     assert "presets" not in image, "图片那条不许跟着视频收窄档位（它最高到 50 MP）"
+
+
+def test_no_builtin_workflow_unloads_the_models_after_every_run():
+    """内置工作流里不许留「跑完清显存」那颗节点。
+
+    它是 ComfyUI 的输出节点，图里有就一定会执行，execute 把模型整个卸一遍——下一条任务
+    从冷启动重新加载 20GB。释放显存是一批任务跑完那一次 /free 的事（comfyui_client.free_vram
+    的注释就是这条口径），不逐条打。
+    """
+    for entry in clone_bundled.entries():
+        nodes, _slots = clone_bundled._prepare(entry)
+        bad = sorted(nid for nid, node in nodes.items()
+                     if str(node.get("class_type") or "").strip().lower()
+                     in workflow_edit.VRAM_CLEAR_CLASSES)
+        assert bad == [], f"{entry['key']} 里还留着清显存节点：{bad}"
+
+
+def test_the_image_workflow_still_saves_after_the_clearer_was_removed():
+    """那颗原本夹在 VAE解码 与 保存图像（高级）中间：摘掉之后保存这一头必须还连着出图。"""
+    entry = [e for e in clone_bundled.entries() if e["key"] == IMAGE_KEY][0]
+    nodes, _slots = clone_bundled._prepare(entry)
+    savers = [node for node in nodes.values() if node.get("class_type") == "SaveImageAdvanced"]
+    assert len(savers) == 1
+    decoded = {nid for nid, node in nodes.items() if node.get("class_type") == "VAEDecode"}
+    assert str(savers[0]["inputs"]["images"][0]) in decoded

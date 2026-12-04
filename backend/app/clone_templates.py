@@ -25,12 +25,15 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import re
 from typing import Any
 
 from . import workflow_edit
 from .comfyui_client import random_seed, widget_spec
 from .db import get_pool
+
+log = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS clone_templates (
@@ -1831,6 +1834,12 @@ def build_workflow(
     # 出图尺寸交给比例/分辨率：工作流自带的 Latent 开关必须站到空 Latent 那头，
     # 否则弹窗里那两颗控件是死的。
     workflow_edit.prefer_empty_latent(workflow)
+    # 跑完清显存那类节点（easy cleanGpuUsed）：留着它，每提交一条任务 ComfyUI 就把模型整个
+    # 卸一遍，下一条从冷启动重新加载。随包那几份已经摘掉，老库里没重新导入的那几份在这里
+    # 一并治好；摘了哪些进日志，用户说「显存怎么不释放了」时看得见这一刀。
+    workflow, cleared = workflow_edit.drop_vram_clear_nodes(workflow)
+    if cleared:
+        log.info("再次创作：摘掉清显存节点 %s", "、".join(cleared))
     if randomize_seed:
         randomize_seeds(workflow)
     return workflow, titles

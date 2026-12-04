@@ -575,6 +575,27 @@ def test_seeded_video_template_keeps_every_cell_and_control(seeded):
     assert {"时长", "比例", "分辨率"} <= controls
 
 
+def test_the_low_vram_switch_says_what_was_measured(seeded):
+    """「低显存模式」只写名字会让人以为开了就能省显存，实测并不是。
+
+    2026-12-03 本机实测（RTX 5090 D 32GB、0.9 百万像素 x 8 秒、参考视频整段）：
+    开＝每步 27.6/24.6/24.8 秒、峰值 31680 MiB；关＝每步 30.6/27.8 秒、峰值 31529 MiB。
+    两份原始日志在 outputs/h3-second-run-slow/_log_R1_lowram.txt 与 _log_B0_original.txt。
+    峰值一点没降、步时也没拉开——分块那两节点论上给的是「装不下」的卡，32GB 不在其列。
+    包里那句承诺因此改成实测口径，并且钉住：notes 是给下一轮改这份工作流的人看的，
+    hint 是弹窗里唯一用户看得见的那句（画在开关下面，见 CloneModal 的 .cm-pop-hint）。
+    """
+    entry = [e for e in clone_bundled.entries() if e["key"] == VIDEO_V3_KEY][0]
+    assert "2026-12-03" in entry["notes"] and "31680" in entry["notes"], "notes 要写实测那天量到的数"
+    assert "峰值显存降下来" not in entry["notes"], "没实测过的承诺不许回来"
+    switch = next(s for s in entry["slots"] if s.get("label") == "低显存模式")
+    assert switch["ui"] == "toggle" and switch["mode_only"] is True
+    assert "实测" in switch["hint"]
+    stored = next(s for s in json.loads(_row_of_key(seeded, VIDEO_V3_KEY)["slots"])
+                  if s.get("label") == "低显存模式")
+    assert stored.get("hint") == switch["hint"], "hint 没能活着过一遍 normalize_slots"
+
+
 def test_seeding_twice_does_not_duplicate(seeded):
     again = clone_bundled.seed(seeded.main())
     assert again["inserted"] == []

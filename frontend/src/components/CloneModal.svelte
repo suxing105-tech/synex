@@ -2919,6 +2919,11 @@
                                 <span class="switch-track"></span>
                               </label>
                             </div>
+                            {#if slot.hint}
+                              <!-- 作者写在这颗开关上的那句实测结论：开关只看名字会让人瞎试
+                                   （低显存模式就是例子），所以把「开了到底有什么用」摆在它下面。 -->
+                              <p class="cm-pop-hint" role="note">{slot.hint}</p>
+                            {/if}
                           {:else}
                             <p class="cm-pop-title">{cleanNodeTitle(slot.label)}</p>
                             <div class="cm-ratio-grid" role="group" aria-label={`${slot.label}选项`}>
@@ -3028,6 +3033,9 @@
                                 bind:value={controls[key]}
                               />
                             </label>
+                          {/if}
+                          {#if slot.hint}
+                            <p class="cm-pop-hint" role="note">{slot.hint}</p>
                           {/if}
                         {/each}
                         {#if targetSize}
@@ -3721,6 +3729,8 @@
 .cm-switch-row .cm-pop-title { margin: 0; }
   /* 弹层最底那行是上面那几颗的合算结果：只写数字，不套「尺寸：」这类前缀（2026-11-12 定稿）。
      用 --text-2 不用 --text-3：这行压在 #1a1a1e 的弹层底上还要读得出，是结论不是注脚。 */
+  /* 控件下面那句实测说明：注脚不是结论，所以走 --text-3（弹层底是 #1a1a1e，够 4.5:1）。 */
+  .cm-pop-hint { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-ui); color: var(--text-3); }
   .cm-pop-size { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-label); color: var(--text-2); font-family: var(--font-condensed); font-variant-numeric: tabular-nums; }
   /* 弹层锚点跟着胶囊在这一排里的位置走。竖排之后这颗恒在底部那一排的最左边（先挑来源、再定参数），
      所以一律贴它左边缘往右长——贴右长会顶穿面板左边界。横排时代它贴着右栏的右边缘，才有 right:0 那条。

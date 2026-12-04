@@ -5035,3 +5035,25 @@ it('视频卡点开 H3 时参考位默认吃这条视频：预警常驻在生成
   await tick();
   expect(notes()).toHaveLength(0);
 });
+/* ── 控件下面那句实测说明：开关只写名字，没人知道开了有什么用 ─────────────── */
+
+it('作者写的 hint 画在控件下面：开关与数字那颗都算，没有 hint 的不多一行空注脚', async () => {
+  const told = {
+    ...TPL,
+    slots: [
+      ...TPL.slots,
+      { kind: 'select', node: '401', input: 'chunks', label: '低显存模式', options: ['关', '开'],
+        value: '关', ui: 'toggle', mode_only: true,
+        hint: '实测在 32GB 卡上开与不开的峰值显存基本同高。显存够用就关着。' },
+    ],
+  };
+  routes({ ...baseRoutes(), '/api/clone/templates': { items: [told] } });
+  const screen = await ready({});
+  await fireEvent.click(screen.getByRole('button', { name: /^(画面参数|音频参数)$/ }));
+  await screen.findByRole('dialog', { name: /^(画面参数|音频参数)$/ });
+  const notes = () => [...document.querySelectorAll('.cm-pop-hint')].map((p) => p.textContent);
+  // 只有写了 hint 的那一颗有这一行：比例、百万像素那两颗没写，就不该多出空注脚
+  expect(notes()).toEqual(['实测在 32GB 卡上开与不开的峰值显存基本同高。显存够用就关着。']);
+  // 开关本体照旧在，注脚不替代它
+  expect(screen.getByRole('checkbox', { name: '低显存模式' })).toBeTruthy();
+});

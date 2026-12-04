@@ -229,7 +229,7 @@ def test_every_preset_points_at_its_own_key_page(client):
 
 def test_minimax_text_model_list_excludes_media_generation_models(client):
     models = client.get("/api/model-providers/minimax/models").json()["models"]
-    assert [item["id"] for item in models] == ["MiniMax-M3.1-Flash", "MiniMax-M3"]
+    assert [item["id"] for item in models] == ["MiniMax-M4", "MiniMax-M3.1-Flash", "MiniMax-M3"]
 
 
 def test_one_save_button_can_hand_over_both_keys(client):
@@ -546,14 +546,14 @@ def test_minimax_text_model_can_be_used_for_reverse_prompt_without_media_models(
     """一把 Key 三用的一家：反推那一列只摆能看懂图的，生图生视频那几路不许混进来。"""
     import httpx
 
-    _stub_models(monkeypatch, [{"id": "MiniMax-M3.1-Flash"}, {"id": "MiniMax-M3"},
+    _stub_models(monkeypatch, [{"id": "MiniMax-M4"}, {"id": "MiniMax-M3.1-Flash"}, {"id": "MiniMax-M3"},
                                {"id": "MiniMax-H3-Image"}, {"id": "MiniMax-H3"}])
     row = client.post("/api/model-configs", json={
         "provider": "minimax", "api_key": "minimax-generation-key"}).json()
     assert row["capabilities"] == ["text", "image", "video", "audio"]
     out = client.get(f'/api/model-configs/{row["id"]}/models').json()
     assert out["source"] == "live"
-    assert [item["id"] for item in out["models"]] == ["MiniMax-M3.1-Flash", "MiniMax-M3"]
+    assert [item["id"] for item in out["models"]] == ["MiniMax-M4", "MiniMax-M3.1-Flash", "MiniMax-M3"]
 
 
 def test_a_config_model_list_for_a_missing_row_is_404(client):
@@ -729,6 +729,42 @@ def test_siliconflow_config_list_names_the_model_the_account_switched_off(client
 
     assert [item["id"] for item in out["models"]] == SILICONFLOW_REVERSE_MODELS, "表还是那两张，不偷偷少一行"
     assert "deepseek-ai/DeepSeek-V4.1-Flash" in out["reason"] and "停用" in out["reason"]
+
+
+MINIMAX_REVERSE_MODELS = ["MiniMax-M4", "MiniMax-M3.1-Flash", "MiniMax-M3"]
+
+
+def test_minimax_registry_lists_m4_first_and_recommended():
+    """2026-12-03 M4 上线：反推这一列要第一个就是它，推荐位（前端默认选中那一张）也一起换过来。"""
+    curated = service.curated_models(providers.PRESETS["minimax"])
+    assert [item["id"] for item in curated] == MINIMAX_REVERSE_MODELS, "顺序照注册表：最新一代排最前"
+    assert [item["id"] for item in curated if item["recommended"]] == ["MiniMax-M4"], \
+        "推荐位只许亮一张，且给最新一代"
+    assert not ({"MiniMax-H3-Image", "MiniMax-H3", "speech-2.8-hd"} & {item["id"] for item in curated}), \
+        "出图、出片、语音那三路不进反推这一列"
+
+
+def test_minimax_m4_is_invisible_to_the_name_guesser():
+    """钉住 M4 为什么必须写进注册表：它的名字里 vl / vision / omni 一个都没有，现拉清单按名字补不到它。
+
+    哪天 _VISION_HINT 改成认得出这类命名，这条会红——那时再评估要不要撤掉注册表那几行。
+    """
+    for model_id in MINIMAX_REVERSE_MODELS:
+        assert not service._VISION_HINT.search(model_id)
+
+
+def test_minimax_config_list_keeps_m4_when_the_account_does_not_report_it(client, monkeypatch):
+    """这家的 /models 只报账号开着的模型：没报 M4 也不许把这一行悄悄掉掉，注册表就是兜底。
+
+    行序按 merge 的口径走（这家确实报回来的排前面），所以这里 M3 在前——
+    前端默认选中看的是 recommended 不是行序，M4 仍是选中那一张。
+    """
+    _stub_models(monkeypatch, [{"id": "MiniMax-M3"}])
+    row = client.post("/api/model-configs", json={"provider": "minimax", "api_key": "MM-KEY"}).json()
+    out = client.get(f'/api/model-configs/{row["id"]}/models').json()
+
+    assert [item["id"] for item in out["models"]] == ["MiniMax-M3", "MiniMax-M4", "MiniMax-M3.1-Flash"]
+    assert [item["id"] for item in out["models"] if item["recommended"]] == ["MiniMax-M4"]
 
 
 @pytest.mark.parametrize("model_id", [

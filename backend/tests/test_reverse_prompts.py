@@ -167,6 +167,35 @@ async def test_protocol(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_minimax_m4_sends_the_image_to_the_official_host(monkeypatch):
+    """选了 MiniMax-M4 反推：打到注册表那个官方 OpenAI 兼容地址，图按 image_url 带过去，model 一字不差原样传。
+
+    这条钉的是「下拉里多一行之后真的能反推」，不只是多一行：内置厂商的地址不给改，
+    所以 base_url 取的就是注册表那一支；M4 是 thinking 常开的模型，思考写在 reasoning_content，
+    正文仍要从 content 取——只读 content 这件事得有人钉住，否则哪天改成读整段就把 JSON 弄脏了。
+    """
+    actual_client = httpx.AsyncClient
+    captured = []
+
+    def handler(request):
+        captured.append(request)
+        return httpx.Response(200, json={"choices": [{"message": {
+            "content": '{"prompt_zh":"雨夜霓虹街","prompt_en":"rainy neon street"}',
+            "reasoning_content": "先看画面里的光与构图……"}}]})
+
+    monkeypatch.setattr(service.httpx, "AsyncClient",
+                        lambda **kwargs: actual_client(transport=httpx.MockTransport(handler), **kwargs))
+    config = draft(name="MiniMax", provider="minimax", model="MiniMax-M4",
+                   base_url=providers.PRESETS["minimax"]["base_url"])
+    result = await service.request_model(config, "MM-KEY", "data:image/jpeg;base64,YQ==", "describe")
+    assert service.parse_text(result) == ("雨夜霓虹街", "rainy neon street", "complete")
+    payload = json.loads(captured[0].content)
+    assert str(captured[0].url) == "https://api.minimax.cn/v1/chat/completions"
+    assert payload["model"] == "MiniMax-M4"
+    assert payload["messages"][1]["content"][1]["image_url"]["url"].startswith("data:image/jpeg")
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("status", [400, 401, 403, 404, 429, 500, 302])
 async def test_upstream_errors_redacted(monkeypatch, status):
     actual_client = httpx.AsyncClient

@@ -184,14 +184,21 @@ PRESETS: dict[str, dict] = {
             "MiniMax-H3-Image": {"label": "MiniMax-H3-Image", "recommended": True, "capability": "image"},
             "MiniMax-H3": {"label": "MiniMax-H3 视频", "recommended": True, "capability": "video"},
             "speech-2.8-hd": {"label": "Speech 2.8 HD", "recommended": True, "capability": "audio"},
-            "MiniMax-M3.1-Flash": {"label": "MiniMax M3.1 Flash", "recommended": True, "capability": "text"},
+            # M4 是 2026-12-03 上线的最新旗舰，官方 model id 就是 MiniMax-M4，原生多模态（文本/图像/视频）——收图，所以能反推。
+            # 推荐位跟着换到这一代：推荐位就是下拉里默认选中那一张（前端拿 recommended 自动挑），
+            # 口径同智谱、硅基流动那两家——给当下这一代，不给上一代。M3.1 Flash 与 M3 都还收图，留着当省 token 的档。
+            # 为什么必须写进这张表：这三张的名字里 vl / vision / omni 一个都没有，`_VISION_HINT` 认不出它们，
+            # 现拉的清单只按名字补模型，光靠它 M4 永远进不了反推这一列（同硅基流动那两家开白名单的理由）。
+            "MiniMax-M4": {"label": "MiniMax M4", "recommended": True, "capability": "text"},
+            "MiniMax-M3.1-Flash": {"label": "MiniMax M3.1 Flash", "recommended": False, "capability": "text"},
             "MiniMax-M3": {"label": "MiniMax M3", "recommended": False, "capability": "text"},
         },
         "default_timeout": PRESET_TIMEOUT_SECONDS,
         "format": "openai",
         "capabilities": ("text", "image", "video", "audio"),
         "console_url": "https://platform.minimax.cn",
-        "note": "文本模型使用 MiniMax-M3.1-Flash 或 MiniMax-M3；图片使用 MiniMax-H3-Image，视频使用 MiniMax-H3，音频使用 Speech 2.8 HD；"
+        "note": "反推用 MiniMax-M4（最新旗舰，收图，thinking 常开，比 Flash 档慢且贵）；想省 token 就换 M3.1 Flash 或 M3，那两张也收图。"
+                "图片使用 MiniMax-H3-Image，视频使用 MiniMax-H3，音频使用 Speech 2.8 HD；"
                 "Key 在 MiniMax 开放平台创建。H3 视频需账号开通对应的按量 API；参考音频复刻需完成官方个人或企业认证。",
     },
 }

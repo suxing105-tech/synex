@@ -1,4 +1,4 @@
-"""内置工作流：随包这十三条（再次创作的九条——图片三条、视频三条、声音三种出声方式，
+"""内置工作流：随包这十一条（再次创作的七条——图片三条、视频一条、声音三种出声方式，
 另加一键放大的四条）能不能正确长进库里。
 
 只碰本地 SQLite 与随包资源，绝不连真机 ComfyUI——槽位固化在 JSON 里，
@@ -26,13 +26,11 @@ MASK_LABEL = "闪寻局部编辑"
 OUTPAINT_KEY = "qwen-single-image-outpaint"
 OUTPAINT_LABEL = "闪寻扩展图片"   # 从「闪寻扩图」改的口，旧名留在 legacy_labels 里认领老库那条
 OLD_OUTPAINT_LABEL = "闪寻扩图"   # 上一版随安装包叫这个，下次启动顺势改口
-VIDEO_KEY = "h3-reference-video"
-# 视频族的第二条：带文戏／武戏开关的那版。
-VIDEO_V2_KEY = "h3-reference-video-v2"
-VIDEO_V2_LABEL = "闪寻视频生成 H3"
-# 视频族的第三条：INT8 内核 + 「低显存模式」开关那版，现在的「当前」。前两条都留在库里切得回去。
-VIDEO_V3_KEY = "h3-reference-video-v3"
-VIDEO_V3_LABEL = "闪寻视频生成 H3 INT8"
+# 视频族只剩这一条（2026-12-11 苏醒：只留 INT8 那条，名字收回成「闪寻视频生成」）。
+# 被删掉的老两条登记在 clone_bundled.RETIRED_BUNDLED_KEYS 里，装载时从老库清掉，
+# 那半件事的用例在本文件末尾「随包删掉的那两条」一节。
+VIDEO_KEY = "h3-reference-video-v3"
+RETIRED_KEYS = ["h3-reference-video", "h3-reference-video-v2"]
 AUDIO_KEY = "qwen3-tts-voice-clone"
 DESIGN_KEY = "qwen3-tts-voice-design"
 CUSTOM_KEY = "qwen3-tts-custom-voice"
@@ -42,8 +40,7 @@ UPSCALE_KEYS = ["seekx-upscale-image-lossless", "seekx-upscale-image-redraw",
                 "seekx-upscale-video-lossless", "seekx-upscale-video-redraw"]
 UPSCALE_LABELS = {"图片无损放大", "图片细节放大", "视频无损放大", "视频细节放大"}
 UPSCALE_PREFIX = "seekx-upscale-"
-CLONE_KEYS = [IMAGE_KEY, MASK_KEY, OUTPAINT_KEY, VIDEO_KEY, VIDEO_V2_KEY, VIDEO_V3_KEY,
-              AUDIO_KEY, DESIGN_KEY, CUSTOM_KEY]
+CLONE_KEYS = [IMAGE_KEY, MASK_KEY, OUTPAINT_KEY, VIDEO_KEY, AUDIO_KEY, DESIGN_KEY, CUSTOM_KEY]
 ALL_KEYS = CLONE_KEYS + UPSCALE_KEYS
 AUDIO_LABELS = {"闪寻参考音色", "闪寻音色描述", "闪寻指定音色"}
 # 2026-11-16 苏醒：三族并列时统一带「生成」，只写「闪寻图片」读着像左边那排的类型筛选。
@@ -51,7 +48,8 @@ IMAGE_LABEL = "闪寻图片生成"
 VIDEO_LABEL = "闪寻视频生成"
 # 上一版随安装包的名字：改名后必须留在 legacy_labels 里，老库那条才认得出是自己
 OLD_IMAGE_LABEL = "闪寻图片"
-OLD_VIDEO_LABEL = "闪寻视频"
+# 上一版随安装包，视频那条叫这个：2026-12-11 改口成「闪寻视频生成」后旧名留在包里
+OLD_VIDEO_LABEL = "闪寻视频生成 H3 INT8"
 # 局部编辑那条的参考位：图片1 是被改的图（吃遮罩），图片2～图片5 是额外参考图。
 MASK_CELLS = ["193.image", "400.image", "401.image", "402.image", "403.image"]
 MASK_CELL_LABELS = ["图片1", "图片2", "图片3", "图片4", "图片5"]
@@ -98,7 +96,7 @@ def _row_of_key(pool, key):
 # ---------- 随包资源本身 ----------
 
 def test_ships_one_workflow_per_family():
-    """图片与视频各一条，声音三条——出声音有三种方式，各是一个模型，没法合成一条工作流。
+    """图片三条、视频一条、声音三条——出声音有三种方式，各是一个模型，没法合成一条工作流。
 
     ComfyUI 会执行图里所有输出节点：三条分支并排塞进一份 JSON，点一次同款就出三段音频、
     等三倍时间。所以这里按「出声方式」拆成三条，音频族的「当前」仍然只有一条。
@@ -115,18 +113,12 @@ def test_ships_one_workflow_per_family():
     # test_the_outpaint_template_is_seeded_but_never_the_default
     assert by_key[OUTPAINT_KEY]["media_kind"] == "image"
     assert by_key[OUTPAINT_KEY]["label"] == OUTPAINT_LABEL
+    # 视频族只剩这一条：INT8 内核 + 低显存开关那版，名字收回成「闪寻视频生成」。
+    # prefer_active 仍然留着——老库第一次见到它时要接上当前的那一档（那时老两条已被清掉）。
     assert by_key[VIDEO_KEY]["media_kind"] == "video"
     assert by_key[VIDEO_KEY]["label"] == VIDEO_LABEL
-    # 视频族第二条：文戏／武戏那版。它要当新的当前，见
-    # test_the_combat_template_is_seeded_as_the_new_default
-    assert by_key[VIDEO_V2_KEY]["media_kind"] == "video"
-    assert by_key[VIDEO_V2_KEY]["label"] == VIDEO_V2_LABEL
-    assert by_key[VIDEO_V2_KEY]["prefer_active"] is True
-    # 视频族第三条：INT8 内核 + 低显存开关。它接当前，前两条留在库里。
-    assert by_key[VIDEO_V3_KEY]["media_kind"] == "video"
-    assert by_key[VIDEO_V3_KEY]["label"] == VIDEO_V3_LABEL
-    assert by_key[VIDEO_V3_KEY]["prefer_active"] is True
-    assert by_key[VIDEO_KEY].get("prefer_active") is None, "老那条不抢，别每次启动都翻案"
+    assert by_key[VIDEO_KEY]["prefer_active"] is True
+    assert [k for k in by_key if k.startswith("h3-")] == [VIDEO_KEY], "视频族只许随包一条"
     assert {by_key[k]["media_kind"] for k in (AUDIO_KEY, DESIGN_KEY, CUSTOM_KEY)} == {"audio"}
     assert {by_key[k]["label"] for k in (AUDIO_KEY, DESIGN_KEY, CUSTOM_KEY)} == AUDIO_LABELS
     # 一键放大那四条：图片、视频各一条无损、一条重绘，都没有提示词
@@ -185,7 +177,10 @@ def test_builtins_know_their_old_names():
     """老库里躺着的是导入时的文件名，历史名字要带在包里，否则更新时装成两条一样的。"""
     by_key = {e["key"]: e for e in clone_bundled.entries()}
     assert "Qwen 多图编辑" in by_key[IMAGE_KEY]["legacy_labels"]
-    assert "H3参考视频" in by_key[VIDEO_KEY]["legacy_labels"]
+    # 视频那条只剩 INT8 这一条，历史名字就只有上一版随包那个。「H3参考视频」是已经删掉的
+    # 老 v1 用过的名字，不许挂到这条上：那会把他自己导的那份老 H3 正文认成 INT8 这条，
+    # 从此冻在「闪寻视频生成」这个名字下、正文却永远刷不动（比留着一条僵尸更难查）。
+    assert by_key[VIDEO_KEY]["legacy_labels"] == [OLD_VIDEO_LABEL]
     assert "闪寻音频" in by_key[AUDIO_KEY]["legacy_labels"]
     # 改名不改主键：老库里那条「闪寻音频克隆」下次启动顺势改成「闪寻参考音色」
     assert "闪寻音频克隆" in by_key[AUDIO_KEY]["legacy_labels"]
@@ -193,7 +188,6 @@ def test_builtins_know_their_old_names():
     assert "闪寻遮罩编辑" in by_key[MASK_KEY]["legacy_labels"]
     # 这一版改口成「闪寻××生成」：旧名同样得留在包里，否则老库里装成两条一模一样的
     assert OLD_IMAGE_LABEL in by_key[IMAGE_KEY]["legacy_labels"]
-    assert OLD_VIDEO_LABEL in by_key[VIDEO_KEY]["legacy_labels"]
     # 画板那条也一样：老库里躺着的是「闪寻扩图」，认不出旧名就会多装一条同工作流的新名字
     assert OLD_OUTPAINT_LABEL in by_key[OUTPAINT_KEY]["legacy_labels"]
 
@@ -204,8 +198,11 @@ def test_shipped_workflows_carry_the_two_real_machine_fixes():
         [e for e in clone_bundled.entries() if e["key"] == VIDEO_KEY][0]["workflow"],
         ensure_ascii=False)
     assert '"force_rate": 24' in text          # 参考视频按 24fps 吃帧
-    assert "<Picture 1>" in text and "<Picture 2>" in text
-    assert "@图片" not in text                          # 不是 @图片 那种 H3 不认的写法
+    assert "<Picture 1>" in text               # 尖括号标签，不是 @图片 那种 H3 不认的写法
+    assert "@图片" not in text
+    # <Picture 2> 不在是正文骨架换了：v2/v3 那份默认提示词里只有一处图片标签，
+    # 老 v1 的正文里有两处（那条已随包删除，见文末退役那一节）
+    assert text.count("<Picture ") == 1
 
 
 def test_the_image_workflow_moved_onto_the_goohai_ratio_node():
@@ -301,8 +298,8 @@ def test_shipped_slots_can_report_the_real_output_size():
 def test_fresh_install_seeds_every_family(seeded):
     rows = clone_templates.list_templates()
     assert {r["name"] for r in rows} == (
-        {IMAGE_LABEL, MASK_LABEL, OUTPAINT_LABEL, VIDEO_LABEL, VIDEO_V2_LABEL, VIDEO_V3_LABEL}
-        | AUDIO_LABELS | UPSCALE_LABELS)
+        {IMAGE_LABEL, MASK_LABEL, OUTPAINT_LABEL, VIDEO_LABEL} | AUDIO_LABELS | UPSCALE_LABELS)
+    assert len(rows) == len(ALL_KEYS), "随包几条就该长几条，不多装也不少装"
     assert all(r["is_builtin"] for r in rows)
     assert {r["media_kind"] for r in rows} == {"image", "video", "audio"}
     # 每族各自一个「当前」：声音三条也只能有一条是当前，弹窗开出来才有唯一默认
@@ -324,17 +321,19 @@ def test_the_mask_template_is_seeded_but_not_the_default(seeded):
     assert [c["kind"] for c in mask["reference_cells"]] == ["image"] * len(MASK_CELLS)
 
 
-def test_the_newest_video_template_takes_the_crown(seeded):
-    """视频族换人换过两轮，规矩是同一套：随包点名最新那条当当前，前面几条留在库里切得回去。
+def test_the_video_family_ships_exactly_one_template(seeded):
+    """视频族只剩一条，而且它就是「当前」：2026-12-11 苏醒点名的收敛。
 
-    换的是「默认」，不是「只有一条能选」——老那两条正文一字没动，
-    用它们攒下来的配方还在，谁想回去在切换工作流里点一下就行。
+    连带钉住内核：这条用的是 spark-attn，不是被删掉那两条的 sol-attn——
+    换名字不换正文，这一条红了说明包里的 JSON 和收敛之前的老版混在了一起。
     """
     video = clone_rows([r for r in clone_templates.list_templates()
                         if r["media_kind"] == "video"])
-    assert len(video) == 3
-    assert [r["bundled_key"] for r in video if r["is_active"]] == [VIDEO_V3_KEY]
-    assert {r["bundled_key"] for r in video if not r["is_active"]} == {VIDEO_KEY, VIDEO_V2_KEY}
+    assert [r["bundled_key"] for r in video] == [VIDEO_KEY]
+    assert [r["name"] for r in video] == [VIDEO_LABEL]
+    assert [r["bundled_key"] for r in video if r["is_active"]] == [VIDEO_KEY]
+    nodes = json.loads(_row_of_key(seeded, VIDEO_KEY)["workflow"])
+    assert nodes["332"]["inputs"]["selection"] == "spark-attn"
     # 别的族不受牵连
     assert [r["name"] for r in clone_templates.list_templates()
             if r["media_kind"] == "image" and r["is_active"]] == [IMAGE_LABEL]
@@ -343,22 +342,28 @@ def test_the_newest_video_template_takes_the_crown(seeded):
 
 
 def test_prefer_active_does_not_steal_the_default_back(seeded):
-    """用户之后自己选了老那条，下次启动不许再抢回来：那是他的选择。"""
+    """用户之后自己选了别的那条，下次启动不许再抢回来：那是他的选择。
+
+    prefer_active 的口径是「这条第一次进库时顶一次」，库里早就有它了就不该再动。
+    拿他自己导的一份视频工作流当「他选的」，比拿同族另一条内置更贴近真事——
+    视频族现在只剩一条内置，能跟他抢的就是这条。
+    """
     conn = seeded.main()
-    old = [r for r in clone_templates.list_templates() if r["bundled_key"] == VIDEO_KEY][0]
-    clone_templates.set_active(old["id"])
+    body = json.loads(_row_of_key(seeded, VIDEO_KEY)["workflow"])
+    mine = clone_templates.create_template("我自己导的那份视频工作流", body)
+    clone_templates.set_active(int(mine["id"]))
     assert clone_bundled.seed(conn)["inserted"] == []
-    video = [r for r in clone_templates.list_templates() if r["media_kind"] == "video"]
-    assert [r["bundled_key"] for r in video if r["is_active"]] == [VIDEO_KEY]
+    video = clone_rows([r for r in clone_templates.list_templates() if r["media_kind"] == "video"])
+    assert [r["name"] for r in video if r["is_active"]] == ["我自己导的那份视频工作流"]
 
 
-def test_the_combat_template_ships_the_drama_switch(seeded):
-    """随包那条的戏种约定：四颗 lora 一起开关，换档连带改步数，速度只管那一颗。
+def test_the_video_template_ships_the_drama_switch(seeded):
+    """随包那条视频工作流的戏种约定：四颗 lora 一起开关，换档连带改步数，速度只管那一颗。
 
     这几样都在 JSON 里手写死，检测给不出来，所以随包文件写错一个字节
     就只有真机才看得见——在这儿先钉住。
     """
-    row = json.loads(_row_of_key(seeded, VIDEO_V2_KEY)["slots"])
+    row = json.loads(_row_of_key(seeded, VIDEO_KEY)["slots"])
     group = next(s for s in row if s.get("lora_group"))
     speed = next(s for s in row if s.get("lora"))
     assert group["label"] == "戏种" and group["options"] == ["文戏", "武戏"]
@@ -372,23 +377,6 @@ def test_the_combat_template_ships_the_drama_switch(seeded):
     assert (speed["min"], speed["max"], speed["value"], speed["slider"]) == (1, 6, 3, True)
     # 键要和后端算出来的一字不差，否则弹窗里那颗滑块永远不出现
     assert speed["show_when"]["input"] == clone_templates.slot_key(group) == "407.loras#@"
-
-def test_the_combat_template_keeps_the_author_workflow(seeded):
-    """正文只许动两处：三台参考视频加载器的 force_rate、默认提示词。
-
-    采样步数留在 10、transition_step 留在 6——那是「戏种」换档要写的值，
-    正文里改一个就等于偷偷改了默认档，两处的口径会分叉。
-    """
-    nodes = json.loads(_row_of_key(seeded, VIDEO_V2_KEY)["workflow"])
-    assert [nodes[n]["inputs"]["force_rate"] for n in ("25", "26", "27")] == [24, 24, 24]
-    assert nodes["261"]["inputs"]["steps"] == 10
-    assert nodes["397"]["inputs"]["transition_step"] == 6
-    assert nodes["407"]["class_type"] == "Lora Loader (LoraManager)"
-    text = nodes["404"]["inputs"]["value"]
-    assert "雨夜" not in text and "hooded" not in text, "作者那条片子的内容不该是新用户的默认"
-    for header in ("subject_definitions:", "summary:", "retention_analysis:",
-                   "detailed_description:", "overall_soundscape:", "non_diegetic_music:"):
-        assert header in text, header
 
 
 def test_the_mask_template_ships_the_slot_contracts(seeded):
@@ -621,14 +609,14 @@ def test_a_same_named_template_is_adopted_not_duplicated(tmp_path: Path, monkeyp
     monkeypatch.setenv("SUXING_SEED_BUNDLED_TEMPLATES", "0")
     pool = db.init_pool()
     pool.initialize()
-    created = clone_templates.create_template("H3参考视频", _fake_entry()["workflow"])
+    created = clone_templates.create_template(OLD_VIDEO_LABEL, _fake_entry()["workflow"])
 
     monkeypatch.setenv("SUXING_SEED_BUNDLED_TEMPLATES", "1")
     result = clone_bundled.seed(pool.main())
     assert result["adopted"] == [VIDEO_KEY]
     assert result["renamed"] == [VIDEO_KEY], "老名字顺势改成现在这个名字"
     rows = clone_templates.list_templates()
-    assert len(rows) == len(ALL_KEYS), "认领一条 + 装上另外十二条"
+    assert len(rows) == len(ALL_KEYS), "认领一条 + 装上另外十条"
     adopted = [r for r in rows if r["bundled_key"] == VIDEO_KEY][0]
     assert adopted["id"] == created["id"] and adopted["is_builtin"] is True
     assert adopted["name"] == VIDEO_LABEL
@@ -647,42 +635,31 @@ def test_a_renamed_builtin_keeps_the_users_name(seeded):
     assert [r["name"] for r in clone_templates.list_templates()].count("我的出片工作流") == 1
 
 
-def test_an_older_install_gets_renamed(seeded):
-    """老安装里还叫历史名字的内置模板：下次启动改成现在的名字，id 与素材都不动。"""
-    conn = seeded.main()
-    row = _row_of_key(seeded, VIDEO_KEY)
-    conn.execute("UPDATE clone_templates SET name=? WHERE id=?", ("H3参考视频", int(row["id"])))
-    result = clone_bundled.seed(conn)
-    assert result["renamed"] == [VIDEO_KEY]
-    again = _row_of_key(seeded, VIDEO_KEY)
-    assert again["name"] == VIDEO_LABEL and int(again["id"]) == int(row["id"])
-
-
-def test_the_names_shipped_last_version_get_renamed(seeded):
-    """上一版安装包叫「闪寻图片编辑」「闪寻参考生视频」：升级后跟着改口。
+def test_the_names_two_versions_back_get_renamed(seeded):
+    """再上一版安装包叫「闪寻图片编辑」：升级后跟着改口。
 
     改名只动 label，旧名留在 legacy_labels 里，seed 才认得出这条就是它自己；
     记录不换、素材不重导、哪条是「当前」也不跟着抖。
+    视频那条在这一版之前还改过两次口（闪寻视频 → 闪寻视频生成），那两条旧名跟着
+    老 v1 一起退役了，现在只剩图片这条还在用这套机制。
     """
     conn = seeded.main()
-    before = {key: _row_of_key(seeded, key) for key in (IMAGE_KEY, VIDEO_KEY)}
+    before = _row_of_key(seeded, IMAGE_KEY)
     conn.execute("UPDATE clone_templates SET name=? WHERE id=?",
-                 ("闪寻图片编辑", int(before[IMAGE_KEY]["id"])))
-    conn.execute("UPDATE clone_templates SET name=? WHERE id=?",
-                 ("闪寻参考生视频", int(before[VIDEO_KEY]["id"])))
+                 ("闪寻图片编辑", int(before["id"])))
     result = clone_bundled.seed(conn)
-    assert sorted(result["renamed"]) == sorted([IMAGE_KEY, VIDEO_KEY])
-    for key, label in ((IMAGE_KEY, IMAGE_LABEL), (VIDEO_KEY, VIDEO_LABEL)):
-        after = _row_of_key(seeded, key)
-        assert after["name"] == label
-        assert int(after["id"]) == int(before[key]["id"]), "改名不该换一条记录"
-        assert int(after["is_active"]) == int(before[key]["is_active"]), "改名不该动「当前」"
+    assert result["renamed"] == [IMAGE_KEY]
+    after = _row_of_key(seeded, IMAGE_KEY)
+    assert after["name"] == IMAGE_LABEL
+    assert int(after["id"]) == int(before["id"]), "改名不该换一条记录"
+    assert int(after["is_active"]) == int(before["is_active"]), "改名不该动「当前」"
 
 
 def test_this_versions_rename_follows_the_same_rule(seeded):
     """这一版改口成「闪寻图片生成」「闪寻视频生成」：上一版装出去的库下次启动跟着改。
 
     和上一条同一个机制——旧名留在 legacy_labels 里，seed 才认得出那条就是自己，改的只有名字。
+    视频那条是 2026-12-11 这一版从「闪寻视频生成 H3 INT8」收回来的名字（同族只剩它一条）。
     """
     conn = seeded.main()
     before = {key: _row_of_key(seeded, key) for key in (IMAGE_KEY, VIDEO_KEY)}
@@ -729,28 +706,32 @@ def test_deleted_builtin_does_not_come_back(seeded):
 
 
 def test_deleting_the_active_one_promotes_a_sibling(seeded):
-    """删掉「当前」那条，同族顶上来的只能有一条，而且不许牵连别的族。"""
-    target = [r for r in clone_templates.list_templates()
-              if r["media_kind"] == "video" and r["is_active"]][0]
+    """删掉「当前」那条，同族顶上来的只能有一条，而且不许牵连别的族。
+
+    拿图片族做样板（它还有三条）：视频族 2026-12-11 起只剩一条，删完就整族空了，
+    照不出「顶一条上来」这件事。顶上来的是同族里 id 最早的那条——口径写在
+    `_ensure_active_kind`，这里连它一起钉住。
+    """
+    rows = clone_templates.list_templates()
+    target = [r for r in rows if r["media_kind"] == "image" and r["is_active"]][0]
+    assert target["name"] == IMAGE_LABEL
     clone_templates.delete_template(target["id"])
     rows = clone_templates.list_templates()
-    video = [r for r in rows if r["media_kind"] == "video"]
-    assert [r["bundled_key"] for r in clone_rows(video) if r["is_active"]] == [VIDEO_KEY], \
-        "当前那条删了，顶上来的是同族留下的那一条，且只有这一条"
-    # 图片族有两条（闪寻图片生成 + 闪寻局部编辑），删的是视频：图片族的当前不许跟着动
-    image = [r for r in rows if r["media_kind"] == "image"]
-    assert [r["name"] for r in image if r["is_active"]] == [IMAGE_LABEL], "图片族的当前不能跟着删视频那条一起变动"
+    image = clone_rows([r for r in rows if r["media_kind"] == "image"])
+    assert len(image) == 2, "图片族再次创作那三条，删掉当前还剩这两条"
+    assert [r["name"] for r in image if r["is_active"]] == [OUTPAINT_LABEL], \
+        "当前那条删了，顶上来的是同族剩下最早的一条，且只有这一条"
+    # 视频族只剩一条：删图片不许惊动它的「当前」
+    video = clone_rows([r for r in rows if r["media_kind"] == "video"])
+    assert [r["bundled_key"] for r in video if r["is_active"]] == [VIDEO_KEY]
     audio = [r for r in rows if r["media_kind"] == "audio"]
     assert sum(1 for r in audio if r["is_active"]) == 1, "声音三条里仍只有一条是当前"
-    assert len(audio) == 3, "删掉视频不会牵连声音那三条"
-    # 视频族整个空了才是真的没这一族：这时候族别从菜单里消失。
+    assert len(audio) == 3, "删掉图片不会牵连声音那三条"
+    # 一族整个空了才是真的没这一族：这时候族别从菜单里消失。
     # 删的是当前那条，顶上来的已经接着是 active，所以按「还剩几条」删，不按「未选中」筛。
-    assert len(clone_rows(video)) == 2, "视频族再次创作那三条，删掉当前还剩这两条"
-    # 视频族整个空了才是真的没这一族：这时候族别从菜单里消失。
-    # 一条条删光——中途每删掉「当前」，同族又会顶一条上来，族别一直还在。
-    for row in video:
-        clone_templates.delete_template(row["id"])
-    assert {r["media_kind"] for r in clone_templates.list_templates()} == {"image", "audio"}
+    for row in [r for r in clone_templates.list_templates() if r["media_kind"] == "image"]:
+        clone_templates.delete_template(row["id"])   # 连一键放大那两条图片一起删
+    assert {r["media_kind"] for r in clone_templates.list_templates()} == {"video", "audio"}
 
 
 # ---------- 老库里存着的槽位缺「对齐步长」 ----------
@@ -840,7 +821,7 @@ def test_switch_off_keeps_a_fresh_db_empty(tmp_path: Path, monkeypatch):
 
 
 def test_api_reports_builtin_templates(seeded):
-    """清单接口把十三条都报出来，并把「这六颗画进画板」原样送到前端。
+    """清单接口把随包十一条都报出来，并把「这六颗画进画板」原样送到前端。
 
     后面那半句是接口层面的接缝：扩图画板只认接口给的 ui 键，库里存着、接口却把它过滤掉，
     前端就永远摆不出画板（和「槽位约定字段不许在往返里丢掉」是同一条尺）。
@@ -848,8 +829,7 @@ def test_api_reports_builtin_templates(seeded):
     with TestClient(app) as client:
         items = client.get("/api/clone/templates").json()["items"]
     assert {i["name"] for i in items} == (
-        {IMAGE_LABEL, MASK_LABEL, OUTPAINT_LABEL, VIDEO_LABEL, VIDEO_V2_LABEL, VIDEO_V3_LABEL}
-        | AUDIO_LABELS | UPSCALE_LABELS)
+        {IMAGE_LABEL, MASK_LABEL, OUTPAINT_LABEL, VIDEO_LABEL} | AUDIO_LABELS | UPSCALE_LABELS)
     assert all(i["is_builtin"] for i in items)
     assert {i["media_kind"] for i in items} == {"image", "video", "audio"}
     board = [i for i in items if i["name"] == OUTPAINT_LABEL][0]
@@ -1049,138 +1029,9 @@ def test_restore_clears_a_key_the_package_no_longer_ships(seeded, monkeypatch):
     assert clone_bundled.dismissed(seeded.main()) == set()
 
 
-# ---------- 被冻住那条的定点修正 ----------
-# 同名认领把 bundled_sha 记成随包指纹，于是「他自己导的那份本来就和包里不同」与
-# 「他后来改过正文」无法区分，seed 只能整条不覆盖（上面那条测试钉的就是这个）。
-# 冻住的代价是随包后来修过的单个字段也永远送不进去，所以有 STALE_FIELD_FIXES 定点补。
-
-def _video_entry():
-    return [e for e in clone_bundled.entries() if e["key"] == VIDEO_KEY][0]
+# ---------- 视频族那一条：INT8 内核 + 「低显存模式」 ----------
 
 
-def _video_fix():
-    return [f for f in clone_bundled.STALE_FIELD_FIXES if f["key"] == VIDEO_KEY][0]
-
-
-def _body_of(pool, template_id):
-    return json.loads(clone_templates.workflow_json(template_id))
-
-
-def test_every_registered_field_fix_still_matches_the_shipped_file():
-    """登记表不许烂在库里：随包正文现在必须就是这个新值，节点类别也还得对得上。
-
-    这条红了只有两种解法——把登记删掉（库里不再有可补的了）或改成新的目标值，
-    不能留着一条按旧口径写死的登记继续往用户库里写。
-    """
-    assert clone_bundled.STALE_FIELD_FIXES, "登记表空了就把这套机制一起删掉，别留个空壳"
-    shipped = {str(e["key"]): e for e in clone_bundled.entries()}
-    for fix in clone_bundled.STALE_FIELD_FIXES:
-        entry = shipped.get(str(fix["key"]))
-        assert entry is not None, f"登记的 {fix['key']} 已经不是随包工作流了"
-        node = entry["workflow"].get(str(fix["node"]))
-        assert node is not None and node.get("class_type") == fix["class_type"], \
-            f'{fix["key"]} 的节点 {fix["node"]} 已经不是 {fix["class_type"]}'
-        assert node["inputs"].get(fix["input"]) == fix["fixed"], \
-            f'{fix["key"]} 正文里 {fix["input"]} 已不是 {fix["fixed"]}，这条登记该删或改'
-        assert node["inputs"][fix["input"]] != fix["stale"], "新值与旧值相同 = 没有可补的"
-
-
-def test_a_frozen_builtin_still_gets_the_registered_field_fixed(seeded):
-    """正文冻住的那条：登记过的字段照样补上，他自己写的提示词一个字不许动。"""
-    entry = _video_entry()
-    fix = _video_fix()
-    his = json.loads(json.dumps(entry["workflow"]))
-    his[fix["node"]]["inputs"][fix["input"]] = fix["stale"]        # 他那份还停在当年那个值
-    prompt_slot = [s for s in entry["slots"] if s.get("kind") == "prompt"][0]
-    his[str(prompt_slot["node"])]["inputs"][prompt_slot["input"]] = "他自己写的台词，别碰"
-    template_id = int(_row_of_key(seeded, VIDEO_KEY)["id"])
-    seeded.main().execute("UPDATE clone_templates SET workflow=? WHERE id=?",
-                          (json.dumps(his, ensure_ascii=False), template_id))
-
-    result = clone_bundled.seed(seeded.main())
-    assert VIDEO_KEY in result["skipped"] and result["updated"] == [], "正文整条不许覆盖"
-    assert any(fix["input"] in one for one in result["repaired"]), result["repaired"]
-    after = _body_of(seeded, template_id)
-    assert after[fix["node"]]["inputs"][fix["input"]] == fix["fixed"]
-    assert after[str(prompt_slot["node"])]["inputs"][prompt_slot["input"]] == "他自己写的台词，别碰"
-
-
-def test_the_registered_fix_is_written_once(seeded):
-    """补过一次就不是旧值了：再启动一次不落笔，正文也不许被顺带改写。"""
-    entry, fix = _video_entry(), _video_fix()
-    his = json.loads(json.dumps(entry["workflow"]))
-    his[fix["node"]]["inputs"][fix["input"]] = fix["stale"]
-    template_id = int(_row_of_key(seeded, VIDEO_KEY)["id"])
-    seeded.main().execute("UPDATE clone_templates SET workflow=? WHERE id=?",
-                          (json.dumps(his, ensure_ascii=False), template_id))
-
-    clone_bundled.seed(seeded.main())
-    first = clone_templates.workflow_json(template_id)
-    again = clone_bundled.seed(seeded.main())
-    assert clone_templates.workflow_json(template_id) == first, "第二次启动不许再写一遍"
-    assert again["repaired"] == []
-
-
-def test_a_field_the_user_twisted_himself_is_left_alone(seeded):
-    """值不是当年那个旧值 = 他自己拧过：宁可漏补，也不能把他的数改回去。"""
-    entry, fix = _video_entry(), _video_fix()
-    his = json.loads(json.dumps(entry["workflow"]))
-    his[fix["node"]]["inputs"][fix["input"]] = 12
-    template_id = int(_row_of_key(seeded, VIDEO_KEY)["id"])
-    seeded.main().execute("UPDATE clone_templates SET workflow=? WHERE id=?",
-                          (json.dumps(his, ensure_ascii=False), template_id))
-
-    result = clone_bundled.seed(seeded.main())
-    assert result["repaired"] == []
-    assert _body_of(seeded, template_id)[fix["node"]]["inputs"][fix["input"]] == 12
-
-
-def test_the_fix_refuses_a_node_that_changed_kind(seeded):
-    """节点号还在、类别已经换成别的：那不是当年那颗节点，号不能当身份。"""
-    entry, fix = _video_entry(), _video_fix()
-    his = json.loads(json.dumps(entry["workflow"]))
-    his[fix["node"]]["class_type"] = "VHS_LoadImagesPath"
-    his[fix["node"]]["inputs"][fix["input"]] = fix["stale"]
-    template_id = int(_row_of_key(seeded, VIDEO_KEY)["id"])
-    seeded.main().execute("UPDATE clone_templates SET workflow=? WHERE id=?",
-                          (json.dumps(his, ensure_ascii=False), template_id))
-
-    assert clone_bundled.seed(seeded.main())["repaired"] == []
-    assert _body_of(seeded, template_id)[fix["node"]]["inputs"][fix["input"]] == fix["stale"]
-
-
-def test_an_adopted_template_gets_the_fix_in_the_same_pass(tmp_path: Path, monkeypatch):
-    """同名认领那一趟就地补一次：他那份是当年自己导的，不必等下次启动。
-
-    他那份除这个字段外还有自己的台词（真库里那条就是这么来的），所以补完仍旧算改过，
-    bundled_sha 也不许被顺手改成他的——改了就等于宣布「正文与包一致」，下次刷新会覆盖他。
-    """
-    monkeypatch.setenv("SUXING_GALLERY_DATA_DIR", str(tmp_path))
-    from app import config, db
-
-    importlib.reload(config)
-    importlib.reload(db)
-    monkeypatch.setenv("SUXING_SEED_BUNDLED_TEMPLATES", "0")
-    pool = db.init_pool()
-    pool.initialize()
-    entry, fix = _video_entry(), _video_fix()
-    his = json.loads(json.dumps(entry["workflow"]))
-    his[fix["node"]]["inputs"][fix["input"]] = fix["stale"]
-    prompt_slot = [s for s in entry["slots"] if s.get("kind") == "prompt"][0]
-    his[str(prompt_slot["node"])]["inputs"][prompt_slot["input"]] = "他自己那句台词"
-    mine = clone_templates.create_template(VIDEO_LABEL, his)
-
-    monkeypatch.setenv("SUXING_SEED_BUNDLED_TEMPLATES", "1")
-    result = clone_bundled.seed(pool.main())
-    assert result["adopted"] == [VIDEO_KEY]
-    assert any(fix["input"] in one for one in result["repaired"]), result["repaired"]
-    after = json.loads(clone_templates.workflow_json(int(mine["id"])))
-    assert after[fix["node"]]["inputs"][fix["input"]] == fix["fixed"]
-    assert after[str(prompt_slot["node"])]["inputs"][prompt_slot["input"]] == "他自己那句台词"
-    row = _row_of_key(pool, VIDEO_KEY)
-    assert row["bundled_sha"] == clone_bundled.workflow_sha(entry["workflow"]), "记的还得是随包指纹"
-    assert clone_bundled.workflow_sha(json.loads(row["workflow"])) != row["bundled_sha"], \
-        "补完仍旧算他改过，正文不许被覆盖"
 # ---------- 视频族第三条：INT8 内核 + 「低显存模式」 ----------
 
 
@@ -1192,7 +1043,7 @@ def _model_consumers(workflow: dict, node_id: str) -> list[str]:
 
 
 def test_the_int8_template_puts_the_backend_where_it_was_proven(seeded):
-    nodes = json.loads(_row_of_key(seeded, VIDEO_V3_KEY)["workflow"])
+    nodes = json.loads(_row_of_key(seeded, VIDEO_KEY)["workflow"])
     assert nodes["417"]["class_type"] == "H3Int8Backend"
     assert nodes["417"]["inputs"]["model"] == ["332", 0], "内核紧跟稀疏注意力之后"
     assert nodes["333"]["inputs"]["model"] == ["417", 0], "SigmaShift 走克隆后的那颗（ON_CLONE 会带上内核作用域）"
@@ -1209,22 +1060,23 @@ def test_the_int8_template_ships_spark_attn_on_the_sparse_attention_node(seeded)
     selection.tau 必须一起摘掉——留着是一根没人读的死线，也正是「看着换了其实没换」最容易糊过去的地方。
     keep_percent 钉 20：那是这颗节点在真机 object_info 里的默认值（范围 0.5-95），不是随手挑的数。
     另两件事如实登记：extra_tokens 那颗在 spark-attn 下不生效（官方说明只写 sol-attn 与 sla 用它），
-    这次按导出原样留着 256，不动它；同族的「闪寻视频生成 H3」（v2）仍旧是 sol-attn，他换的只有 INT8 这一条。
+    这次按导出原样留着 256，不动它。上一版随包那条「闪寻视频生成 H3」用的还是 sol-attn，
+    它已经和更老的那条一起从随包删掉了（见文末），所以这一族现在只剩 spark-attn 一个口径。
     """
-    nodes = json.loads(_row_of_key(seeded, VIDEO_V3_KEY)["workflow"])
+    nodes = json.loads(_row_of_key(seeded, VIDEO_KEY)["workflow"])
     assert nodes["332"]["class_type"] == "BlockSparseAttention"
     attention = nodes["332"]["inputs"]
     assert attention["selection"] == "spark-attn"
     assert attention["selection.keep_percent"] == 20
     assert "selection.tau" not in attention, "换了方法就得摘掉上一代那根参数"
     assert attention["model"] == ["331", 0], "稀疏注意力仍旧紧跟注意力后端之后"
-    v2 = json.loads(_row_of_key(seeded, VIDEO_V2_KEY)["workflow"])
-    assert v2["332"]["inputs"]["selection"] == "sol-attn", "这一版只动 INT8 那一条，v2 原样"
+    assert nodes["332"]["inputs"]["selection"] != "sol-attn", \
+        "随包视频族只剩这一条，sol-attn 这个旧口径不该还在包里"
 
 
 def test_the_low_vram_pair_is_back_on_the_graph_at_its_old_spot(seeded):
     """省显存那两颗搬回来了，位置与 v2 一字不差（333 → 401 → 403），只是默认不接下游。"""
-    nodes = json.loads(_row_of_key(seeded, VIDEO_V3_KEY)["workflow"])
+    nodes = json.loads(_row_of_key(seeded, VIDEO_KEY)["workflow"])
     assert nodes["401"]["class_type"] == "MiniMaxChunkFeedForward"
     assert nodes["403"]["class_type"] == "MiniMaxLowVRAMAttention"
     assert nodes["401"]["inputs"]["model"] == ["333", 0]
@@ -1239,7 +1091,7 @@ def test_the_int8_template_ships_the_low_vram_switch(seeded):
     mode_only 是关键：这一档说的不是「chunks 填几」，而是「采样器从哪头取模型」。
     所以「关」「开」这两个字绝不落到任何 node.input 上（见 clone_templates 里那段）。
     """
-    row = json.loads(_row_of_key(seeded, VIDEO_V3_KEY)["slots"])
+    row = json.loads(_row_of_key(seeded, VIDEO_KEY)["slots"])
     toggle = next(s for s in row if s.get("mode_only"))
     assert toggle["label"] == "低显存模式"
     assert toggle["options"] == ["关", "开"] and toggle["value"] == "关"
@@ -1255,7 +1107,7 @@ def test_the_low_vram_switch_really_moves_the_sample_branch(seeded):
     """开关不是摆设：关的时候那两颗没有下游（ComfyUI 不执行＝真省掉时间），
     开的时候调度与采样两路都绕过去（漏一路就是半新半旧的链，出片说不清按哪条跑）。
     """
-    entry = [e for e in clone_bundled.entries() if e["key"] == VIDEO_V3_KEY][0]
+    entry = [e for e in clone_bundled.entries() if e["key"] == VIDEO_KEY][0]
     nodes, slots = clone_bundled._prepare(entry)
     toggle = next(s for s in slots if s.get("mode_only"))
     refs = {clone_templates.slot_key(s): {"image": "假图.png", "audio": "假音.mp3",
@@ -1274,49 +1126,247 @@ def test_the_low_vram_switch_really_moves_the_sample_branch(seeded):
     assert on["401"]["inputs"]["chunks"] == 2, "档位文字没写成 chunks 的值"
 
 
-def test_the_int8_template_keeps_what_v2_already_had(seeded):
-    """这一版只动模型链末尾与那颗 lora：戏种、步数、过渡步、帧率、提示词骨架都得原样在。
+def test_the_video_template_keeps_the_author_defaults(seeded):
+    """换正文最容易顺手改掉别的默认值，所以对着上一版口径逐条钉一遍。
 
-    换正文最容易顺手改掉别的默认值（步数一挪，文戏的成本就跟着变），
-    所以对着 v2 那份口径再钉一遍。
+    这一版只动模型链末尾与那颗 lora：步数、过渡步、帧率、提示词骨架都得原样在——
+    步数一挪，文戏的成本就跟着变，界面上那档「文戏」和正文里的数会分叉。
+    戏种那颗槽位本身的约定（四颗 lora、换档写回）由 test_the_video_template_ships_the_drama_switch 钉。
     """
-    nodes = json.loads(_row_of_key(seeded, VIDEO_V3_KEY)["workflow"])
-    row = json.loads(_row_of_key(seeded, VIDEO_V3_KEY)["slots"])
+    nodes = json.loads(_row_of_key(seeded, VIDEO_KEY)["workflow"])
     assert [nodes[n]["inputs"]["force_rate"] for n in ("25", "26", "27")] == [24, 24, 24]
     assert nodes["261"]["inputs"]["steps"] == 10
     assert nodes["397"]["inputs"]["transition_step"] == 6
     assert nodes["407"]["class_type"] == "Lora Loader (LoraManager)"
-    group = next(s for s in row if s.get("lora_group"))
-    assert group["value"] == "文戏" and group["lora_on"] == "武戏"
-    assert group["option_writes"] == {
-        "文戏": [{"node": "261", "input": "steps", "value": 10}],
-        "武戏": [{"node": "261", "input": "steps", "value": 12}]}
     text = nodes["404"]["inputs"]["value"]
     assert "雨夜" not in text and "hooded" not in text, "作者那条片子的内容不该是新用户的默认"
     for header in ("subject_definitions:", "summary:", "retention_analysis:",
                    "detailed_description:", "overall_soundscape:", "non_diegetic_music:"):
         assert header in text, header
 
+
 def test_only_the_low_vram_switch_is_a_toggle(seeded):
     """开关是点名才画的：戏种那两颗也是两档，但它两档都有名字，画成开关就读不出「戏种」。"""
-    row = json.loads(_row_of_key(seeded, VIDEO_V3_KEY)["slots"])
+    row = json.loads(_row_of_key(seeded, VIDEO_KEY)["slots"])
     assert [s["label"] for s in row if s.get("ui") == "toggle"] == ["低显存模式"]
     group = next(s for s in row if s.get("lora_group"))
     assert len(group["options"]) == 2 and "ui" not in group
 
 def test_the_video_family_ships_one_resolution_ladder(seeded):
-    """分辨率这十档是 H3 的常识（multiple=32 下 0.98 就是 1344×768 那一格），写进三份槽位。
+    """分辨率这十档是 H3 的常识（multiple=32 下 0.98 就是 1344×768 那一格），写进随包那条的槽位。
 
     为什么不改前端那张通用兜底表：同一张表图片那条也在用，而它的分辨率最高要跑到 50 MP，
     跟着视频一起收窄到 2.0，等于替用户把出图尺寸砍掉一截。
     """
     ladder = [0.6, 0.7, 0.8, 0.9, 0.98, 1.0, 1.2, 1.5, 1.8, 2.0]
-    for key in (VIDEO_KEY, VIDEO_V2_KEY, VIDEO_V3_KEY):
-        row = json.loads(_row_of_key(seeded, key)["slots"])
-        mega = next(s for s in row if s.get("input") == "megapixels")
-        assert mega["presets"] == ladder, key
-        # 默认值原样不动：只有第一条还是 1.1（它不在新档位里，界面照旧把当前值补成一颗按钮）
-        assert mega["value"] == (1.1 if key == VIDEO_KEY else 0.9), key
+    row = json.loads(_row_of_key(seeded, VIDEO_KEY)["slots"])
+    mega = next(s for s in row if s.get("input") == "megapixels")
+    assert mega["presets"] == ladder
+    assert mega["value"] == 0.9
     image = next(s for s in json.loads(_row_of_key(seeded, IMAGE_KEY)["slots"])
                  if s.get("label") == "分辨率")   # 图片那条的输入口自己就叫「百万像素」
     assert "presets" not in image, "图片那条不许跟着视频收窄档位（它最高到 50 MP）"
+
+
+# ---------- 随包删掉的那两条：老库里怎么清 ----------
+
+
+def _old_builtin(pool, key, name, body, sha, kind="video", active=0):
+    """照上一版安装包装出来的样子，往库里塞一条内置模板（退役用例的起点）。
+
+    走 INSERT 而不走 create_template：要的是「它带着 bundled_key / bundled_sha」这个
+    只有装载才会写上的状态。sha 由调用方决定等于不算改过、随手写一个字就算改过。
+    """
+    pool.main().execute(
+        "INSERT INTO clone_templates(name, workflow, slots, default_prompt, is_active,"
+        " media_kind, bundled_key, bundled_sha) VALUES(?,?,?,?,?,?,?,?)",
+        (name, json.dumps(body, ensure_ascii=False), "[]", "", active, kind, key, sha))
+
+
+def _old_video_body(extra=""):
+    """老两条的正文长什么样不重要，重要的是「它是不是随包那一版」——指纹说了算。"""
+    return {"265": {"class_type": "PrimitiveStringMultiline", "inputs": {"value": "老版正文" + extra}}}
+
+
+def test_the_retired_keys_are_not_in_the_package_anymore():
+    """登记成退役的 key 必须真的不在随包清单里，而且接手那条还在包里。
+
+    和当年那张字段修登记表同一把尺：登记不许和随包文件分叉。这条红了只有两种解法——
+    随包文件被加回来了（那就把登记删掉），或者接手那条没了（那一族会被清成空的）。
+    留着一条按旧口径写死的登记继续往用户库里删东西，是最坏的一种。
+    """
+    shipped = {str(e["key"]) for e in clone_bundled.entries()}
+    registered = [str(one["key"]) for one in clone_bundled.RETIRED_BUNDLED_KEYS]
+    assert registered == RETIRED_KEYS, "登记表与用例对不上：退役了哪几条要说清楚"
+    assert not set(registered) & shipped, "登记的退役条目又回到随包清单里了"
+    for one in clone_bundled.RETIRED_BUNDLED_KEYS:
+        assert one["replaced_by"] in shipped, "退役得有接手的那条，否则那一族被清成空的"
+
+
+def test_a_retired_builtin_the_user_never_touched_is_deleted(seeded):
+    """正文没动过的退役条目：包里已经没有原本了，留着只是一条刷不动的僵尸 → 删行。"""
+    conn = seeded.main()
+    body = _old_video_body()
+    _old_builtin(seeded, RETIRED_KEYS[0], "闪寻视频", body, clone_bundled.workflow_sha(body))
+    result = clone_bundled.seed(conn)
+    assert result["retired"] == [RETIRED_KEYS[0]] and result["detached"] == []
+    assert conn.execute("SELECT 1 FROM clone_templates WHERE bundled_key=?",
+                        (RETIRED_KEYS[0],)).fetchone() is None
+    assert clone_bundled.seed(conn)["retired"] == [], "清完就稳，别每次启动都扫出一遍"
+    # 随包剩下的那条不受牵连，族里仍只有一条当前
+    video = clone_rows([r for r in clone_templates.list_templates() if r["media_kind"] == "video"])
+    assert [r["bundled_key"] for r in video if r["is_active"]] == [VIDEO_KEY]
+
+
+def test_a_retired_builtin_the_user_edited_becomes_his_own(seeded):
+    """动过正文的那条：是他的资产，不删；但内置标记必须摘干净。
+
+    留着 bundled_key 等于宣布「这条随包还会刷新」，而安装包已经没有原本了——它永远不会
+    再被刷新，设置页那份恢复清单也查不到它（清单只遍历随包文件）。摘掉标记它就是一条
+    普通工作流：正文一个字不许动，改名、重新检测槽位、删掉都随他。
+    名字只有一种情况会跟着动——它正好占着接手那条点名要用的那个名字（见下面两条）。
+    """
+    conn = seeded.main()
+    body = _old_video_body("他自己加了一段")
+    _old_builtin(seeded, RETIRED_KEYS[1], "闪寻视频生成 H3", body, "他改过正文")
+    template_id = int(conn.execute("SELECT id FROM clone_templates WHERE bundled_key=?",
+                                   (RETIRED_KEYS[1],)).fetchone()["id"])
+    result = clone_bundled.seed(conn)
+    assert result["detached"] == [RETIRED_KEYS[1]] and result["retired"] == []
+    after = conn.execute("SELECT * FROM clone_templates WHERE id=?", (template_id,)).fetchone()
+    assert after is not None, "正文是他改的，行得留着"
+    assert after["bundled_key"] is None and after["bundled_sha"] == "", "内置标记要摘干净"
+    assert json.loads(after["workflow"]) == body, "正文一个字不许动"
+    public = [r for r in clone_templates.list_templates() if int(r["id"]) == template_id][0]
+    assert public["name"] == "闪寻视频生成 H3" and public["is_builtin"] is False
+
+
+def test_retirement_frees_the_name_for_the_template_that_took_over(seeded):
+    """本轮收敛的主线：老库里那条叫「闪寻视频生成」的删掉，接手那条才改得出这个名字。
+
+    模板名有唯一索引，而 seed 的改名排在装载循环里——所以清理必须排在循环之前，
+    不然这一版发出去，他库里那两条会一个叫「闪寻视频生成」（僵尸）、
+    一个叫「闪寻视频生成 H3 INT8」（新条顶着旧名字）。
+    """
+    conn = seeded.main()
+    body = _old_video_body()
+    v3 = _row_of_key(seeded, VIDEO_KEY)
+    conn.execute("UPDATE clone_templates SET name=? WHERE id=?",
+                 (OLD_VIDEO_LABEL, int(v3["id"])))          # 上一版装出去的样子
+    _old_builtin(seeded, RETIRED_KEYS[0], VIDEO_LABEL, body, clone_bundled.workflow_sha(body))
+    result = clone_bundled.seed(conn)
+    assert result["retired"] == [RETIRED_KEYS[0]]
+    assert result["renamed"] == [VIDEO_KEY]
+    after = _row_of_key(seeded, VIDEO_KEY)
+    assert after["name"] == VIDEO_LABEL and int(after["is_active"]) == 1
+    assert int(after["id"]) == int(v3["id"]), "改名换的是名字，不是换一条记录"
+    assert [r["name"] for r in clone_templates.list_templates()].count(VIDEO_LABEL) == 1
+
+
+def test_the_name_he_edited_but_kept_moves_to_the_successor(seeded):
+    """老那条他改过正文（默认提示词是最容易动的一格）→ 行留着，但名字要腾出来。
+
+    真库里就是这个样子：老那条叫「闪寻视频生成」，正文只改了默认提示词，于是它不算僵尸、
+    删不得，而接手那条要点名的正是这三个字。占着不改，升级完界面上一条新的顶着上一版的
+    名字「闪寻视频生成 H3 INT8」、一条旧的顶着新名字，谁看都像装载出错。所以给它补一个
+    「（旧版）」后缀——正文一个字不动，只是把名字交回去，他随时能再改回来。
+    """
+    conn = seeded.main()
+    body = _old_video_body("他自己改过")
+    v3 = _row_of_key(seeded, VIDEO_KEY)
+    conn.execute("UPDATE clone_templates SET name=? WHERE id=?",
+                 (OLD_VIDEO_LABEL, int(v3["id"])))
+    _old_builtin(seeded, RETIRED_KEYS[0], VIDEO_LABEL, body, "他改过正文")
+    old_id = int(conn.execute("SELECT id FROM clone_templates WHERE bundled_key=?",
+                              (RETIRED_KEYS[0],)).fetchone()["id"])
+    result = clone_bundled.seed(conn)
+    assert result["detached"] == [RETIRED_KEYS[0]]
+    assert result["renamed"] == [VIDEO_KEY], "名字腾出来了，接手这条顺势改口"
+    assert _row_of_key(seeded, VIDEO_KEY)["name"] == VIDEO_LABEL
+    kept = conn.execute("SELECT * FROM clone_templates WHERE id=?", (old_id,)).fetchone()
+    assert kept is not None and kept["bundled_key"] is None
+    assert json.loads(kept["workflow"]) == body, "腾名字不许动正文"
+    public = [r for r in clone_templates.list_templates() if int(r["id"]) == old_id][0]
+    assert public["name"] == VIDEO_LABEL + "（旧版）"
+    assert public["is_builtin"] is False
+    assert [r["name"] for r in clone_templates.list_templates()].count(VIDEO_LABEL) == 1
+
+
+def test_a_name_he_chose_himself_is_left_alone(seeded):
+    """老那条的名字是他自己起的（不是我们发出去的那个）：不碰，接手那条照旧顶着旧名。
+
+    这一条管住上一节的边界——腾名字只针对「我们发出去、又被接手那条收回来」的那三个字。
+    他改过的名字我们认不出来，抢它等于替用户决定他的工作流叫什么。
+    """
+    conn = seeded.main()
+    body = _old_video_body("他自己改过")
+    v3 = _row_of_key(seeded, VIDEO_KEY)
+    conn.execute("UPDATE clone_templates SET name=? WHERE id=?",
+                 (OLD_VIDEO_LABEL, int(v3["id"])))          # 上一版装出去的样子
+    _old_builtin(seeded, RETIRED_KEYS[0], "我的老片子", body, "他改过正文")
+    result = clone_bundled.seed(conn)
+    assert result["detached"] == [RETIRED_KEYS[0]]
+    names = [r["name"] for r in clone_templates.list_templates()]
+    assert "我的老片子" in names, "他起的名字一个字不许动，也不许多挂一个后缀"
+    assert VIDEO_LABEL + "（旧版）" not in names
+    assert result["renamed"] == [VIDEO_KEY], "名字没被它占着，接手那条照常改口"
+    assert _row_of_key(seeded, VIDEO_KEY)["name"] == VIDEO_LABEL
+
+
+def test_the_rename_gives_up_when_a_his_own_row_holds_the_name(seeded):
+    """「闪寻视频生成」被一条他自己的普通工作流占着：不改口，也不许整次装载翻车。
+
+    唯一索引撞上去会抛异常，而建库那一路整个包在 try 里——用户看到的是内置模板凭空少了
+    一条、只有一行日志。谁叫这个名字归他自己定，我们只报一行 warning。
+    """
+    conn = seeded.main()
+    v3 = _row_of_key(seeded, VIDEO_KEY)
+    conn.execute("UPDATE clone_templates SET name=? WHERE id=?",
+                 (OLD_VIDEO_LABEL, int(v3["id"])))
+    mine = clone_templates.create_template(VIDEO_LABEL, _fake_entry()["workflow"])
+    result = clone_bundled.seed(conn)
+    assert VIDEO_KEY not in result["renamed"]
+    assert _row_of_key(seeded, VIDEO_KEY)["name"] == OLD_VIDEO_LABEL
+    row = _row_of_key(seeded, VIDEO_KEY)
+    assert clone_bundled.workflow_sha(row["workflow"]) == row["bundled_sha"], \
+        "卡住的只有名字，正文与槽位照旧是健康的内置条目"
+    kept = [r for r in clone_templates.list_templates() if int(r["id"]) == int(mine["id"])]
+    assert len(kept) == 1 and kept[0]["name"] == VIDEO_LABEL, "他自建那条不许被改名或删掉"
+
+
+def test_nothing_is_retired_when_the_package_has_no_successor(seeded, monkeypatch):
+    """随包清单读不出来（空表）时一条都不清：宁可漏清，不可错清。
+
+    登记表写的是「随包删过的 key」，可清单空着的时候这个前提根本没法核对——打包漏了一颗
+    资源、冻结后没找着资源目录，都是这个样子。那时候照登记表删东西就是白删用户的模板，
+    而且没有回滚。两道保险都钉住：直接调用时给空 catalog 不动手；整次装载遇到空清单也不动手。
+    """
+    conn = seeded.main()
+    body = _old_video_body()
+    _old_builtin(seeded, RETIRED_KEYS[0], "闪寻视频", body, clone_bundled.workflow_sha(body))
+    def alive():
+        return {int(r["id"]) for r in conn.execute(
+            "SELECT id FROM clone_templates WHERE bundled_key IS NOT NULL")}
+    before = alive()
+    assert clone_bundled.retire_replaced_rows(conn, {}) == {"retired": [], "detached": []}
+    assert alive() == before, "接手那条不在清单里，一条都不许多删"
+    monkeypatch.setattr(clone_bundled, "entries", lambda *a, **k: [])
+    assert clone_bundled.seed(conn)["retired"] == []
+    assert alive() == before
+
+
+def test_retiring_the_current_one_leaves_the_family_with_one_current(seeded):
+    """删掉的正好是那一族的「当前」→ 同族得有一条顶上，而且只有一条。
+
+    这就是「先清后装」那个顺序真正保住的东西：弹窗拿不到默认模板，比多一条僵尸模板糟得多。
+    """
+    conn = seeded.main()
+    conn.execute("UPDATE clone_templates SET is_active=0 WHERE media_kind='video'")
+    body = _old_video_body()
+    _old_builtin(seeded, RETIRED_KEYS[0], "闪寻视频", body, clone_bundled.workflow_sha(body),
+                 active=1)
+    result = clone_bundled.seed(conn)
+    assert result["retired"] == [RETIRED_KEYS[0]]
+    video = clone_rows([r for r in clone_templates.list_templates() if r["media_kind"] == "video"])
+    assert [r["bundled_key"] for r in video if r["is_active"]] == [VIDEO_KEY]
+    assert sum(1 for r in video if r["is_active"]) == 1

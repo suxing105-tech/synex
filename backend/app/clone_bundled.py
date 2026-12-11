@@ -19,11 +19,18 @@
 - 用户删掉的内置模板不会下次启动又长回来（记进 meta 的 dismissed 名单）。
 - `prefer_active: true` 的那条第一次装进库时顶掉同族原先的「当前」，
   老那条留在库里不再当前，用户随时能在菜单里切回去；之后不再抢（见 seed）。
-- **冻住的那条，随包后来修过的单个字段照样要送到**：同名认领时 `bundled_sha` 记的是
-  安装包那版的指纹，于是「他自己导入的那份从一开始就和包里的不一样」跟「他后来动过正文」
-  长得一模一样，seed 只能整条不覆盖。正文不覆盖是对的（那是他的资产），
-  代价是那一个字段也跟着卡死。登记在 `STALE_FIELD_FIXES` 里的，装载时按值定点补一次
-  （`_stale_field_repairs`），和 `clone_templates.migrate_slot_multiples` 是同一个思路。
+- **随包删掉的那条要在装载前先清掉**：安装包不再提供一条内置模板时，老库里那条既不会自己
+  消失，也没有任何东西再刷新它，设置页那份「已隐藏」清单还查不到它（它只遍历随包文件）——
+  于是一条僵尸模板永远留在库里，界面解释不了它。登记在 `RETIRED_BUNDLED_KEYS` 里的，
+  装载开头先清一遍（`retire_replaced_rows`）：他没动过正文的直接删行，动过正文的摘掉内置
+  标记转成他自己的普通工作流留着。清理必须在装载循环之前：接手那条沿用的正是退役那条的
+  名字（视频族只剩一条），老行不早清掉，改名会撞模板名那把唯一索引。
+- **清的两道保险**：① 登记表里的 `replaced_by` 必须在这一版随包清单里查得到才动手——
+  随包目录读不出来时清单是空的（打包漏了一颗、冻结后没找着资源目录），那时候一条都不清，
+  少清单去删用户的东西是不可逆的，多留一条僵尸下一版还补得回来；② 他要留着的那条如果
+  正好占着接手那条的名字，给它加个「（旧版）」把名字腾出来——不改这一步，动过正文的人
+  （默认提示词是最容易动的一格，改过的不止一处）升级完会看到两条视频工作流顶着新旧两个
+  名字，而他点名要的那个名字压在一条旧版上。他自己改过名的那条不碰。
 """
 from __future__ import annotations
 
@@ -37,6 +44,7 @@ from typing import Any
 
 from .clone_templates import (
     MEDIA_KINDS,
+    _ensure_active_kind,
     default_prompt_for,
     detect_media_kind,
     normalize_slots,
@@ -57,21 +65,17 @@ SPLIT_RESCUE_FLAG = "clone_bundled_split_rescued"
 _DIR_NAME = "bundled_workflows"
 _REQUIRED = ("key", "label", "media_kind", "workflow", "slots")
 
-# 随包正文后来修过的某一个个字段，遇到被「用户改过」冻住的那条就永远送不进去（原因见文件头）。
-# 登记在这里的字段，装载时定点补一次。条件写得很窄，宁可漏补不可错补：
-# 这条 key 的这颗节点还在、类别还是登记的那个、这个输入还在、而且值**正好是当年那个旧值**。
-# 只要他自己拧过（值不等于旧值），一个字都不动。随包正文以后改了目标值，这条登记就得跟着
-# 删或改，有一条测试专门盯这件事。
-STALE_FIELD_FIXES: tuple[dict, ...] = (
-    {
-        "key": "h3-reference-video",   # 老版参考生视频（后继是 h3-reference-video-v2）
-        "node": "185",                 # 参考视频载入，喂 ref_video_0，也就是模型眼里的 <Video 1>
-        "class_type": "VHS_LoadVideo",
-        "input": "force_rate",
-        "stale": 0,                    # 0 = 按参考片自己的帧率载入（他当年导入的那份就是这个）
-        "fixed": 24,                   # 随包两版（这一版和 v2 的三台载入）一律 24
-        "why": "参考视频按原生帧率载入，与随包两版一律 24 的口径不一致",
-    },
+# 随包已经删掉、老用户库里却还躺着的那几条，装载前先清一次（原因见文件头）。
+# 只登记「随包确实删过的 key」，不写成「凡是不在随包清单里的都算退役」：那样一条读不出来的
+# 随包目录就能把用户所有内置模板一起当成退役处理掉。`replaced_by` 也不只是备注——装载时
+# 先查它在不在这一版的随包清单里，查不到就整条不清（见 retire_replaced_rows）。
+# 宁可漏清（多留一条僵尸，下一版补登记），不可错清（删了他的东西）。
+RETIRED_BUNDLED_KEYS: tuple[dict, ...] = (
+    # 2026-12-11 苏醒：视频族只留 INT8 那一条，名字也收回来叫「闪寻视频生成」。
+    # 老两条的正文与 v3 已经不是一件事（v3 多一颗 INT8 内核、332 的稀疏注意力换了方法），
+    # 所以这不是改名，是两条真删：没动过正文的没有留的价值，动过的是他自己的东西。
+    {"key": "h3-reference-video", "replaced_by": "h3-reference-video-v3"},
+    {"key": "h3-reference-video-v2", "replaced_by": "h3-reference-video-v3"},
 )
 
 
@@ -285,62 +289,82 @@ def _adoptable_row(conn, names: list[str]):
     return None
 
 
-def _stale_field_repairs(key: str, nodes: dict) -> list[str]:
-    """按 STALE_FIELD_FIXES 补这份工作流里「包里早改了、库里还停在当年那个值」的字段。
+def retire_replaced_rows(conn, catalog: dict) -> dict:
+    """清掉随包已经不再提供的内置模板。返回删了哪几条、转成普通工作流的是哪几条。
 
-    只动点名的那一个输入，且只在它仍等于旧值时动。返回改动的说明，空表表示一个字没动。
-    节点号还在但类别已经不是登记的那个也跳过：那颗节点已经不是当年那颗，不能拿号当身份。
+    `catalog` 是这一版随包清单（key → 条目），装载循环用的就是它，这里不第二次读盘。
+    动手的前提是登记表里那条的 `replaced_by` 在 catalog 里查得到：查不到说明这次不是
+    「随包删掉了这一条」，而是清单根本没读出来（打包漏了、冻结后没找着资源目录），
+    那种时候清 = 白删，一条都不动。
+    判据和 seed 刷新正文用的是同一条：库里的正文指纹 == 库里记的随包指纹 → 他没动过正文。
+    这种留着只是一条刷不动的僵尸（安装包已经没有原本了），删掉。
+    指纹对不上的是他自己动过正文的，那是他的资产，删不得；但 bundled_key / bundled_sha
+    必须清空：挂着内置的名字却再也等不到更新，恢复列表也查不到它（那份清单只遍历随包文件），
+    摘掉标记它就是一条普通工作流，改名、重导、删掉都随他。
+    留着的那条若正占着接手那条的名字（改名只动 label、旧名留在 legacy_labels，所以老库里
+    接手那条的名字就是被它占着的那个），给它补一个「（旧版）」后缀把名字腾出来：不改名，
+    接手那条下次装载改不出口（模板名有唯一索引），升级完界面上一新一旧两个名字，最该叫
+    这个名字的那条反而顶着上一版的名字。后缀也被人占着就不动，只报一行日志。
+    删掉的正好是那一族的「当前」→ 同族另拿一条顶上，和他在界面上删模板共用一个兜底
+    （`clone_templates._ensure_active_kind`），不让弹窗对着一个空默认。
     """
-    done: list[str] = []
-    for fix in STALE_FIELD_FIXES:
-        if str(fix["key"]) != str(key):
+    out: dict[str, list[str]] = {"retired": [], "detached": []}
+    for retired in RETIRED_BUNDLED_KEYS:
+        key = str(retired["key"])
+        successor = catalog.get(str(retired.get("replaced_by") or ""))
+        if successor is None:
+            logger.warning("内置工作流 %s 的退役清理这一版先跳过：随包清单里查不到接手那条 %s",
+                           key, retired.get("replaced_by"))
             continue
-        node = nodes.get(str(fix["node"]))
-        if not isinstance(node, dict):
-            continue
-        if str(node.get("class_type") or node.get("_class_type") or "") != str(fix["class_type"]):
-            continue
-        inputs = node.get("inputs")
-        if not isinstance(inputs, dict) or fix["input"] not in inputs:
-            continue
-        if inputs[fix["input"]] != fix["stale"]:
-            continue  # 不是当年那个旧值 = 他自己拧过，不碰
-        inputs[fix["input"]] = fix["fixed"]
-        done.append(f'{fix["key"]} 节点{fix["node"]}.{fix["input"]}：'
-                    f'{fix["stale"]}→{fix["fixed"]}（{fix["why"]}）')
-    return done
-
-
-def _repair_stale_fields(conn, template_id: int, key: str, stored_workflow: Any) -> list[str]:
-    """在「正文不覆盖」那条路上定点补登记过的字段，返回补了什么的说明。
-
-    补完这条仍然算用户改过：bundled_sha 不动，下次启动正文照旧整条冻着；而这个字段
-    已经不是旧值，再启动也不会重复写。正文读不出来只吵日志——不能因为一次字段修正
-    把整条装载带崩（建库那条路整个包在 try 里）。
-    """
-    try:
-        nodes = parse_workflow(stored_workflow)
-    except ValueError as exc:
-        logger.info("内置工作流 %s 的正文读不出来，登记过的字段修正先跳过：%s", key, exc)
-        return []
-    done = _stale_field_repairs(key, nodes)
-    if done:
-        conn.execute("UPDATE clone_templates SET workflow=? WHERE id=?",
-                     (json.dumps(nodes, ensure_ascii=False), template_id))
-        logger.info("内置工作流字段修正：%s", "；".join(done))
-    return done
+        label = str(successor["label"])
+        rows = conn.execute(
+            "SELECT id, name, media_kind, workflow, bundled_sha FROM clone_templates"
+            " WHERE bundled_key=?", (key,)).fetchall()
+        for row in rows:
+            template_id = int(row["id"])
+            if workflow_sha(row["workflow"]) == str(row["bundled_sha"] or ""):
+                conn.execute("DELETE FROM clone_templates WHERE id=?", (template_id,))
+                _ensure_active_kind(conn, str(row["media_kind"] or ""))
+                out["retired"].append(key)
+                continue
+            # bundled_sha 那列是 NOT NULL DEFAULT ''，只能清空不能置 NULL；
+            # bundled_key 可空，置 NULL 就是「这条不再是内置模板」的唯一判据（is_builtin 认它）。
+            conn.execute("UPDATE clone_templates SET bundled_key=NULL, bundled_sha=''"
+                         " WHERE id=?", (template_id,))
+            out["detached"].append(key)
+            if str(row["name"]) != label:
+                continue        # 名字是他自己起的，不是我们发出去的那个，不碰
+            legacy = f"{label}（旧版）"
+            if _name_taken(conn, legacy):
+                logger.warning("内置工作流 %s 转成普通工作流时没改名：「%s」也已经被占用，"
+                               "接手那条 %s 这一版就还用它原来的名字", key, legacy, label)
+                continue
+            conn.execute("UPDATE clone_templates SET name=? WHERE id=?", (legacy, template_id))
+            logger.info("内置工作流 %s 正文被他改过，转成他自己的普通工作流「%s」留着；"
+                        "名字让给接手那条 %s", key, legacy, label)
+    if out["retired"] or out["detached"]:
+        logger.info(
+            "内置工作流退役清理：删掉 %s（随包不再提供、正文没被改过）；%s 转成他自己的普通工作流"
+            "（正文改过，不删，只是不再随版本刷新）",
+            "、".join(out["retired"]) or "无", "、".join(out["detached"]) or "无")
+    return out
 
 
 def seed(conn) -> dict:
     """把内置模板装进库。幂等：每启动一次跑一次也不会重复、不会覆盖用户的手改。"""
     # inserted 里带格子清单（h3-reference-video(9image/3audio/1video)），日志里一眼能核对
     summary = {"inserted": [], "updated": [], "adopted": [], "renamed": [],
-               "skipped": [], "dismissed": [], "rescued": [], "repaired": []}
+               "skipped": [], "dismissed": [], "rescued": [],
+               "retired": [], "detached": []}
     if not seed_enabled():
         return summary
     summary["rescued"] = forgive_split_keys(conn)
+    # 随包清单只读一次：装载循环按它走，退役清理也拿它确认「接手那条真在这一版里」
+    catalog = {str(item["key"]): item for item in entries()}
+    # 先清退役的，再装现有的：视频族只剩一条，而它的新名字正是刚被清掉那条占着的
+    summary.update(retire_replaced_rows(conn, catalog))
     gone = dismissed(conn)
-    for item in entries():
+    for item in catalog.values():
         key = str(item["key"])
         if key in gone:
             summary["dismissed"].append(key)
@@ -367,11 +391,6 @@ def seed(conn) -> dict:
                 summary["adopted"].append(key)
                 if rename:
                     summary["renamed"].append(key)
-                # 认领完就地补一次登记过的字段：他那份是当年自己导的，
-                # 不必等下一次启动才收到包里早就有的那个修正
-                summary["repaired"] += _repair_stale_fields(
-                    conn, adopt_id, key, same_name["workflow"])
-                continue
             if _name_taken(conn, label):
                 # 名字被别条占着（模板名有唯一索引），硬插会整条装载失败
                 logger.warning("内置工作流 %s 没装：库里已经有一条叫「%s」的", key, label)
@@ -400,17 +419,18 @@ def seed(conn) -> dict:
             continue
 
         # 名字跟着包里的版本走：还叫历史名字（说明没人自己改过名）就顺势改成现在的名字
-        if str(row["name"]) != label and str(row["name"]) in names[1:] \
-                and not _name_taken(conn, label, int(row["id"])):
-            conn.execute("UPDATE clone_templates SET name=? WHERE id=?", (label, int(row["id"])))
-            summary["renamed"].append(key)
+        if str(row["name"]) != label and str(row["name"]) in names[1:]:
+            if _name_taken(conn, label, int(row["id"])):
+                # 名字被别条占着（多半是他自己改过正文、因此留在库里的那条退役老版）。
+                # 不改名：模板名有唯一索引，硬改会整条装载失败；谁叫这个名字也该他自己定。
+                logger.warning("内置工作流 %s 没改名：库里已经有一条叫「%s」的", key, label)
+            else:
+                conn.execute("UPDATE clone_templates SET name=? WHERE id=?", (label, int(row["id"])))
+                summary["renamed"].append(key)
 
         stored_sha = str(row["bundled_sha"] or "")
         if workflow_sha(row["workflow"]) != stored_sha:
             summary["skipped"].append(key)  # 用户改过（或改名前动过正文），不覆盖
-            # 整条不覆盖，不等于那一个字段就该永远停在当年：登记过的定点补
-            summary["repaired"] += _repair_stale_fields(
-                conn, int(row["id"]), key, row["workflow"])
             continue
         nodes, slots = _prepare(item)
         shipped_slots = json.dumps(slots, ensure_ascii=False)

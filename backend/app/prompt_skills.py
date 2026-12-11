@@ -123,7 +123,7 @@ BUILTINS: tuple[dict, ...] = (
         "package": bundled_skills.h3_package_payload,
     },
     {
-        # 第五条：随包那条「闪寻视频生成 H3」模板专用，认的是它弹窗上的戏种开关。
+        # 第五条：随包那条「闪寻视频生成」（视频族只剩这一条）模板专用，认的是它弹窗上的戏种开关。
         # 正文与四份资料是随包数据文件（见 bundled_skills 文件末），装载时才读；
         # available 说不成立时这一条整条不装——装一条「说后面有资料却什么都没附」的更难查。
         "builtin_key": "h3_video",

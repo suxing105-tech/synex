@@ -1,9 +1,12 @@
 {
   "key": "h3-reference-video-v3",
-  "label": "闪寻视频生成 H3 INT8",
+  "label": "闪寻视频生成",
+  "legacy_labels": [
+   "闪寻视频生成 H3 INT8"
+  ],
   "media_kind": "video",
   "prefer_active": true,
-  "notes": "MiniMax H3 参考生视频。模型链在 332 与 333 之间多一颗 Licon H3 INT8 Backend：内核钉在 Kitchen 0.2.35 那条 INT8 路，不跟随 ComfyUI 自带的版本。332 那颗模型稀疏注意力用 spark-attn（keep_percent 20，即每颗 query 保留 20% 的关键块算精确注意力），不是 sol-attn。「低显存模式」管那两颗省显存节点（FFN 分块 2 + 注意力头分块 4）：关＝采样器直接从 SigmaShift 取模型，那两颗不执行，出片一模一样、只有快慢之差；开＝多绕一道分块，峰值显存降下来，显存吃紧的卡用这一档。文戏＝407 那四颗武戏 lora 全关、采样 10 步；武戏＝四颗全开、12 步，另有一颗「武打速度」调 H3_speed_slider_1.1 的强度（1-6）。空间关系 lora 用 H3-Licon-VBVR-I2V-V2。VHS_LoadVideo 的 force_rate 已固化成 24。",
+  "notes": "MiniMax H3 参考生视频。模型链在 332 与 333 之间多一颗 Licon H3 INT8 Backend：内核钉在 Kitchen 0.2.35 那条 INT8 路，不跟随 ComfyUI 自带的版本。332 那颗模型稀疏注意力用 spark-attn（keep_percent 20，即每颗 query 保留 20% 的关键块算精确注意力），不是 sol-attn。「低显存模式」管那两颗省显存节点（FFN 分块 2 + 注意力头分块 4）：关＝采样器直接从 SigmaShift 取模型，那两颗不执行，出片一模一样、只有快慢之差；开＝多绕一道分块，峰值显存降下来，显存吃紧的卡用这一档。文戏＝407 那四颗武戏 lora 全关、采样 10 步；武戏＝四颗全开、12 步，另有一颗「武打速度」调 H3_speed_slider_1.1 的强度（1-6）。空间关系 lora 用 H3-Licon-VBVR-I2V-V2。VHS_LoadVideo 的 force_rate 已固化成 24。2026-12-11 苏醒把视频族收成只剩这一条，名字收回「闪寻视频生成」（随包原来那两条已删），上一版装出去的库里那条旧名靠 legacy_labels 顺势改口；他改过正文而留在库里的那条老版自动叫「闪寻视频生成（旧版）」，把这个名字让给这一条。",
   "source": "F:/常用/闪寻视频生成 H3 INT8.json（2026-12-10 那份）＝上一版正文只换 332 的稀疏注意力：sol-attn 换成 spark-attn（keep_percent 20，旧的 selection.tau 随之去掉）。那份导出还带了 comfy-core 0.45 到 0.48 一类的 _meta 版本号，没取（项目里没人读 _meta，取进来就是 41 个节点的无关改动）；spark-attn 与 keep_percent 的取值范围已在他真机 8188 的 object_info 里核过",
   "slots": [
     {

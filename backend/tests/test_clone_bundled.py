@@ -1202,6 +1202,26 @@ def test_the_int8_template_puts_the_backend_where_it_was_proven(seeded):
         "空间关系 lora 用 V2：上游那份 sample 配的就是它"
 
 
+def test_the_int8_template_ships_spark_attn_on_the_sparse_attention_node(seeded):
+    """332 从 sol-attn 换成 spark-attn（2026-12-10 苏醒那份新导出），钉三件事：方法名、那颗参数、旧的不许留。
+
+    这颗节点的方法是个 dynamic combo：换了方法，附属输入就换成新方法自己声明的那一个，所以上一代的
+    selection.tau 必须一起摘掉——留着是一根没人读的死线，也正是「看着换了其实没换」最容易糊过去的地方。
+    keep_percent 钉 20：那是这颗节点在真机 object_info 里的默认值（范围 0.5-95），不是随手挑的数。
+    另两件事如实登记：extra_tokens 那颗在 spark-attn 下不生效（官方说明只写 sol-attn 与 sla 用它），
+    这次按导出原样留着 256，不动它；同族的「闪寻视频生成 H3」（v2）仍旧是 sol-attn，他换的只有 INT8 这一条。
+    """
+    nodes = json.loads(_row_of_key(seeded, VIDEO_V3_KEY)["workflow"])
+    assert nodes["332"]["class_type"] == "BlockSparseAttention"
+    attention = nodes["332"]["inputs"]
+    assert attention["selection"] == "spark-attn"
+    assert attention["selection.keep_percent"] == 20
+    assert "selection.tau" not in attention, "换了方法就得摘掉上一代那根参数"
+    assert attention["model"] == ["331", 0], "稀疏注意力仍旧紧跟注意力后端之后"
+    v2 = json.loads(_row_of_key(seeded, VIDEO_V2_KEY)["workflow"])
+    assert v2["332"]["inputs"]["selection"] == "sol-attn", "这一版只动 INT8 那一条，v2 原样"
+
+
 def test_the_low_vram_pair_is_back_on_the_graph_at_its_old_spot(seeded):
     """省显存那两颗搬回来了，位置与 v2 一字不差（333 → 401 → 403），只是默认不接下游。"""
     nodes = json.loads(_row_of_key(seeded, VIDEO_V3_KEY)["workflow"])

@@ -15,13 +15,13 @@
     "archiveSha256": "2bea24f6eb4bb3ccce516d1704f2225a504bb5fffad6cee28269cc9964ba0b84"
   },
   "renamedBecause": "SIL OFL 1.1 Reserved Font Name：子集不得沿用原字族名",
-  "codepoints": 9678,
+  "codepoints": 9677,
   "charsetGroups": {
     "latin+punct": 2898,
     "gb2312": 6763,
     "source": 1907
   },
-  "totalBytes": 5946400,
+  "totalBytes": 5939424,
   "licenseFile": "frontend/src-tauri/resources/OFL-SeekX-Sans.txt",
   "files": [
     {
@@ -29,40 +29,40 @@
       "family": "SeekX Sans",
       "subfamily": "Regular",
       "weight": 400,
-      "bytes": 1172292,
-      "sha256": "252a5d9a4e139e315910fb6d301a455faa67c7bc3b9ef355e29dfb55736ca125"
+      "bytes": 1170316,
+      "sha256": "8c35dcd387fb4af11342ee6bd674286563ab5ba3695ed3c97116a6d885c43878"
     },
     {
       "file": "seekx-sans-medium.woff2",
       "family": "SeekX Sans",
       "subfamily": "Medium",
       "weight": 500,
-      "bytes": 1200780,
-      "sha256": "d771c74761029246410cda05e8f3e32efdebb4bbff188f2bf0e7b6224e7feba3"
+      "bytes": 1198936,
+      "sha256": "c94adc10fd42e4be3d6fffd82af5b8505d0bfd1a7b729ca08c37203b67b34577"
     },
     {
       "file": "seekx-sans-semibold.woff2",
       "family": "SeekX Sans",
       "subfamily": "SemiBold",
       "weight": 600,
-      "bytes": 1210748,
-      "sha256": "7d5a77a470423740ad6d6e85c463b1ed984a9625f9d2d09065613b40fbf1079f"
+      "bytes": 1210328,
+      "sha256": "06314e37efb50224f2c6b872c7e78c4f07ab52485cf97a16ac875ca06b9a7796"
     },
     {
       "file": "seekx-sans-bold.woff2",
       "family": "SeekX Sans",
       "subfamily": "Bold",
       "weight": 700,
-      "bytes": 1210428,
-      "sha256": "474ff24f5b038eb4e718cfdc65db16610b572e3e53e52e54628a779b6f3b306d"
+      "bytes": 1209368,
+      "sha256": "cc7026ae02702f5e1967ec5f6c6fc9cb6b889326460e4fedf9efec8898420e01"
     },
     {
       "file": "seekx-sans-condensed-regular.woff2",
       "family": "SeekX Sans Condensed",
       "subfamily": "Regular",
       "weight": 400,
-      "bytes": 1152152,
-      "sha256": "37132ec284f75e8b0263b23a749924fbe30c8806a131ea641ffbc11b62411318"
+      "bytes": 1150476,
+      "sha256": "2d2d2c4a5c812987d0787deb9dd708adb0dca7f901c6e870c9c03f7778446005"
     }
   ]
 }

@@ -1774,18 +1774,24 @@ it('戏种那两格各带一个图形：文戏一把折扇、武戏两条交叉�
   const cells = [...drama.querySelectorAll('.cm-ratio')] as HTMLElement[];
   expect(cells.length).toBe(2);
   // 两格都画出了图形，那颗 fallback 圆点退场（认不出的选项照旧是圆点，另有两条用例钉着）
-  expect(drama.querySelectorAll('svg.cm-ratio-glyph').length).toBe(2);
+  expect(drama.querySelectorAll('.cm-ratio-glyph svg').length).toBe(2);
   expect(drama.querySelectorAll('.cm-ratio-flat').length).toBe(0);
   // 图形只是给眼睛认档的：名字、按钮、可点性一个字都不少
   expect([...drama.querySelectorAll('.cm-ratio-label')].map((b: Element) => b.textContent?.trim())).toEqual(['文戏', '武戏']);
   expect(drama.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   // 脸位与音色那几张脸同一个 40px，图标本身按 36 那档画（尺寸只许取档位）
-  const svg = cells[0].querySelector('svg.cm-ratio-glyph') as Element;
+  const svg = cells[0].querySelector('.cm-ratio-glyph svg') as Element;
   expect(svg.getAttribute('width')).toBe('36');
   expect(svg.getAttribute('height')).toBe('36');
+  // 那 40px 脸位必须挂在一个真元素上。第一版把类写在 <Icon class> 上，Svelte 不认为那是使用，
+  // 整条 .cm-ratio-glyph 编译时被删掉——包里的样式表里根本没有这条，测试全绿、界面上静默失效。
+  // 上面那条 .cm-ratio-glyph svg 已经能挡住「类退回 svg 自己身上」，这里再钉一下元素种类。
+  expect(svg.parentElement?.tagName, '脸位挪到组件标签上就会被编译掉').toBe('SPAN');
+  // 36 是展示档，描边按 iconStroke 那把尺子收细到 1.5（2 放大到 36px 是 3 个物理像素，太粗）
+  expect(svg.getAttribute('stroke-width')).toBe('1.5');
   // 形状是从 lib/icons.ts 取的，不是在这组件里手画一遍
   expect(svg.innerHTML).toContain(ICON_PATHS['drama-civil'].slice(0, 30));
-  expect(cells[1].querySelector('svg.cm-ratio-glyph')?.innerHTML).toContain(ICON_PATHS['drama-martial'].slice(0, 30));
+  expect(cells[1].querySelector('.cm-ratio-glyph svg')?.innerHTML).toContain(ICON_PATHS['drama-martial'].slice(0, 30));
 });
 
 

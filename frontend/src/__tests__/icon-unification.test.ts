@@ -38,9 +38,12 @@ it("尺寸只取档位：<Icon size> 不许再随手写一个新数值", () => {
   expect(offenders, "越档的尺寸：" + offenders.join(", ")).toEqual([]);
 });
 
-it("描边只有一把尺子：≤16 一档，≥20 一档", () => {
+it("描边只有一把尺子：≤16 一档，20/24 一档，≥36 展示档再收细", () => {
   for (const size of [12, 14, 16]) expect(iconStroke(size), String(size)).toBe(1.75);
-  for (const size of [20, 24, 36, 56]) expect(iconStroke(size), String(size)).toBe(2);
+  for (const size of [20, 24]) expect(iconStroke(size), String(size)).toBe(2);
+  // 反方向那半把尺子 2026-12-10 才补上：viewBox 只有 24，2 的描边放大到 36px 就是 3 个物理像素，
+  // 56px 上是 4.7 个，展示档因此往下收一档（戏种那两格「描得太粗」就是这么被打回的）。
+  for (const size of [36, 56]) expect(iconStroke(size), String(size)).toBe(1.5);
   // 尺子必须真的接在 Icon.svelte 上，别只是导出了个函数没人用
   const icon = readFileSync(join(srcRoot, "components", "Icon.svelte"), "utf8");
   expect(icon).toContain("stroke-width={iconStroke(size)}");
@@ -94,6 +97,30 @@ it("戏种两格的形状在图标库里，且只是路径、不自带描边填�
     expect(inner, `缺少图标 ${name}`).toBeTruthy();
     expect(inner.trim(), `${name} 只该由 <path/> 拼成`).toMatch(/^(<path [^>]*\/>)+$/);
     expect(inner, `${name} 不许自带 stroke/fill`).not.toMatch(/stroke|fill/);
+  }
+});
+
+it("戏种两格按展示档的细描边重画过：掏空留白、枪要够长、线帽不出格子", () => {
+  const fan = ICON_PATHS["drama-civil"];
+  // 扇面是外弧 + 内弧的一条带，轴心那块是空的。上一版是整块楔形加四根骨，36px 里一团实心白。
+  expect((fan.match(/A/g) || []).length, "折扇该有外弧 + 内弧两段弧").toBe(2);
+  expect((fan.match(/M/g) || []).length, "扇面轮廓一段 + 扇骨三根").toBe(4);
+
+  const spears = ICON_PATHS["drama-martial"];
+  // 后一杆在交点处断开（谁压着谁唯一的线索），所以是 5 段：两尖 + 一整根 + 断成两截的那根。
+  expect((spears.match(/M/g) || []).length, "枪杆的断口没了").toBe(5);
+  // 枪杆要顶到格子角附近：上一版只到 (5.28,19.52)，杆太短加上菱形太饱满，36px 下读作刀叉勺。
+  const tip = Math.max(...(spears.match(/-?\d+(?:\.\d+)?/g) || []).map(Number));
+  expect(tip, "枪尖/枪尾退太深了").toBeGreaterThanOrEqual(19);
+
+  // 两格都按 36px 那档 1.5 的描边画，圆线帽得留在格子里，不许贴着 0 和 24 的边
+  for (const name of ["drama-civil", "drama-martial"]) {
+    for (const raw of ICON_PATHS[name].match(/-?\d+(?:\.\d+)?/g) || []) {
+      const n = Number(raw);
+      if (n === 0 || n === 1) continue; // 弧线参数里的标志位不是坐标
+      expect(n, `${name} 坐标 ${n} 贴左边了`).toBeGreaterThanOrEqual(1.5);
+      expect(n, `${name} 坐标 ${n} 贴右边了`).toBeLessThanOrEqual(22.5);
+    }
   }
 });
 

@@ -32,7 +32,7 @@
   import {
     applyCloneProgress, buildGenerateRequest, cloneApi, cloneError, cloneJob, cloneStatusLabel,
     allowsTextMode, cleanNodeTitle, controlContextLine, controlSlots, controlSummary, defaultControlValues, defaultReferences, formatTargetSize, latestReversePrompt, sceneTypeOf,
-    pickedRatioOption,
+    optionGlyph, pickedRatioOption,
     promptGroupValues, modeFromRefCount, modeLabel, numberPresets, numberUnit, presetLabel, switchPair, isBoardSlot,
     primaryPromptGroup, promptGroupHint, promptPlaceholder, promptSlots, promptSourceLabel, secondaryPromptGroups,
     ratioShape, referenceCells, referenceIssues, resolvePromptSource, shouldOfferWorkflowPrompt, slotKey, slotVisible, visibleRefCells, voiceAvatar, voiceSample, nativeLanguageOverride,
@@ -2924,6 +2924,7 @@
                                 {@const optionLabel = slot.option_labels?.[option] ?? option}
                                 {@const shape = ratioShape(optionLabel)}
                                 {@const face = voiceAvatar(option)}
+                                {@const glyph = optionGlyph(option)}
                                 {@const hearing = hearingVoice === option && voiceSample(option) !== null}
                                 <button
                                   class="cm-ratio"
@@ -2947,6 +2948,10 @@
                                     </span>
                                   {:else if shape.ratio}
                                     <span class="cm-ratio-box" style="width: {shape.box.w}px; height: {shape.box.h}px;" aria-hidden="true"></span>
+                                  {:else if glyph}
+                                    <!-- 戏种那一格：文戏一把摊开的折扇、武戏两条交叉的枪。脸位跟音色那几张脸同一个 40px，两组按钮才不会一高一低；
+                                         名字仍在下面，不看图也不影响读。认不出的选项走下面那颗小圆点，不硬配图形。 -->
+                                    <Icon name={glyph} size={36} class="cm-ratio-glyph" />
                                   {:else}
                                     <span class="cm-ratio-flat" aria-hidden="true">•</span>
                                   {/if}
@@ -3826,6 +3831,9 @@
   .cm-ratio.is-on { background: rgb(255 255 255 / 13%); color: #fafafa; }
   .cm-ratio-box { border: 1.5px solid currentColor; border-radius: var(--r-0); opacity: .85; }
   .cm-ratio-flat { height: 26px; display: flex; align-items: center; font-size: var(--fs-base); }
+  /* 戏种那格的图形走音色脸同一个 40px 脸位（不是圆点那 26px）：同一个面板里摆着两组按钮，
+     脸位不同高就会一行高一行低。颜色跟着按钮走（Icon 用 currentColor），不另写一套选中态。 */
+  .cm-ratio-glyph { height: 40px; display: flex; align-items: center; }
   .cm-ratio-label { font-size: var(--fs-xs); white-space: nowrap; }
   /* 内置音色那一格：40px 圆脸。选中时用品牌色描一圈，和顶上音频模式那三颗同一个色，
      不新造一套选中语言；未选中只留一层极淡的内描边，免得黑底头像看起来像没图。 */

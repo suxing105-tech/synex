@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { get } from "svelte/store";
+import { ICON_PATHS } from "../lib/icons";
 import { imagesApi } from "../lib/api";
 import {
   EMPTY_CLONE_JOB, applyCloneProgress, buildGenerateRequest, cloneError, cloneStatusLabel,
   allowsTextMode, controlContextLine, controlSlots, controlSummary, CONTEXT_LINE_LIMIT, defaultControlValues, defaultReferences, formatControlValue, modesFor, sceneTypeOf,
   formatTargetSize, pickedRatioOption, slotVisible, targetPixelSize, visibleControlSlots,
   imageSlots, jobForTemplate, latestReversePrompt, modeFromRefCount, numberPresets, numberUnit, presetLabel,
-  modeLabel, optionLabel, promptSourceLabel, promptSlots, ratioShape, referenceCells, referenceIssues, visibleRefCells,
+  modeLabel, optionGlyph, optionLabel, promptSourceLabel, promptSlots, ratioShape, referenceCells, referenceIssues, visibleRefCells,
   chipLabels, cleanNodeTitle, loraShortName, resolvePromptSource, shouldOfferWorkflowPrompt, slotKey, templateDisplayName,
   applyMention, comparePair, matchMention, mentionAddLabel, mentionChunks, mentionItems, mentionToken,
   elapsedCostLabel, familyCells, formatElapsed, inspectAsTemplate, isAudioOnlyRefs, isAudioTemplate, isImageOnlyRefs, isVideoTemplate,
@@ -1190,6 +1191,28 @@ describe("内置音色的头像：认得出是谁才给脸", () => {
       expect(buf.subarray(0, 4).toString("latin1")).toBe("RIFF");
       expect(buf.subarray(8, 12).toString("latin1")).toBe("WEBP");
       expect(buf.length).toBeGreaterThan(2000);
+    }
+  });
+});
+
+describe("戏种那两格的图形：认得出是哪一档才给图形", () => {
+  it("文戏一把折扇、武戏两条交叉的枪，括号后缀和空格都不影响", () => {
+    expect(optionGlyph("文戏")).toBe("drama-civil");
+    expect(optionGlyph("武戏")).toBe("drama-martial");
+    // 工作流把选项写成带说明的样式时也要认得（optionLabel 先把括号切掉）
+    expect(optionGlyph("文戏（对白）")).toBe("drama-civil");
+    expect(optionGlyph(" 武戏 ")).toBe("drama-martial");
+  });
+
+  it("认不出的选项一律没有图形：语种、比例、音色都不许乱配一个", () => {
+    for (const option of ["Auto", "中文", "9:16", "Vivian", "文", "", "   "]) {
+      expect(optionGlyph(option), option).toBeNull();
+    }
+  });
+
+  it("两个图形名都真的在图标库里：库里没有这个名字，那一格就静悄悄什么都不画", () => {
+    for (const name of [optionGlyph("文戏"), optionGlyph("武戏")]) {
+      expect(ICON_PATHS[name as string], String(name)).toBeTruthy();
     }
   });
 });

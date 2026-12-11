@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import CloneModal from '../components/CloneModal.svelte';
+import { ICON_PATHS } from '../lib/icons';
 import { comfyuiApi, imagesApi } from '../lib/api';
 import { EMPTY_CLONE_JOB, applyCloneProgress, cloneJob, cloneOpen } from '../lib/clone';
 import { comfyuiStatus } from '../lib/stores';
@@ -1763,6 +1764,30 @@ it('低显存模式画成设置页那枚开关：名字在左、开关在右；�
   // 那颗开关也不许挤进胶囊摘要：它改的是这台机器跑得快不快，不是这趟出什么片
   expect(screen.getByRole('button', { name: /^(画面参数|音频参数)$/ }).textContent).not.toContain('低显存');
 });
+
+it('戏种那两格各带一个图形：文戏一把折扇、武戏两条交叉的枪，不再是一颗孤零零的圆点', async () => {
+  routes({ ...videoRoutes(), '/api/clone/templates': { items: [H3_INT8] } });
+  const screen = await ready({ image: VIDEO_CARD });
+  const pop = await openParams(screen);
+  const drama = [...pop.querySelectorAll('.cm-ratio-grid')].find(
+    (g: Element) => g.textContent?.includes('文戏')) as Element;
+  const cells = [...drama.querySelectorAll('.cm-ratio')] as HTMLElement[];
+  expect(cells.length).toBe(2);
+  // 两格都画出了图形，那颗 fallback 圆点退场（认不出的选项照旧是圆点，另有两条用例钉着）
+  expect(drama.querySelectorAll('svg.cm-ratio-glyph').length).toBe(2);
+  expect(drama.querySelectorAll('.cm-ratio-flat').length).toBe(0);
+  // 图形只是给眼睛认档的：名字、按钮、可点性一个字都不少
+  expect([...drama.querySelectorAll('.cm-ratio-label')].map((b: Element) => b.textContent?.trim())).toEqual(['文戏', '武戏']);
+  expect(drama.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  // 脸位与音色那几张脸同一个 40px，图标本身按 36 那档画（尺寸只许取档位）
+  const svg = cells[0].querySelector('svg.cm-ratio-glyph') as Element;
+  expect(svg.getAttribute('width')).toBe('36');
+  expect(svg.getAttribute('height')).toBe('36');
+  // 形状是从 lib/icons.ts 取的，不是在这组件里手画一遍
+  expect(svg.innerHTML).toContain(ICON_PATHS['drama-civil'].slice(0, 30));
+  expect(cells[1].querySelector('svg.cm-ratio-glyph')?.innerHTML).toContain(ICON_PATHS['drama-martial'].slice(0, 30));
+});
+
 
 it('拨一下开关，提交里 401.chunks 那一档写的是「开」', async () => {
   let sent: any = null;

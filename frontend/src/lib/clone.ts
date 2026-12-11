@@ -1700,6 +1700,25 @@ export function voiceSample(option: string): string | null {
 }
 
 /**
+ * 选项自己带的小图形（戏种那一格：文戏一把摊开的折扇、武戏两条交叉的枪）。
+ *
+ * 和音色头像同一套做法：认的是选项值，不是槽位标签——标签是用户在 ComfyUI 里随手可改的，
+ * 选项值才是工作流给的。认不出来返回 null，那一格回落到原来那颗小圆点，
+ * 绝不给一个不认识的选项硬配图形（配错了比空着更误导）。
+ *
+ * 键走 optionLabel 切掉括号后缀再 trim，所以「文戏（对白）」这样的写法照样认得。
+ */
+const OPTION_GLYPHS: Record<string, string> = {
+  "文戏": "drama-civil",
+  "武戏": "drama-martial",
+};
+
+/** 同一个选项 → lib/icons.ts 里的图形名；认不出返回 null。 */
+export function optionGlyph(option: string): string | null {
+  return OPTION_GLYPHS[optionLabel(option).trim()] ?? null;
+}
+
+/**
  * 官方九人的母语（官方表里那列 Native language）。
  *
  * 北京话、四川话按「中文」算：语种那一格里没有方言选项，硬填一个工作流没有的值

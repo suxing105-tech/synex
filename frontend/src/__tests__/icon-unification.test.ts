@@ -85,6 +85,19 @@ const SVG_ALLOWLIST = [
 ];
 const allowed = new Set(["components/Icon.svelte", ...SVG_ALLOWLIST]);
 
+it("戏种两格的形状在图标库里，且只是路径、不自带描边填充", () => {
+  // 文戏一把摊开的折扇、武戏两条交叉的枪。CloneModal 的戏种那一格按这两个名字取图形，
+  // 所以形状必须留在库里（组件里手画 <svg> 是另一条测试管的），且不许自己带描边——
+  // 描边由 iconStroke(size) 给，写死在形状里那把尺子就废了。
+  for (const name of ["drama-civil", "drama-martial"]) {
+    const inner = ICON_PATHS[name];
+    expect(inner, `缺少图标 ${name}`).toBeTruthy();
+    expect(inner.trim(), `${name} 只该由 <path/> 拼成`).toMatch(/^(<path [^>]*\/>)+$/);
+    expect(inner, `${name} 不许自带 stroke/fill`).not.toMatch(/stroke|fill/);
+  }
+});
+
+
 it("手画 <svg> 只允许出现在 Icon.svelte 和那两个合成徽标里", () => {
   const offenders: string[] = [];
   for (const file of svelteFiles(srcRoot)) {

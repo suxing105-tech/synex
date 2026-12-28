@@ -19,9 +19,9 @@
   "charsetGroups": {
     "latin+punct": 2898,
     "gb2312": 6763,
-    "source": 1906
+    "source": 1890
   },
-  "totalBytes": 5940376,
+  "totalBytes": 5941224,
   "licenseFile": "frontend/src-tauri/resources/OFL-SeekX-Sans.txt",
   "files": [
     {
@@ -29,40 +29,40 @@
       "family": "SeekX Sans",
       "subfamily": "Regular",
       "weight": 400,
-      "bytes": 1170008,
-      "sha256": "22a918a87a184fdf6150557bb43143b0321edc491d736670346d8ed16f789c5b"
+      "bytes": 1170860,
+      "sha256": "9b84c1a0bbac1f58d6e565492f2543631d806b983ba3d520e9a11681bc81efab"
     },
     {
       "file": "seekx-sans-medium.woff2",
       "family": "SeekX Sans",
       "subfamily": "Medium",
       "weight": 500,
-      "bytes": 1200152,
-      "sha256": "55558df5134f17726c16a1d8519764d3cc7cf64758ec311d47d3db976ca911c3"
+      "bytes": 1199780,
+      "sha256": "9743fffae2ac184c2f85811096ba26e9d0d63508b496cafbaa77e33eb13d6568"
     },
     {
       "file": "seekx-sans-semibold.woff2",
       "family": "SeekX Sans",
       "subfamily": "SemiBold",
       "weight": 600,
-      "bytes": 1209844,
-      "sha256": "22fd4e974747d656dd44d4e9af497036af905fd1d39c3cf327929571b3b326b8"
+      "bytes": 1210096,
+      "sha256": "c597f2404ddb01ad8357f7bfde09fe951cb5dffaa03e04a99821f2eff8b6afff"
     },
     {
       "file": "seekx-sans-bold.woff2",
       "family": "SeekX Sans",
       "subfamily": "Bold",
       "weight": 700,
-      "bytes": 1209584,
-      "sha256": "ce2cabcb19a129298dd4dc7f680ead3db3c7c9bbb4a6f64939e36054875dc315"
+      "bytes": 1209960,
+      "sha256": "d46a374341643a302ea135154cb22064696cbb99e7bbb3439b8e7f015f7f98ff"
     },
     {
       "file": "seekx-sans-condensed-regular.woff2",
       "family": "SeekX Sans Condensed",
       "subfamily": "Regular",
       "weight": 400,
-      "bytes": 1150788,
-      "sha256": "7190cd736f8e20aaad792b64854b5676954c0bd062269b3f1d5dc4a2454ab31e"
+      "bytes": 1150528,
+      "sha256": "c0a1ae680b3ebc01737bda92e2e4bb1735fefea1be0925b91e905ebc1c965b18"
     }
   ]
 }

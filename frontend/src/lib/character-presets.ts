@@ -15,10 +15,37 @@ import { http } from "./api";
 /** 名字的上限。与后端 character_presets.MAX_NAME 同一个数，改一处要改两处。 */
 export const PRESET_NAME_MAX = 40;
 
+/**
+ * 「不绑定」这一档的值：挑这条预设时根本不碰出图比例那一格。
+ *
+ * 为什么要有这一档（2026-12-28 苏醒：「按钮下拉可以选不同比例绑定」）：比例一旦由预设代发，
+ * 就得同时能说「这条不管比例」。他完全可能有一条只改说法、不想动档位的预设。
+ */
+export const PRESET_RATIO_NONE = "";
+
+/**
+ * 服务器没回 ratio 时按哪一档算。
+ *
+ * 「挑一条预设就切 4:3」在 0.2.62 就发出去了，接口被旧版本截断时退到那一版的行为，
+ * 比退到「不动比例」更不容易让人觉得功能是坏的。
+ */
+export const PRESET_RATIO_FALLBACK = "4:3";
+
+/**
+ * 能绑的档位：常用横竖两对 + 方形 + 电影宽幅。
+ *
+ * 为什么不从当前工作流取档：一条预设说的是「他打算怎么出这张图」，跟他此刻选的是哪条工作流
+ * 无关；真到填的时候那一档在这条工作流里有没有，由 clone.ts 的 ratioOptionFor 判——
+ * 没有就静默不动，绝不替工作流发明一档。
+ */
+export const PRESET_RATIO_CHOICES = ["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9"];
+
 export interface CharacterPreset {
   id: number;
   name: string;
   text: string;
+  /** 挑这条预设时把出图比例切到哪一档；空串＝不绑定（见 PRESET_RATIO_NONE） */
+  ratio: string;
   /** manual＝他在管理弹窗里写的，file＝从那份 txt 导进来的 */
   source: "manual" | "file";
   sort: number;
@@ -29,6 +56,7 @@ export interface CharacterPreset {
 export interface CharacterPresetDraft {
   name?: string;
   text?: string;
+  ratio?: string;
 }
 
 export interface CharacterPresetList {
@@ -169,6 +197,22 @@ export function presetNameError(name: string, others: string[]): string {
 /** 正文那一格现在能不能存：只判「空」这一件，长度的话由后端说，两处不各说一遍。 */
 export function presetTextError(text: string): string {
   return String(text ?? "").trim() ? "" : "正文不能为空";
+}
+
+/**
+ * 这一条要切到哪个比例：原样交出，空串就是不绑定。
+ *
+ * 只有「服务器压根没回这个字段」才用兜底值——那种时候按 0.2.62 的行为切 4:3。
+ * 空串是他说过的「不绑定」，不许当成缺失值盖回去。
+ */
+export function presetRatioOf(preset: Pick<CharacterPreset, "ratio"> | null | undefined): string {
+  if (!preset || typeof preset.ratio !== "string") return PRESET_RATIO_FALLBACK;
+  return preset.ratio.trim();
+}
+
+/** 那颗钮上写的字：绑着就报档位，没绑就说不绑定，不留一颗看不出此刻是什么状态的钮。 */
+export function presetRatioLabel(ratio: string): string {
+  return ratio ? "尺寸比例 " + ratio : "尺寸比例 不绑定";
 }
 
 /** 清单里那条的字数读数：超过一千按千字报，四位数堆在清单里读不出粗细。 */

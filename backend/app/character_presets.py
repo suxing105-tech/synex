@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -37,6 +38,7 @@ MAX_TEXT = 200_000
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS character_presets (
  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL,
+ ratio TEXT NOT NULL DEFAULT '4:3',
  sort INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT 'manual',
  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
@@ -61,6 +63,17 @@ def initialize(conn) -> None:
         conn.execute(
             "ALTER TABLE character_preset_settings ADD COLUMN seeded INTEGER NOT NULL DEFAULT 0"
         )
+    # ratio 这一列也是后加的（2026-12-28 苏醒：「新增一个绑定尺寸比例的按钮，按钮下拉可以选
+    # 不同比例绑定」）：比例从「这颗钮写死 4:3」变成「一条预设绑一档」。
+    # 默认给 4:3 而不是留空——0.2.62 起挑一条预设就是切 4:3，老库里那几条升上来得保持原样，
+    # 加一个字段不许悄悄把已有那几条改成「不绑比例」。
+    preset_columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(character_presets)").fetchall()
+    }
+    if "ratio" not in preset_columns:
+        conn.execute(
+            "ALTER TABLE character_presets ADD COLUMN ratio TEXT NOT NULL DEFAULT '4:3'"
+        )
 
 
 def public(row) -> dict:
@@ -68,6 +81,7 @@ def public(row) -> dict:
         "id": int(row["id"]),
         "name": str(row["name"]),
         "text": str(row["text"]),
+        "ratio": str(row["ratio"]),
         "source": str(row["source"]),
         "sort": int(row["sort"]),
         "created_at": str(row["created_at"]),
@@ -82,6 +96,27 @@ def clean_name(value) -> str:
     if len(name) > MAX_NAME:
         raise HTTPException(422, "预设名字最长 " + str(MAX_NAME) + " 个字")
     return name
+
+
+# 绑定的出图比例只认「宽:高」这一种写法。清单由前端给（lib/character-presets.ts 那几档），
+# 这里不替「4x3」「4：3」做翻译：多认一种写法就多一处和前端各说一遍的地方。
+RATIO_PATTERN = re.compile(r"^(\d{1,3})\s*:\s*(\d{1,3})$")
+
+
+def clean_ratio(value) -> str:
+    """这一条预设绑的出图比例。空串＝不绑定（挑这条时根本不碰比例那一格）。
+
+    不在这里判「哪些比例算合理」：能出哪些比例是所选工作流说了算——填的时候只在它给过的档里
+    找（前端 ratioOptionFor），没有那一档就静默不动，绝不替工作流发明一档。所以绑一个它没有的
+    比例不是错，不该在这儿拦。
+    """
+    text = str(value if value is not None else "").strip()
+    if not text:
+        return ""
+    matched = RATIO_PATTERN.match(text)
+    if not matched or not int(matched.group(1)) or not int(matched.group(2)):
+        raise HTTPException(422, "绑定的出图比例要写成「宽:高」，比如 4:3；不要绑定就留空")
+    return matched.group(1) + ":" + matched.group(2)
 
 
 def clean_text(value) -> str:
@@ -181,6 +216,8 @@ def save(values: dict, preset_id: int | None = None) -> dict:
         columns["name"] = clean_name(values["name"])
     if "text" in values:
         columns["text"] = clean_text(values["text"])
+    if "ratio" in values:
+        columns["ratio"] = clean_ratio(values["ratio"])
     if "name" in columns and _taken(conn, columns["name"], preset_id):
         # 清单和右键菜单都靠名字认条目，两条同名等于让人猜点的是哪一条。
         # 这里不自动加后缀：他刚打的那几个字被我们改掉，比让他换个名字更难查。

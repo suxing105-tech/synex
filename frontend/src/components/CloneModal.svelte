@@ -68,6 +68,7 @@
     characterPresets,
     choosePresetAsDefault,
     loadCharacterPresets,
+    presetRatioOf,
     presetToInsert,
     type CharacterPreset,
   } from "../lib/character-presets";
@@ -2109,25 +2110,26 @@
   }
 
   /**
-   * 从「预设提示词」清单里挑一条顺带切过去的出图比例（2026-12-28 苏醒那句原话是
-   * 「点了角色资产，生图比例自动到 4:3」，那颗钮后来改名叫预设提示词，这一条没变）。
+   * 挑一条预设顺带切到哪一档比例——这一档现在长在预设自己身上（2026-12-28 苏醒先是
+   * 「点了角色资产，生图比例自动到 4:3」，同日又改口「新增一个绑定尺寸比例的按钮，按钮
+   * 下拉可以选不同比例绑定」）：那颗钮不再管比例是多少，只管把那条绑的那一档切过去。
    *
-   * 那句设定写的是正面半身像，出图还停在「原始比例」或 1:1 时，长文等于白写一半——
-   * 所以这两件事一次点完，不再要她记得去参数弹层里再挑一档。
+   * 当初那句理由没变：设定写的是三宫格半身像，出图还停在「原始比例」或 1:1 时，长文等于
+   * 白写一半。变的只是这个数由谁定——由写这条预设的人定，不由这颗钮替他定。
    */
-  const ASSET_RATIO = "4:3";
-
   /** 切档位那一次的改动记录，只留给小条上那颗撤销用。 */
   type AssetRatioUndo = { key: string; from: string | number | null };
 
   /**
-   * 把比例那一格切到 ASSET_RATIO，改动前那一格的值交回去给撤销。
+   * 把比例那一格切到 wanted，改动前那一格的值交回去给撤销。
    *
-   * 这份工作流没有这一档、或者本来就在这一档 → 返回 null，什么都不动，小条上也不提比例：
+   * wanted 是空串＝这条预设不绑比例：那一格是他自己在参数弹层里挑的，一颗预设钮不许动它。
+   * 这份工作流没有这一档、或者本来就在这一档 → 同样返回 null，什么都不动，小条上也不提比例：
    * 没说出口的那句是「什么都没动」，不是「忘了说」。绝不替工作流发明一个它没给过的档。
    */
-  function applyAssetRatio(): AssetRatioUndo | null {
-    const hit = ratioOptionFor(selectSlots, controls, ASSET_RATIO);
+  function applyAssetRatio(wanted: string): AssetRatioUndo | null {
+    if (!wanted) return null;
+    const hit = ratioOptionFor(selectSlots, controls, wanted);
     if (!hit || !hit.changed) return null;
     controls[hit.key] = hit.option;
     return { key: hit.key, from: hit.from };
@@ -2216,7 +2218,7 @@
   });
 
   /**
-   * 「预设提示词」：用菜单里挑中那一条整句替换这句提示词，顺带把出图比例切到 4:3。
+   * 「预设提示词」：用菜单里挑中那一条整句替换这句提示词，顺带把出图比例切到它绑的那一档。
    *
    * 来路只有「菜单里挑了一条」这一种——这颗钮自己不再替人挑一条（0.2.62 之前左键填「默认」
    * 那条，这一版起是下拉清单：挑哪条是他点的，不该由这颗钮猜）。
@@ -2240,8 +2242,10 @@
         becameDefault = true;
       }
       // 比例跟着一起切：文案填进去、档位还停在原处，这一趟就只办了一半。
-      const ratio = applyAssetRatio();
-      const note = ratio ? "，出图比例切到 " + ASSET_RATIO : "";
+      // 切到哪一档是这条预设自己说的，不绑定的那条就什么都不动。
+      const wanted = presetRatioOf(preset);
+      const ratio = applyAssetRatio(wanted);
+      const note = ratio ? "，出图比例切到 " + wanted : "";
       if (next === null) {
         pushToast("这句提示词里已经有「" + preset.name + "」了" + note, {
           kind: "info",

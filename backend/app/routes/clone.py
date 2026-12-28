@@ -326,13 +326,17 @@ class PresetInput(BaseModel):
 
     name: str = ""
     text: str = ""
+    # 不绑定时交空串。这一条的默认值和表里的 DEFAULT 同一个数，
+    # 老前端不交这个字段时结果与不写这一列完全一样。
+    ratio: str = "4:3"
 
 
 class PresetPatch(BaseModel):
-    """改一条预设：没出现的字段一个字不动。"""
+    """改一条预设：没出现的字段一个字不动（所以只换绑定比例不会碰到正文）。"""
 
     name: str | None = None
     text: str | None = None
+    ratio: str | None = None
 
 
 class PresetDefaultInput(BaseModel):

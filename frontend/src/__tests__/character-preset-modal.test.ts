@@ -9,7 +9,7 @@ import { resetCharacterPresets, type CharacterPreset } from "../lib/character-pr
  * 预设提示词的管理弹窗（那颗下拉菜单末尾「管理预设…」开的那一屏）。
  *
  * 这个文件要钉住的是「什么时候才真的动库」：清单只是本地快照，只有保存、设默认、删除、
- * 导入四个动作会发请求，而「新建」连点都不算——它开的是一格还没落库的草稿。
+ * 导入、绑比例五个动作会发请求，而「新建」连点都不算——它开的是一格还没落库的草稿。
  * 假后端照 app/character_presets.py 的行为写：重名 409、删掉默认那条就把默认交给剩下的
  * 第一条、第一条建起来就当默认。照着真源写才不会把弹窗的猜想当成后端的规矩测一遍。
  */
@@ -38,6 +38,16 @@ let db = {
 let failImport = "";
 /** 非空 = 建这一条时后端当场拒掉（模拟另一个窗口刚建了同名的一条）。 */
 let clashOnCreate = "";
+/** 非空 = 这一档比例后端不认（照 app/character_presets.clean_ratio 的说法回一句中文）。 */
+let failRatio = "";
+/** 后端那一格只认「宽:高」或空串，写法不对就顶回来——照 clean_ratio 抄，别照弹窗的猜想抄。 */
+function checkRatio(value: unknown): string {
+  const ratio = String(value ?? "").trim();
+  if (failRatio && failRatio === ratio) fail(422, "绑定的出图比例要写成「宽:高」，比如 4:3；不要绑定就留空");
+  if (!ratio) return "";
+  if (!/^\d{1,3}:\d{1,3}$/.test(ratio)) fail(422, "绑定的出图比例要写成「宽:高」，比如 4:3；不要绑定就留空");
+  return ratio;
+}
 
 const sorted = () => [...db.items].sort((a, b) => a.sort - b.sort || a.id - b.id);
 const nextDefault = () => sorted()[0]?.id ?? null;
@@ -59,9 +69,10 @@ function backend() {
       if (!text) fail(422, "预设正文不能为空");
       if (db.items.some((item) => item.name === name)) fail(409, "已经有这样一条预设了，换一个名字");
       if (clashOnCreate) fail(409, clashOnCreate);
+      const ratio = values.ratio === undefined ? "4:3" : checkRatio(values.ratio);
       const id = Math.max(0, ...db.items.map((item) => item.id)) + 1;
       const item: CharacterPreset = {
-        id, name, text, source: "manual",
+        id, name, text, ratio, source: "manual",
         sort: Math.max(0, ...db.items.map((entry) => entry.sort)) + 10,
         created_at: "", updated_at: "",
       };
@@ -81,7 +92,7 @@ function backend() {
       if (!db.file_path) fail(404, "后端还没说该导入哪份文件");
       const id = Math.max(0, ...db.items.map((item) => item.id)) + 1;
       const item: CharacterPreset = {
-        id, name: "人物参考图（正面）", text: "从文件读出来的那一段正文", source: "file",
+        id, name: "人物参考图（正面）", text: "从文件读出来的那一段正文", ratio: "4:3", source: "file",
         sort: Math.max(0, ...db.items.map((entry) => entry.sort)) + 10,
         created_at: "", updated_at: "",
       };
@@ -110,6 +121,7 @@ function backend() {
         if (!text) fail(422, "预设正文不能为空");
         hit.text = text;
       }
+      if (values.ratio !== undefined) hit.ratio = checkRatio(values.ratio);
       return { ...hit };
     }
     throw new Error("未预演的接口：" + method);
@@ -123,8 +135,8 @@ const TEXT_B = "同一人物，纯背面全身一张。";
 function seed() {
   return {
     items: [
-      { id: 1, name: "三宫格设定", text: TEXT_A, source: "manual", sort: 10, created_at: "", updated_at: "" } as CharacterPreset,
-      { id: 2, name: "纯背面", text: TEXT_B, source: "file", sort: 20, created_at: "", updated_at: "" } as CharacterPreset,
+      { id: 1, name: "三宫格设定", text: TEXT_A, ratio: "4:3", source: "manual", sort: 10, created_at: "", updated_at: "" } as CharacterPreset,
+      { id: 2, name: "纯背面", text: TEXT_B, ratio: "3:4", source: "file", sort: 20, created_at: "", updated_at: "" } as CharacterPreset,
     ],
     default_id: 1,
     file_path: "F:\\常用\\人物参考图（正面）.txt",
@@ -147,6 +159,7 @@ beforeEach(() => {
   clearToasts();
   failImport = "";
   clashOnCreate = "";
+  failRatio = "";
   db = seed();
 });
 
@@ -249,7 +262,8 @@ describe("新建：草稿不预填、不落库", () => {
     await fireEvent.input(textBox(screen), { target: { value: "半身，脸要正" } });
     await fireEvent.click(leadBox(screen, "建这一条"));
     await vi.waitFor(() => expect(callsOf("POST " + LIST)).toHaveLength(1));
-    expect(bodyOf(callsOf("POST " + LIST)[0][1])).toEqual({ name: "单人半身", text: "半身，脸要正" });
+    // 新建时把绑定一起交出去：不交的话库里给什么由后端 DEFAULT 说了算，两头各挑一个数迟早对不齐
+    expect(bodyOf(callsOf("POST " + LIST)[0][1])).toEqual({ name: "单人半身", text: "半身，脸要正", ratio: "4:3" });
     expect(db.items).toHaveLength(3);
     await screen.findByRole("option", { name: /单人半身/ });
     expect(screen.getByRole("button", { name: "保存修改" })).toBeTruthy();
@@ -434,5 +448,121 @@ describe("从文件导入", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("读不到角色资产文件");
     expect(db.items).toHaveLength(2);
     expect(screen.getAllByRole("option")).toHaveLength(2);
+  });
+});
+
+// ---------- 绑定出图比例（2026-12-28 苏醒：「把删除和保存放在右边，左边新增一个绑定尺寸比例
+// 的按钮，按钮下拉可以选不同比例绑定」；那颗钮从此不再写死 4:3）----------
+
+const bindBtn = (screen: any) => screen.getByRole("button", { name: /^尺寸比例/ }) as HTMLButtonElement;
+const openPop = async (screen: any) => {
+  await fireEvent.click(bindBtn(screen));
+  return screen.findByRole("menu", { name: "绑定出图比例" });
+};
+const itemOf = (screen: any, label: string) =>
+  screen.getByRole("menuitem", { name: label }) as HTMLButtonElement;
+
+describe("绑定出图比例", () => {
+  it("这颗排在左边、保存与删除收到右边：改设置和存盘不在同一堆里", async () => {
+    backend();
+    const screen = await ready();
+    const actions = screen.container.querySelector(".cp-actions")!;
+    const bind = actions.querySelector(".cp-bind")!;
+    const main = actions.querySelector(".cp-actions-main")!;
+    expect(bind.compareDocumentPosition(main)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(main.textContent).toContain("保存修改");
+    expect(main.textContent).toContain("删除这条");
+    // 绑定那颗不许混进右边那组：它是这条预设的一个属性，不是对这条做的动作
+    expect(bind.textContent).toContain("尺寸比例");
+    expect(main.textContent).not.toContain("尺寸比例");
+  });
+
+  it("按钮上写着这一条现在绑的是哪一档；挑另一条就跟着换", async () => {
+    backend();
+    const screen = await ready();
+    expect(bindBtn(screen).textContent).toContain("4:3");
+    await fireEvent.click(screen.getByRole("option", { name: /纯背面/ }));
+    expect(bindBtn(screen).textContent).toContain("3:4");
+    // 换一条不是存盘：光是挑着看，一个字都不该发给后端
+    expect(callsOf("PATCH " + LIST + "/2")).toHaveLength(0);
+  });
+
+  it("点开出的是档位清单，亮着的是当前那一档；点一档只发 ratio，名字正文一个字不动", async () => {
+    backend();
+    const screen = await ready();
+    const menu = await openPop(screen);
+    expect(menu.querySelectorAll("[role=menuitem]").length).toBeGreaterThan(4);
+    expect(itemOf(screen, "4:3").getAttribute("aria-current")).toBe("true");
+    expect(itemOf(screen, "16:9").getAttribute("aria-current")).toBe("false");
+    await fireEvent.click(itemOf(screen, "16:9"));
+    await vi.waitFor(() => expect(callsOf("PATCH " + LIST + "/1")).toHaveLength(1));
+    expect(bodyOf(callsOf("PATCH " + LIST + "/1")[0][1])).toEqual({ ratio: "16:9" });
+    expect(db.items.find((item) => item.id === 1)?.ratio).toBe("16:9");
+    expect(db.items.find((item) => item.id === 1)?.text).toBe(TEXT_A);
+    expect(bindBtn(screen).textContent).toContain("16:9");
+    expect(get(toasts).some((item) => item.message.includes("「三宫格设定」出图比例绑定为 16:9"))).toBe(true);
+    // 菜单收掉了：一次选择办完就该走人
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("下拉里有「不绑定比例」这一档，选了它就交空串而不是把那一格删掉", async () => {
+    backend();
+    const screen = await ready();
+    await openPop(screen);
+    await fireEvent.click(itemOf(screen, "不绑定比例"));
+    await vi.waitFor(() => expect(bodyOf(callsOf("PATCH " + LIST + "/1")[0][1])).toEqual({ ratio: "" }));
+    expect(db.items.find((item) => item.id === 1)?.ratio).toBe("");
+    expect(bindBtn(screen).textContent).toContain("不绑定");
+    expect(get(toasts).some((item) => item.message.includes("不再绑定出图比例"))).toBe(true);
+  });
+
+  it("没落库的草稿只改本地：选一档不发请求，点「建这一条」才一起交", async () => {
+    backend();
+    const screen = await ready();
+    await fireEvent.click(screen.getByRole("button", { name: "新建预设" }));
+    await fireEvent.input(nameBox(screen), { target: { value: "单人半身" } });
+    await fireEvent.input(textBox(screen), { target: { value: "半身，脸要正" } });
+    const calls = http.mock.calls.length;
+    await openPop(screen);
+    await fireEvent.click(itemOf(screen, "3:2"));
+    expect(http.mock.calls).toHaveLength(calls);
+    expect(bindBtn(screen).textContent).toContain("3:2");
+    await fireEvent.click(leadBox(screen, "建这一条"));
+    await vi.waitFor(() => expect(callsOf("POST " + LIST)).toHaveLength(1));
+    expect(bodyOf(callsOf("POST " + LIST)[0][1])).toEqual({ name: "单人半身", text: "半身，脸要正", ratio: "3:2" });
+    expect(db.items.find((item) => item.name === "单人半身")?.ratio).toBe("3:2");
+  });
+
+  it("后端不认这一档时按钮退回原来那一档，错话落在弹窗里", async () => {
+    backend();
+    failRatio = "21:9";
+    const screen = await ready();
+    await openPop(screen);
+    await fireEvent.click(itemOf(screen, "21:9"));
+    expect((await screen.findByRole("alert")).textContent).toContain("宽:高");
+    await vi.waitFor(() => expect(bindBtn(screen).textContent).toContain("4:3"));
+    expect(db.items.find((item) => item.id === 1)?.ratio).toBe("4:3");
+  });
+
+  it("下拉开着时 Esc 只收这一层，第二下才轮到关掉整屏", async () => {
+    let closed = 0;
+    backend();
+    const screen = render(CharacterPresetModal, { open: true, onClose: () => { closed += 1; } });
+    await screen.findAllByRole("option");
+    await openPop(screen);
+    await fireEvent.keyDown(screen.getByRole("menu", { name: "绑定出图比例" }), { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(closed).toBe(0);
+    expect(screen.getByRole("dialog", { name: "预设提示词" })).toBeTruthy();
+  });
+
+  it("点下拉外面就收起来，不改任何一档", async () => {
+    backend();
+    const screen = await ready();
+    await openPop(screen);
+    const calls = http.mock.calls.length;
+    await fireEvent.click(document.body);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(http.mock.calls).toHaveLength(calls);
   });
 });

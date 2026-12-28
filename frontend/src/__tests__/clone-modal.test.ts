@@ -5057,11 +5057,11 @@ it('最大采样尺寸画成滑块：1024–3840、默认 2560，拖到最右就
 
 const ASSET_PATH = "F:\\常用\\人物参考图（正面）.txt";
 const PRESET_A = {
-  id: 1, name: '三宫格设定', source: 'manual', sort: 10, created_at: '', updated_at: '',
+  id: 1, name: '三宫格设定', ratio: '4:3', source: 'manual', sort: 10, created_at: '', updated_at: '',
   text: '以输入的参考图为唯一人物身份与造型依据。\n\n【人物一致性】\n\n严格保持脸型。',
 };
 const PRESET_B = {
-  id: 2, name: '纯背面', source: 'file', sort: 20, created_at: '', updated_at: '',
+  id: 2, name: '纯背面', ratio: '4:3', source: 'file', sort: 20, created_at: '', updated_at: '',
   text: '同一人物，纯背面全身一张，从头顶到双脚完整入镜。',
 };
 const ASSET_TEXT = PRESET_A.text;
@@ -5373,7 +5373,9 @@ it('第一下 Esc 只收下拉清单，第二下才关掉再次创作：别让�
   expect(screen.getByLabelText('提示词')).toBeTruthy();
 });
 
-// ---------- 挑一条顺带切比例（2026-12-28 苏醒：点了角色资产，生图比例自动到 4:3）----------
+// ---------- 挑一条顺带切比例（2026-12-28 苏醒先是「点了角色资产，生图比例自动到 4:3」，
+// 同日又改成一条预设绑一档：「新增一个绑定尺寸比例的按钮，按钮下拉可以选不同比例绑定」。
+// 于是这颗钮只管「切到那条绑的那一档」，4:3 只剩下新预设的默认绑定。）----------
 
 /** 比例那一格照随包那条图片工作流的样子：默认「原始比例」，那串字认不出宽高比。 */
 const TPL_RATIO = {
@@ -5478,4 +5480,70 @@ it('本来就在 4:3 时小条不提比例，那一档也不会被点跑', async
   await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已填入「三宫格设定」'))).toBe(true));
   expect(get(toasts).some((item) => item.message.includes('比例'))).toBe(false);
   expect(pillText(screen)).toContain('4:3');
+});
+
+it('那条预设自己绑了别的档：切的是它绑的那一档，小条报的也是那一档', async () => {
+  const db = ratioRoutes([TPL_RATIO]);
+  db.items[0].ratio = '16:9';
+  const screen = await ready();
+  expect(pillText(screen)).toContain('原始比例');
+  await pickPreset(screen, '三宫格设定');
+  await vi.waitFor(() => expect(pillText(screen)).toContain('16:9'));
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('出图比例切到 16:9'))).toBe(true));
+  // 小条不许把这一档说成那颗钮自己的 4:3：多少是这条预设说的
+  expect(get(toasts).some((item) => item.message.includes('切到 4:3'))).toBe(false);
+});
+
+it('两条预设各绑一档，各切各的：换一条预设连档位一起换', async () => {
+  const db = ratioRoutes([TPL_RATIO]);
+  db.items[1].ratio = '3:4';
+  const screen = await ready();
+  await pickPreset(screen, '纯背面');
+  await vi.waitFor(() => expect(pillText(screen)).toContain('3:4'));
+  // 第一次那点要等它办完（那颗在忙时是灰的），不然第二下点在一颗灰钮上，什么都没发生
+  await vi.waitFor(() => expect(assetBtn(screen).disabled).toBe(false));
+  await pickPreset(screen, '三宫格设定');
+  await vi.waitFor(() => expect(pillText(screen)).toContain('4:3'));
+});
+
+it('那条预设说不绑比例：比例那一格一个字都不动，小条也不提它', async () => {
+  const db = ratioRoutes([TPL_RATIO]);
+  db.items[0].ratio = '';
+  const screen = await ready();
+  await pickPreset(screen, '三宫格设定');
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已填入「三宫格设定」'))).toBe(true));
+  expect(get(toasts).some((item) => item.message.includes('比例'))).toBe(false);
+  // 那一格是他自己在弹层里挑的，一颗说不绑比例的钮不许动它
+  expect(pillText(screen)).toContain('原始比例');
+  const pop = await openParams(screen);
+  expect(pressedOf(pop, '原始比例')).toBe('true');
+});
+
+it('服务器没回这一格（旧版本）时还是切 4:3：那是这一格缺席时唯一说得通的老行为', async () => {
+  const db = ratioRoutes([TPL_RATIO]);
+  delete db.items[0].ratio;
+  const screen = await ready();
+  await pickPreset(screen, '三宫格设定');
+  await vi.waitFor(() => expect(pillText(screen)).toContain('4:3'));
+});
+
+it('管理弹窗里的下拉开着时第一下 Esc 只收下拉：不能一按就把两屏一起收走', async () => {
+  presetRoutes();
+  const screen = await ready();
+  await fireEvent.click(assetBtn(screen));
+  await assetMenu(screen);
+  await fireEvent.click(screen.getByRole('menuitem', { name: '管理预设…' }));
+  const dialog = await screen.findByRole('dialog', { name: '预设提示词' });
+  await fireEvent.click(screen.getByRole('button', { name: /^尺寸比例/ }));
+  await screen.findByRole('menu', { name: '绑定出图比例' });
+  // 真按 Esc 时焦点就在这屏里（modalFocus 打开时把焦点收了进来），测试照这个来
+  await fireEvent.keyDown(dialog, { key: 'Escape' });
+  await tick();
+  expect(screen.queryByRole('menu', { name: '绑定出图比例' })).toBeNull();
+  expect(screen.getByRole('dialog', { name: '预设提示词' })).toBeTruthy();
+  expect(screen.getByLabelText('提示词')).toBeTruthy();
+  // 第二下才轮到管理弹窗，第三下才轮到再次创作
+  await fireEvent.keyDown(screen.getByRole('dialog', { name: '预设提示词' }), { key: 'Escape' });
+  await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: '预设提示词' })).toBeNull());
+  expect(screen.getByLabelText('提示词')).toBeTruthy();
 });

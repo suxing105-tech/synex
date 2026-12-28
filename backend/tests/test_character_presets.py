@@ -225,6 +225,8 @@ def test_import_makes_a_new_preset_named_after_the_file(preset_client, tmp_path,
     assert res.status_code == 200
     assert res.json()["imported"]["name"] == "人物参考图（正面）"
     assert res.json()["imported"]["source"] == "file"
+    # 导进来的那条也按 0.2.62 的行为绑 4:3：他原来点那颗钮就是切 4:3 的
+    assert res.json()["imported"]["ratio"] == "4:3"
     assert res.json()["imported"]["text"] == "第一版正文"
     assert res.json()["path"].endswith(ASSET_NAME)
 
@@ -281,3 +283,97 @@ def test_list_order_is_sort_then_id_and_survives_a_rename(preset_client):
         "乙",
     ]
 
+
+# ---------- 一条预设绑的出图比例（2026-12-28 苏醒：「新增一个绑定尺寸比例的按钮，
+# 按钮下拉可以选不同比例绑定」；在那之前这颗钮是写死切 4:3 的）----------
+
+
+def test_a_new_preset_is_bound_to_4_3_when_the_call_says_nothing(preset_client):
+    """不交这一格时按 0.2.62 的行为走：那一版挑一条预设就是切 4:3，别偷偷改成「不绑定」。"""
+    item = preset_client.post("/api/clone/character-presets", json={"name": "甲", "text": "一"}).json()
+    assert item["ratio"] == "4:3"
+
+
+def test_a_new_preset_can_be_created_unbound(preset_client):
+    """空串是一个正经值：这一条就是不该碰比例那一格。"""
+    item = preset_client.post(
+        "/api/clone/character-presets", json={"name": "甲", "text": "一", "ratio": ""}
+    ).json()
+    assert item["ratio"] == ""
+
+
+def test_binding_a_ratio_moves_nothing_else(preset_client):
+    """下拉里选一档只该改这一档：名字和正文一个字都不许跟着动。"""
+    item = preset_client.post(
+        "/api/clone/character-presets", json={"name": "三宫格", "text": "原来的正文"}
+    ).json()
+    bound = preset_client.patch(f"/api/clone/character-presets/{item['id']}", json={"ratio": "16:9"}).json()
+    assert bound["ratio"] == "16:9"
+    assert bound["name"] == "三宫格" and bound["text"] == "原来的正文"
+    # 回读也要是这个值：真源在库里，不在那一次响应里
+    assert [row["ratio"] for row in preset_client.get("/api/clone/character-presets").json()["items"]] == ["16:9"]
+
+
+def test_unbinding_round_trips_as_empty_not_as_missing(preset_client):
+    """「不绑定」要存得下来：丢了这一格就退回 4:3，那是他明明取消过的行为。"""
+    item = preset_client.post("/api/clone/character-presets", json={"name": "甲", "text": "一"}).json()
+    preset_client.patch(f"/api/clone/character-presets/{item['id']}", json={"ratio": "3:4"})
+    assert preset_client.patch(
+        f"/api/clone/character-presets/{item['id']}", json={"ratio": ""}
+    ).json()["ratio"] == ""
+    assert preset_client.get("/api/clone/character-presets").json()["items"][0]["ratio"] == ""
+
+
+def test_a_ratio_is_written_back_in_one_shape(preset_client):
+    """多打空格也归成「宽:高」：库里只留一种写法，菜单里才不会同时有「4:3」和「4 : 3」两行。"""
+    item = preset_client.post(
+        "/api/clone/character-presets", json={"name": "甲", "text": "一", "ratio": " 4 : 3 "}
+    ).json()
+    assert item["ratio"] == "4:3"
+
+
+@pytest.mark.parametrize(
+    ("ratio", "needle"),
+    [
+        pytest.param("四比三", "宽:高", id="中文写法"),
+        pytest.param("4x3", "宽:高", id="乘号写法"),
+        pytest.param("1:2:3", "宽:高", id="三段"),
+        pytest.param("0:3", "宽:高", id="宽是 0"),
+        pytest.param("3:0", "宽:高", id="高是 0"),
+    ],
+)
+def test_a_ratio_must_be_width_by_height(preset_client, ratio, needle):
+    """认不出的写法当场顶回去，而不是存进去、下次挑那条时静默什么都不动。"""
+    item = preset_client.post("/api/clone/character-presets", json={"name": "甲", "text": "一"}).json()
+    res = preset_client.patch(f"/api/clone/character-presets/{item['id']}", json={"ratio": ratio})
+    assert res.status_code == 422
+    assert needle in res.json()["detail"]
+
+
+def test_binding_does_not_choose_which_ratios_exist(preset_client):
+    """绑哪一档由他说，能出哪一档由工作流说：库这边不许替前端挑「合法比例名单」。"""
+    item = preset_client.post(
+        "/api/clone/character-presets", json={"name": "甲", "text": "一", "ratio": "21:9"}
+    ).json()
+    assert item["ratio"] == "21:9"
+
+
+def test_an_old_database_gains_the_column_without_losing_its_rows(tmp_path):
+    """老库升上来要有这一列，而且已有那几条的值是 4:3：加字段不许悄悄改掉它们的既有行为。"""
+    import sqlite3
+
+    conn = sqlite3.connect(tmp_path / "old.db")
+    conn.row_factory = sqlite3.Row
+    conn.executescript(
+        "CREATE TABLE character_presets ("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, text TEXT NOT NULL,"
+        " sort INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT 'manual',"
+        " created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '');"
+        "INSERT INTO character_presets(name,text) VALUES('他写的那条','正文');"
+    )
+    character_presets.initialize(conn)
+    row = conn.execute("SELECT name, ratio FROM character_presets").fetchone()
+    assert (row["name"], row["ratio"]) == ("他写的那条", "4:3")
+    # 同一趟也要把老库缺的 seeded 补上，不然第一次打开又会替他导一条
+    settings = {row["name"] for row in conn.execute("PRAGMA table_info(character_preset_settings)")}
+    assert {"seeded", "default_preset"} <= settings

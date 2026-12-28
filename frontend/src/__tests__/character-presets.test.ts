@@ -22,16 +22,21 @@ const {
   choosePresetAsDefault,
   loadCharacterPresets,
   presetNameError,
+  presetRatioLabel,
+  presetRatioOf,
   presetSizeLabel,
   presetTextError,
   presetToInsert,
   PRESET_NAME_MAX,
+  PRESET_RATIO_CHOICES,
+  PRESET_RATIO_FALLBACK,
+  PRESET_RATIO_NONE,
   resetCharacterPresets,
 } = await import("../lib/character-presets");
 
 function preset(over: Partial<CharacterPreset> = {}): CharacterPreset {
   return {
-    id: 1, name: "三宫格设定", text: "以输入的参考图为唯一人物身份与造型依据。",
+    id: 1, name: "三宫格设定", text: "以输入的参考图为唯一人物身份与造型依据。", ratio: "4:3",
     source: "manual", sort: 0, created_at: "", updated_at: "",
     ...over,
   };
@@ -224,5 +229,31 @@ describe("清单上的字数读数", () => {
     expect(presetSizeLabel("字".repeat(1000))).toBe("1.0k 字");
     expect(presetSizeLabel("字".repeat(1234))).toBe("1.2k 字");
     expect(presetSizeLabel(undefined as unknown as string)).toBe("空");
+  });
+});
+
+describe("一条预设绑的出图比例", () => {
+  it("库里写的是什么就用什么，包括那格明明是空的（空＝不绑定，不是没填）", () => {
+    expect(presetRatioOf(preset({ ratio: "3:4" }))).toBe("3:4");
+    expect(presetRatioOf(preset({ ratio: "" }))).toBe(PRESET_RATIO_NONE);
+    expect(presetRatioOf(preset({ ratio: " 16:9 " }))).toBe("16:9");
+  });
+
+  it("服务器压根没回这一格才退到 4:3：那是 0.2.62 的行为，不是随便挑的一个数", () => {
+    expect(presetRatioOf(preset({ ratio: undefined as unknown as string }))).toBe(PRESET_RATIO_FALLBACK);
+    expect(presetRatioOf(null)).toBe(PRESET_RATIO_FALLBACK);
+  });
+
+  it("那颗钮上的字说得出当前是哪一档，不绑定时也说得出口", () => {
+    expect(presetRatioLabel("3:4")).toContain("3:4");
+    expect(presetRatioLabel(PRESET_RATIO_NONE)).toContain("不绑定");
+  });
+
+  it("档位名单里有横有竖有方，且不重复；兜底那一档必须在名单里", () => {
+    expect(new Set(PRESET_RATIO_CHOICES).size).toBe(PRESET_RATIO_CHOICES.length);
+    expect(PRESET_RATIO_CHOICES).toContain("4:3");
+    expect(PRESET_RATIO_CHOICES).toContain(PRESET_RATIO_FALLBACK);
+    expect(PRESET_RATIO_CHOICES.filter((r) => Number(r.split(":")[0]) < Number(r.split(":")[1])))
+      .toEqual(expect.arrayContaining(["3:4", "2:3", "9:16"]));
   });
 });

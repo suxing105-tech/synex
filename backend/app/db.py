@@ -164,6 +164,8 @@ class ConnectionPool:
             initialize_video_prompts(self._main)
             from .prompt_skills import initialize as initialize_prompt_skills
             initialize_prompt_skills(self._main)
+            from .character_presets import initialize as initialize_character_presets
+            initialize_character_presets(self._main)
             from .clone_templates import initialize as initialize_clone_templates
             initialize_clone_templates(self._main)
             from .clone_sources import initialize as initialize_clone_sources

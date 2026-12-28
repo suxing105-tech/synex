@@ -10,6 +10,7 @@ import { EMPTY_CLONE_JOB, applyCloneProgress, cloneJob, cloneOpen } from '../lib
 import { comfyuiStatus } from '../lib/stores';
 import { clearToasts, toasts } from '../lib/toast';
 import { resetPromptSkills } from '../lib/prompt-skills';
+import { resetCharacterPresets } from '../lib/character-presets';
 
 const TPL = {
   id: 1, name: 'Qwen 多图编辑', is_active: true, default_prompt: '工作流里写的那句',
@@ -85,6 +86,8 @@ afterEach(() => {
   clearToasts();
   // 技能清单是模块级快照，不清的话前一条用例拉的默认值会漏给后一条
   resetPromptSkills();
+  // 角色资产预设同样是模块级快照，口径同上
+  resetCharacterPresets();
   cloneJob.set(EMPTY_CLONE_JOB);
   comfyuiStatus.set({ running: true, enabled: true, url: 'http://127.0.0.1:8188', checked_at: 0 });
 });
@@ -5046,113 +5049,266 @@ it('最大采样尺寸画成滑块：1024–3840、默认 2560，拖到最右就
   const sent = (submitted ?? {}) as unknown as { controls?: Record<string, unknown> };
   expect(sent.controls?.['288.值']).toBe(2500);
 });
-// ---------- 角色资产（2026-12-28 苏醒：图片生成模式加一颗按钮，点一下把本地那份人物设定填进提示词）----------
+// ---------- 角色资产（2026-12-28 苏醒：图片生成模式加一颗按钮，点一下把人物设定填进提示词）
+// 同日追加：「右键点击角色资产按钮，可以修改添加，管理预设提示词」——一颗钮背后从一份文件
+// 变成一篮子预设，左键填「默认」那条，右键在菜单里换一条。管理弹窗本身那一大摊在
+// character-preset-modal.test.ts，这里只管那颗按钮和它的右键菜单。
 
 const ASSET_PATH = "F:\\常用\\人物参考图（正面）.txt";
-const ASSET_TEXT = "以输入的参考图为唯一人物身份与造型依据。\n\n【人物一致性】\n\n严格保持脸型。";
-const assetBtn = (screen: any) => screen.getByRole("button", { name: "角色资产" }) as HTMLButtonElement;
+const PRESET_A = {
+  id: 1, name: '三宫格设定', source: 'manual', sort: 10, created_at: '', updated_at: '',
+  text: '以输入的参考图为唯一人物身份与造型依据。\n\n【人物一致性】\n\n严格保持脸型。',
+};
+const PRESET_B = {
+  id: 2, name: '纯背面', source: 'file', sort: 20, created_at: '', updated_at: '',
+  text: '同一人物，纯背面全身一张，从头顶到双脚完整入镜。',
+};
+const ASSET_TEXT = PRESET_A.text;
+const assetBtn = (screen: any) => screen.getByRole('button', { name: '角色资产' }) as HTMLButtonElement;
+const assetMenu = async (screen: any) => screen.findByRole('menuitem', { name: '管理预设…' });
 
-/** 预演那颗按钮要读的接口：默认给一份读得出来的文案，用例各自覆盖这一条。 */
-function assetRoutes(over: Record<string, unknown> = {}) {
-  routes({
-    ...baseRoutes(),
-    "/api/clone/character-asset": { path: ASSET_PATH, text: ASSET_TEXT },
-    ...over,
+/** 预设库的假后端。默认两条、默认是第一条——照 app/character_presets.py 的形状给。 */
+let PRESETS: { items: any[]; default_id: number | null; file_path: string };
+
+/**
+ * 预设那六个口子归这颗假后端，其余照 baseRoutes 走。
+ *
+ * 不复用 routes()：它按前缀取第一个命中的键，而 /character-presets、
+ * /character-presets/default、/character-presets/7 三条是同一个前缀，方法还不一样，
+ * 表匹配不了这件事，只能自己按「方法 + 完整路径」判。
+ */
+function presetRoutes(over: Record<string, unknown> = {}) {
+  PRESETS = {
+    items: [PRESET_A, PRESET_B].map((item) => ({ ...item })),
+    default_id: PRESET_A.id,
+    file_path: ASSET_PATH,
+  };
+  const base: Record<string, unknown> = { ...baseRoutes(), ...over };
+  http.mockImplementation(async (path: string, init?: RequestInit) => {
+    const key = (init?.method ?? 'GET') + ' ' + path;
+    if (path.startsWith('/api/clone/character-presets')) {
+      if (key === 'GET /api/clone/character-presets') {
+        return {
+          items: PRESETS.items.map((item) => ({ ...item })),
+          default_id: PRESETS.default_id,
+          file_path: PRESETS.file_path,
+        };
+      }
+      if (key === 'PUT /api/clone/character-presets/default') {
+        const want = JSON.parse(String(init?.body)).preset_id;
+        if (want !== null && !PRESETS.items.some((item) => item.id === want)) {
+          throw Object.assign(new Error('404'), { detail: '这条预设不存在，可能刚被删掉' });
+        }
+        PRESETS.default_id = want === null ? PRESETS.items[0]?.id ?? null : want;
+        return { default_id: PRESETS.default_id };
+      }
+      throw new Error('这条用例没打算让预设库做这件事：' + key);
+    }
+    const hit = Object.keys(base).find((k) => path.startsWith(k));
+    if (!hit) throw new Error('未预演的接口：' + path);
+    const value = base[hit];
+    return typeof value === 'function' ? (value as (i?: RequestInit) => unknown)(init) : value;
   });
+  return PRESETS;
 }
 
 it('「角色资产」摆在提示词小标题那一行的右端', async () => {
-  assetRoutes();
+  presetRoutes();
   const screen = await ready();
-  const head = screen.container.querySelector(".cm-prompt-head");
-  expect(head?.querySelector(".cm-block-title")?.textContent).toBe("完整提示词");
+  const head = screen.container.querySelector('.cm-prompt-head');
+  expect(head?.querySelector('.cm-block-title')?.textContent).toBe('完整提示词');
   // DOM 顺序就是左右顺序（那一行是 space-between）：标题在左、这颗在右
-  expect(head?.querySelector(".cm-block-title")?.compareDocumentPosition(head!.querySelector(".cm-asset")!))
+  expect(head?.querySelector('.cm-block-title')?.compareDocumentPosition(head!.querySelector('.cm-asset')!))
     .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
-it('「角色资产」点一下把那份文件的文字填进提示词框，小条说清填的是哪份文件', async () => {
-  assetRoutes();
+it('左键点一下填的是打了「默认」那条的正文，小条报的是名字不是路径', async () => {
+  presetRoutes();
   const screen = await ready();
-  const ta = screen.getByLabelText("提示词") as HTMLTextAreaElement;
-  expect(ta.value).toBe("");
+  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
+  expect(ta.value).toBe('');
   await fireEvent.click(assetBtn(screen));
   await vi.waitFor(() => expect(ta.value).toBe(ASSET_TEXT));
-  // 同一条小条上带路径：填的是哪一份，出问题时不用猜
-  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes(ASSET_PATH))).toBe(true));
+  // 一份文件的时代过去了：现在框里那段来自库里的一条预设，小条要报得出是哪一条
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已填入「三宫格设定」'))).toBe(true));
+  expect(get(toasts).some((item) => item.message.includes(ASSET_PATH))).toBe(false);
 });
 
 it('框里已经有话时不覆盖：那段设定空一行接在后面', async () => {
-  assetRoutes();
+  presetRoutes();
   const screen = await ready();
-  const ta = screen.getByLabelText("提示词") as HTMLTextAreaElement;
-  await fireEvent.input(ta, { target: { value: "我要一张雨夜的街景" } });
+  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
+  await fireEvent.input(ta, { target: { value: '我要一张雨夜的街景' } });
   await fireEvent.click(assetBtn(screen));
-  await vi.waitFor(() => expect(ta.value).toBe("我要一张雨夜的街景\n\n" + ASSET_TEXT));
+  await vi.waitFor(() => expect(ta.value).toBe('我要一张雨夜的街景\n\n' + ASSET_TEXT));
 });
 
 it('那段设定本来就在框里就不再接第二遍，只在小条上说一声', async () => {
-  assetRoutes();
+  presetRoutes();
   const screen = await ready();
-  const ta = screen.getByLabelText("提示词") as HTMLTextAreaElement;
-  await fireEvent.input(ta, { target: { value: "开头一句\n\n" + ASSET_TEXT } });
+  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
+  await fireEvent.input(ta, { target: { value: '开头一句\n\n' + ASSET_TEXT } });
   const before = ta.value;
   await fireEvent.click(assetBtn(screen));
-  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes("已经有这段角色资产"))).toBe(true));
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已经有「三宫格设定」'))).toBe(true));
   expect(ta.value).toBe(before);
 });
 
 it('小条上那颗撤销退回点之前那一句：接重了、接错了都能退', async () => {
-  assetRoutes();
+  presetRoutes();
   const screen = await ready();
-  const ta = screen.getByLabelText("提示词") as HTMLTextAreaElement;
-  await fireEvent.input(ta, { target: { value: "原来那一句" } });
+  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
+  await fireEvent.input(ta, { target: { value: '原来那一句' } });
   await fireEvent.click(assetBtn(screen));
-  await vi.waitFor(() => expect(ta.value).toContain("【人物一致性】"));
+  await vi.waitFor(() => expect(ta.value).toContain('【人物一致性】'));
   // 写回和小条是同一件事的两步：那一格字先长出来、小条后到。等的是那颗撤销，不是那格字
-  await vi.waitFor(() => expect(actionOf("撤销")).toBeTruthy());
-  actionOf("撤销")!.onClick();
-  await vi.waitFor(() => expect(ta.value).toBe("原来那一句"));
+  await vi.waitFor(() => expect(actionOf('撤销')).toBeTruthy());
+  actionOf('撤销')!.onClick();
+  await vi.waitFor(() => expect(ta.value).toBe('原来那一句'));
 });
 
-it('读不到那份文件时一个字都不动，小条上是带路径那句原话', async () => {
-  // 后端 404 的 detail 由 api.http 挂在 err.detail 上（那一句本身钉在 backend/tests/test_character_asset.py）
-  assetRoutes({
-    "/api/clone/character-asset": () => {
-      throw Object.assign(new Error("/api/clone/character-asset → 404"), { detail: "找不到角色资产文件：" + ASSET_PATH });
-    },
-  });
+it('清单读不回来时一个字都不动，小条上是后端那句能照着修的原话', async () => {
+  presetRoutes();
   const screen = await ready();
-  const ta = screen.getByLabelText("提示词") as HTMLTextAreaElement;
-  await fireEvent.input(ta, { target: { value: "我手打的那句" } });
+  // 把清单那一条换成 404：detail 由 api.http 挂在 err.detail 上（钉在 backend/tests/test_character_presets.py）
+  // 先把手上那份实现接住，再在头上一层只换清单那一条
+  const wire = http.getMockImplementation()!;
+  http.mockImplementation(async (path: string, init?: RequestInit) => {
+    if ((init?.method ?? 'GET') + ' ' + path === 'GET /api/clone/character-presets') {
+      throw Object.assign(new Error('404'), { detail: '角色资产预设读不出来，请检查后端' });
+    }
+    return wire(path, init);
+  });
+  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
   await fireEvent.click(assetBtn(screen));
-  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes("找不到角色资产文件"))).toBe(true));
-  expect(ta.value).toBe("我手打的那句");
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('角色资产预设读不出来'))).toBe(true));
+  expect(ta.value).toBe('');
 });
 
-it('生成中这颗按不动：那一句正提交出去，不该半路被人塞一段长文', async () => {
+it('一条预设都没有时点它是「先建一条」那句，那颗动作真能把管理弹窗开起来', async () => {
+  presetRoutes();
+  PRESETS.items = [];
+  PRESETS.default_id = null;
+  const screen = await ready();
+  await fireEvent.click(assetBtn(screen));
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('还没有角色资产预设'))).toBe(true));
+  const go = actionOf('去新建');
+  expect(go).toBeTruthy();
+  go!.onClick();
+  expect(await screen.findByRole('dialog', { name: '角色资产预设' })).toBeTruthy();
+});
+
+it('悬停标题：清单没拉到手之前不许报具体条数，拉过之后说清下次填哪一条', async () => {
+  presetRoutes();
+  const screen = await ready();
+  const btn = assetBtn(screen);
+  // 这颗按钮是懒加载的：开一次再次创作不该替百分之九十九不点它的人多打一条请求。
+  // 那就更不许在还不知道清单的时候编一个数出来。
+  expect(http.mock.calls.some(([path]) => String(path) === '/api/clone/character-presets')).toBe(false);
+  expect(btn.title).toContain('把一段常驻的人物设定填进这句提示词');
+  expect(btn.title).toContain('右键可以新建、修改、管理');
+  expect(btn.title).not.toMatch(/共 \d+ 条/);
+  // 拉过一回（这里走的是右键）之后，标题就精确到「下次点填哪一条、一共几条」
+  await fireEvent.contextMenu(btn);
+  await assetMenu(screen);
+  await vi.waitFor(() => expect(btn.title).toContain('把「三宫格设定」填进这句提示词'));
+  expect(btn.title).toContain('共 2 条预设');
+});
+
+it('生成中那颗是灰的，连清单都不去拉', async () => {
   // 开弹窗会读一次 /api/clone/jobs/current，「正在生成」是从那儿来的，照它预演
-  assetRoutes({
-    "/api/clone/jobs/current": {
-      ...EMPTY_CLONE_JOB, active: true, job_id: "j1", state: "running", running: true, template_id: 1, image_ids: [],
+  presetRoutes({
+    '/api/clone/jobs/current': {
+      ...EMPTY_CLONE_JOB, active: true, job_id: 'j1', state: 'running', running: true, template_id: 1, image_ids: [],
     },
   });
   const screen = await ready();
   const btn = assetBtn(screen);
   expect(btn.disabled).toBe(true);
   await fireEvent.click(btn);
-  expect(http.mock.calls.some(([path]) => String(path).startsWith("/api/clone/character-asset"))).toBe(false);
+  expect(http.mock.calls.some(([path]) => String(path).startsWith('/api/clone/character-presets'))).toBe(false);
 });
 
 it('只有出图那一族画这颗：视频、音频工作流那句写的是镜头和台词，不塞人物设定', async () => {
-  const video = { ...TPL, media_kind: "video", soundtracks: 0, reference_cells: [] };
-  routes({ ...baseRoutes(), "/api/clone/templates": { items: [video] } });
+  const video = { ...TPL, media_kind: 'video', soundtracks: 0, reference_cells: [] };
+  presetRoutes({ '/api/clone/templates': { items: [video] } });
   const screen = await ready();
-  expect(screen.queryByRole("button", { name: "角色资产" })).toBeNull();
+  expect(screen.queryByRole('button', { name: '角色资产' })).toBeNull();
   // 同一份模板换回出图，这颗就回来：画不画只看这一族出什么，不看别的
-  assetRoutes();
+  presetRoutes();
   const back = await ready();
-  expect(back.queryByRole("button", { name: "角色资产" })).toBeTruthy();
+  expect(back.queryByRole('button', { name: '角色资产' })).toBeTruthy();
+});
+
+// ---------- 右键那一层：菜单挑一条、进管理弹窗（2026-12-28 苏醒：「右键点击角色资产按钮，
+// 可以修改添加，管理预设提示词」）----------
+
+it('右键出菜单：清单里两条各一行、亮的是默认那条，末尾是「管理预设…」', async () => {
+  presetRoutes();
+  const screen = await ready();
+  await fireEvent.contextMenu(assetBtn(screen));
+  await assetMenu(screen);
+  const rows = screen.getAllByRole('menuitem');
+  expect(rows.map((row: HTMLElement) => row.textContent?.trim())).toEqual(['三宫格设定', '纯背面', '管理预设…']);
+  // 高亮那行＝左键下次会填的那行，两件事不许是两个东西
+  expect(rows[0].className).toContain('active');
+  expect(rows[1].className).not.toContain('active');
+  expect(screen.getAllByRole('separator')).toHaveLength(1);
+});
+
+it('右键先把清单拉回来再画菜单：菜单亮出来时 items 必须已经齐了', async () => {
+  presetRoutes();
+  const screen = await ready();
+  expect(screen.queryByRole('menu')).toBeNull();
+  await fireEvent.contextMenu(assetBtn(screen));
+  await assetMenu(screen);
+  // 先拉后开是 Svelte 5.57 那个「菜单开着时往 items 里追加只多出空注释节点」的绕法，
+  // 顺序倒了这条就会红：菜单画出来了而清单还没回来。
+  const listCalls = http.mock.calls.filter(([path]) => String(path) === '/api/clone/character-presets');
+  expect(listCalls).toHaveLength(1);
+});
+
+it('菜单里挑一条：填那条、顺带成为默认，小条把这两件事都说出来', async () => {
+  presetRoutes();
+  const screen = await ready();
+  await fireEvent.contextMenu(assetBtn(screen));
+  await assetMenu(screen);
+  await fireEvent.click(screen.getByRole('menuitem', { name: '纯背面' }));
+  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
+  await vi.waitFor(() => expect(ta.value).toBe(PRESET_B.text));
+  const put = http.mock.calls.find(([path, init]) =>
+    String(path) === '/api/clone/character-presets/default' && (init as RequestInit)?.method === 'PUT');
+  expect(put).toBeTruthy();
+  expect(JSON.parse(String((put?.[1] as RequestInit)?.body))).toEqual({ preset_id: 2 });
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('下次左键也填这条'))).toBe(true));
+  // 默认跟着走：悬停标题说的就是下一次左键
+  await vi.waitFor(() => expect(assetBtn(screen).title).toContain('把「纯背面」填进这句提示词'));
+});
+
+it('菜单点「管理预设…」开管理弹窗，编辑器落在默认那条上', async () => {
+  presetRoutes();
+  const screen = await ready();
+  await fireEvent.contextMenu(assetBtn(screen));
+  await assetMenu(screen);
+  await fireEvent.click(screen.getByRole('menuitem', { name: '管理预设…' }));
+  const box = await screen.findByRole('dialog', { name: '角色资产预设' });
+  expect((box.querySelector('[aria-label="预设名字"]') as HTMLInputElement)?.value).toBe('三宫格设定');
+  expect(screen.getAllByRole('option')).toHaveLength(2);
+});
+
+it('第一下 Esc 只收右键菜单，第二下才关掉再次创作：别让人按错一层就把活丢了', async () => {
+  let closed = 0;
+  presetRoutes();
+  const screen = await ready({ onClose: () => { closed += 1; } });
+  await fireEvent.contextMenu(assetBtn(screen));
+  await assetMenu(screen);
+  await fireEvent.keyDown(window, { key: 'Escape' });
+  await tick();
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(closed).toBe(0);
+  await fireEvent.keyDown(window, { key: 'Escape' });
+  await vi.waitFor(() => expect(closed).toBe(1));
+  expect(screen.getByLabelText('提示词')).toBeTruthy();
 });
 
 // ---------- 角色资产顺带切比例（2026-12-28 苏醒：点了角色资产，生图比例自动到 4:3）----------
@@ -5180,12 +5336,7 @@ const pillText = (screen: any) =>
   screen.container.querySelector('.cm-params-pill .cm-pill-text')?.textContent ?? '';
 
 const ratioRoutes = (items: unknown[], over: Record<string, unknown> = {}) =>
-  routes({
-    ...baseRoutes(),
-    '/api/clone/templates': { items },
-    '/api/clone/character-asset': { path: ASSET_PATH, text: ASSET_TEXT },
-    ...over,
-  });
+  presetRoutes({ '/api/clone/templates': { items }, ...over });
 
 it('点角色资产把比例一起切到 4:3：胶囊上看得见、弹层里那一档亮起来、提交的是那一档的原值', async () => {
   let submitted: any = null;
@@ -5210,12 +5361,24 @@ it('点角色资产把比例一起切到 4:3：胶囊上看得见、弹层里那
   expect(submitted.controls['13.aspect_ratio']).toBe('4:3');
 });
 
+it('从右键菜单挑一条也把比例切过去：换一条预设不是只换个说法', async () => {
+  ratioRoutes([TPL_RATIO]);
+  const screen = await ready();
+  await fireEvent.contextMenu(assetBtn(screen));
+  await assetMenu(screen);
+  await fireEvent.click(screen.getByRole('menuitem', { name: '纯背面' }));
+  await vi.waitFor(() => expect(pillText(screen)).toContain('4:3'));
+  await vi.waitFor(() => expect(get(toasts).some(
+    (item) => item.message.includes('已填入「纯背面」') && item.message.includes('出图比例切到 4:3'),
+  )).toBe(true));
+});
+
 it('这份工作流没有 4:3 那一档就不动比例，小条也不提比例——不替它发明一档', async () => {
-  assetRoutes();
+  presetRoutes();
   const screen = await ready();
   expect(pillText(screen)).toContain('1:1');
   await fireEvent.click(assetBtn(screen));
-  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已填入角色资产'))).toBe(true));
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已填入「三宫格设定」'))).toBe(true));
   expect(get(toasts).some((item) => item.message.includes('比例'))).toBe(false);
   expect(pillText(screen)).toContain('1:1');
 });
@@ -5240,7 +5403,7 @@ it('那段设定本来就在框里时比例照样切过去，那颗撤销只退�
   await fireEvent.input(ta, { target: { value: ASSET_TEXT } });
   await fireEvent.click(assetBtn(screen));
   await vi.waitFor(() => expect(get(toasts).some(
-    (item) => item.message.includes('已经有这段角色资产') && item.message.includes('出图比例切到 4:3'),
+    (item) => item.message.includes('已经有「三宫格设定」') && item.message.includes('出图比例切到 4:3'),
   )).toBe(true));
   await vi.waitFor(() => expect(actionOf('撤销')).toBeTruthy());
   actionOf('撤销')!.onClick();
@@ -5252,7 +5415,7 @@ it('本来就在 4:3 时小条不提比例，那一档也不会被点跑', async
   ratioRoutes([TPL_ON43]);
   const screen = await ready();
   await fireEvent.click(assetBtn(screen));
-  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已填入角色资产'))).toBe(true));
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已填入「三宫格设定」'))).toBe(true));
   expect(get(toasts).some((item) => item.message.includes('比例'))).toBe(false);
   expect(pillText(screen)).toContain('4:3');
 });

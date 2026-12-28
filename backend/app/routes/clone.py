@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from .. import character_asset, clone_bundled, clone_jobs, clone_sources, clone_templates
+from .. import character_presets, clone_bundled, clone_jobs, clone_sources, clone_templates
 from ..cloud import accounts as cloud_accounts
 from ..cloud import client as cloud_client
 from ..cloud import engine as cloud_engine
@@ -313,21 +313,67 @@ def image_sources(image_id: int) -> dict:
     return clone_sources.lookup(image_id)
 
 
-# ---------- 角色资产 ----------
+# ---------- 角色资产预设 ----------
 
 
-@router.get("/character-asset")
-def read_character_asset() -> dict:
-    """「角色资产」那颗按钮的数据源：读用户自己维护的那份人物设定文案。
+class PresetInput(BaseModel):
+    """名字和正文的空与长都不在这里设卡。
 
-    一次点击读一次盘，不缓存（口径见 app/character_asset.py）。路径是后端那个常量，
-    不接前端传来的 path：那等于开一个「读本机任意文件」的口子，而这里只有一个该读的文件。
+    两处各设一遍一定对不齐，而先撞上的会是 pydantic 那条英文列表——界面拿到的是
+    「String should have at most 40 characters」这种没法照着修的话。上限与说法只在
+    character_presets.clean_name / clean_text 一处，那里回的是能照着改的一句中文。
     """
-    try:
-        target, text = character_asset.load_character_asset()
-    except character_asset.CharacterAssetError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    return {"path": str(target), "text": text}
+
+    name: str = ""
+    text: str = ""
+
+
+class PresetPatch(BaseModel):
+    """改一条预设：没出现的字段一个字不动。"""
+
+    name: str | None = None
+    text: str | None = None
+
+
+class PresetDefaultInput(BaseModel):
+    preset_id: int | None = None
+
+
+@router.get("/character-presets")
+def read_character_presets() -> dict:
+    """预设清单 + 现在哪一条是默认 + 「从文件导入」认的那份文件路径。"""
+    return character_presets.list_payload()
+
+
+@router.post("/character-presets")
+def create_character_preset(payload: PresetInput) -> dict:
+    return character_presets.save(payload.model_dump())
+
+
+@router.put("/character-presets/default")
+def set_character_preset_default(payload: PresetDefaultInput) -> dict:
+    """左键那颗「角色资产」下次填哪一条。"""
+    return character_presets.set_default(payload.preset_id)
+
+
+@router.post("/character-presets/import-file")
+def import_character_preset_file() -> dict:
+    """把登记的那份 txt 重新导成一条预设。
+
+    路径不接前端给的：那等于开一个「读本机任意文件」的口子，而这里只有一个该读的文件
+    （口径同上一版那条 /character-asset）。导进来是一条新预设，不动库里原有的那几条。
+    """
+    return character_presets.import_default_file()
+
+
+@router.patch("/character-presets/{preset_id}")
+def update_character_preset(preset_id: int, payload: PresetPatch) -> dict:
+    return character_presets.save(payload.model_dump(exclude_unset=True), preset_id)
+
+
+@router.delete("/character-presets/{preset_id}")
+def delete_character_preset(preset_id: int) -> dict:
+    return character_presets.remove(preset_id)
 
 
 # ---------- 生成 ----------

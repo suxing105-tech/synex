@@ -19,9 +19,9 @@
   "charsetGroups": {
     "latin+punct": 2898,
     "gb2312": 6763,
-    "source": 1890
+    "source": 1893
   },
-  "totalBytes": 5941224,
+  "totalBytes": 5939600,
   "licenseFile": "frontend/src-tauri/resources/OFL-SeekX-Sans.txt",
   "files": [
     {
@@ -29,40 +29,40 @@
       "family": "SeekX Sans",
       "subfamily": "Regular",
       "weight": 400,
-      "bytes": 1170860,
-      "sha256": "9b84c1a0bbac1f58d6e565492f2543631d806b983ba3d520e9a11681bc81efab"
+      "bytes": 1170348,
+      "sha256": "dc7de2d03369a59e8bf96e981ce09d29d20db742948bb1a33ba48e50c982ef4d"
     },
     {
       "file": "seekx-sans-medium.woff2",
       "family": "SeekX Sans",
       "subfamily": "Medium",
       "weight": 500,
-      "bytes": 1199780,
-      "sha256": "9743fffae2ac184c2f85811096ba26e9d0d63508b496cafbaa77e33eb13d6568"
+      "bytes": 1199408,
+      "sha256": "469a984fd1f01862bf88e98439369ba40775f4076d4303720b8cda25138cac1c"
     },
     {
       "file": "seekx-sans-semibold.woff2",
       "family": "SeekX Sans",
       "subfamily": "SemiBold",
       "weight": 600,
-      "bytes": 1210096,
-      "sha256": "c597f2404ddb01ad8357f7bfde09fe951cb5dffaa03e04a99821f2eff8b6afff"
+      "bytes": 1209892,
+      "sha256": "116436089e47aaf1f8c0a486372eb737e276756adf0e541f4f225522e5284006"
     },
     {
       "file": "seekx-sans-bold.woff2",
       "family": "SeekX Sans",
       "subfamily": "Bold",
       "weight": 700,
-      "bytes": 1209960,
-      "sha256": "d46a374341643a302ea135154cb22064696cbb99e7bbb3439b8e7f015f7f98ff"
+      "bytes": 1209236,
+      "sha256": "342597fb515e9e3c4f0b50dcc1460e0202abbf43b817edcebca4063c366ba611"
     },
     {
       "file": "seekx-sans-condensed-regular.woff2",
       "family": "SeekX Sans Condensed",
       "subfamily": "Regular",
       "weight": 400,
-      "bytes": 1150528,
-      "sha256": "c0a1ae680b3ebc01737bda92e2e4bb1735fefea1be0925b91e905ebc1c965b18"
+      "bytes": 1150716,
+      "sha256": "ae37cca570224f06ffa875c9d98cb4f673e2187b110fb17e58d15be1864efbfd"
     }
   ]
 }

@@ -2292,9 +2292,6 @@ export const CLONE_SETTINGS_TAB = "再次创作";
 /** 被删掉的随包工作流：设置页「已隐藏的内置工作流」那一栏用它。 */
 export type CloneHiddenBuiltin = { key: string; name: string; media_kind: string };
 
-/** 角色资产：用户在自己盘上长期维护的那份人物设定文案，一键填进提示词框。 */
-export type CharacterAsset = { path: string; text: string };
-
 export const cloneApi = {
   templates(): Promise<{ items: CloneTemplate[] }> {
     return api.http<{ items: CloneTemplate[] }>("/api/clone/templates");
@@ -2351,14 +2348,6 @@ export const cloneApi = {
   /** 这张图当初喂了哪几张参考图。再次创作生成过的才有，没记过时 references 是空的。 */
   sources(id: number): Promise<CloneSources> {
     return api.http<CloneSources>(`/api/clone/sources/${id}`);
-  },
-  /**
-   * 「角色资产」那颗按钮的数据源：读用户自己维护的那份人物设定文案。
-   * 每次点都真发一次请求——文案在他手里改，缓存只会让他以为改了没生效。
-   * 读不到时后端回 404，detail 里是说清了哪份文件读不了的话，这里不换说法。
-   */
-  characterAsset(): Promise<CharacterAsset> {
-    return api.http<CharacterAsset>("/api/clone/character-asset");
   },
   currentJob(): Promise<CloneJob> {
     return api.http<CloneJob>("/api/clone/jobs/current");

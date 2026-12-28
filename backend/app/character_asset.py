@@ -8,6 +8,8 @@
   否则他改完文案发现界面里还是老那一句，只会以为功能坏了。
 - 读文本走 skill_packages.read_text_bytes：记事本存的 .txt 可能是 UTF-8 带 BOM、
   也可能是 GBK，那边已经按 utf-8-sig / gbk / big5 依次试过一遍，这里不再造一套。
+- 换行在出口处一律折成 LF。记事本写出来的是 CRLF，而浏览器的输入框会把贴进去的换行归一成
+  LF：两头不一致时，「这段已经在框里就别再接第二遍」那道去重认不出来，连点两下接出两坨长文。
 - 读不出来要说清是哪份文件读不了。按钮点下去没反应，比报错难查得多。
 """
 from __future__ import annotations
@@ -22,6 +24,11 @@ DEFAULT_CHARACTER_ASSET_PATH = r"F:\常用\人物参考图（正面）.txt"
 # 保险丝，不是功能：这份文案是人手写来贴进提示词框的，读到几 MB 一定是挑错了文件
 # （日志、整本书），那种内容甩进输入框只会把弹窗卡住。
 MAX_ASSET_BYTES = 2_000_000
+
+
+def normalize_newlines(value: str) -> str:
+    """CRLF / 老 Mac 的 CR 一律折成 LF。全站只有这一处归一换行，别处不许各防一遍。"""
+    return str(value or "").replace("\r\n", "\n").replace("\r", "\n")
 
 
 class CharacterAssetError(Exception):
@@ -56,7 +63,7 @@ def load_character_asset(path: str | Path | None = None) -> tuple[Path, str]:
         raise CharacterAssetError(
             f"角色资产文件太大了（{len(blob) // 1024} KB），不像是能填进提示词的一段话：{target}"
         )
-    text = read_text_bytes(blob).strip()
+    text = normalize_newlines(read_text_bytes(blob)).strip()
     if not text:
         raise CharacterAssetError(f"角色资产文件是空的：{target}")
     return target, text

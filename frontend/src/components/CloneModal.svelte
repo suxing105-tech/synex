@@ -23,6 +23,7 @@
   import CloneCanvas from "./CloneCanvas.svelte";
   import ContextMenu, { type ContextMenuItem } from "./ContextMenu.svelte";
   import PromptSkillModal from "./PromptSkillModal.svelte";
+  import CharacterPresetModal from "./CharacterPresetModal.svelte";
   import MaskEditor from "./MaskEditor.svelte";
   import OutpaintBoard from "./OutpaintBoard.svelte";
   import type { CanvasEscape } from "../lib/clone-canvas";
@@ -62,6 +63,14 @@
   import { isUpscaleTemplate } from "../lib/upscale";
   import type { ImageSummary, ImportResponse, MediaFeedItem } from "../lib/types";
   import { errorMessage } from "../lib/reverse-prompts";
+  import {
+    characterPresetDefaultId,
+    characterPresets,
+    choosePresetAsDefault,
+    loadCharacterPresets,
+    presetToInsert,
+    type CharacterPreset,
+  } from "../lib/character-presets";
   import {
     KIND_WORDS, loadPromptSkills, missingMarks, missingStructure, pickSkillFor, promptSkills,
     promptSkillsApi, promptSkillSettings, setDefaultSkill, targetLanguage, TRANSLATE_WORDS,
@@ -1905,6 +1914,12 @@
    * 让人连点三下就会排进三个请求，回来的顺序谁先谁后没人管。
    */
   let assetBusy = $state(false);
+  /* 「角色资产」的右键菜单与预设管理弹窗（2026-12-28 苏醒：「右键点击角色资产按钮，
+     可以修改添加，管理预设提示词」）。两层的开法照旁边技能那一对，别让人对两棵挨着的
+     按钮记两套手感。 */
+  let assetMenu = $state(false);
+  let assetMenuAt = $state({ x: 0, y: 0 });
+  let presetModal = $state(false);
 
   /**
    * 被技能改写掉的那一版提示词（2026-11-12 苏醒：「优化之后我希望旁边还有一个撤销按钮，
@@ -2122,24 +2137,90 @@
   }
 
   /**
-   * 「角色资产」：把用户在自己盘上维护的那份人物设定填进这句提示词。
+   * 右键菜单上那几行：清单里的预设 + 「管理预设…」。
    *
-   * 一次点击读一次盘（后端不缓存），所以他在记事本里改完文案，回弹窗再点就是新那句。
-   * 框里空着就直接放进去；已经有话就在后面空一行接上——手写的部分不许被覆盖。
-   * 那段设定本来就在框里时一个字都不改，只在小条上说一声。
-   * 读不到文件是小条上那句带路径的原话，不换说法：换机器、挪盘、改名全靠它查。
+   * 高亮那一条＝左键下次会填的那一条。口径同技能菜单：在菜单里挑了哪条，左键就跟着改，
+   * 别让「我刚点过的那条」和「左键会填的那条」是两个东西。
+   * 清单是空的时不画一条死的分隔线，直接给一个进管理弹窗的入口。
    */
-  async function insertCharacterAsset() {
+  const assetMenuItems = $derived.by<ContextMenuItem[]>(() => {
+    const list = $characterPresets;
+    if (!list.length) {
+      return [{ label: "还没有预设，去建一条", onClick: () => { presetModal = true; } }];
+    }
+    const picked = list.map((item) => ({
+      label: item.name,
+      active: item.id === $characterPresetDefaultId,
+      onClick: () => void insertCharacterAsset(item),
+    }));
+    return [...picked, { kind: "sep" }, { label: "管理预设…", onClick: () => { presetModal = true; } }];
+  });
+
+  /**
+   * 右键：先把清单拉回来，再画菜单。顺序不能倒——ContextMenu 在 Svelte 5.57.0 上有个
+   * 已知的毛病：菜单开着时往 items 里追加条目，新条目只多出几个空注释节点。先拉后开
+   * 只在每回第一次付这点延迟（口径同 openSkillMenu 那段说明）。
+   */
+  function openAssetMenu(event: MouseEvent) {
+    if (!offerCharacterAsset || assetBusy || promptLocked) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const at = { x: event.clientX + 2, y: event.clientY + 2 };
+    void loadCharacterPresets()
+      .catch((err) => {
+        pushToast(errorMessage(err), { kind: "error", ttl: 5000 });
+      })
+      .then(() => {
+        // 拉清单这几毫秒里弹窗可能已经被关掉，别把菜单甩在一个关了的东西上
+        if (!open) return;
+        assetMenuAt = at;
+        assetMenu = true;
+      });
+  }
+
+  /** 那颗钮的悬停提示：清单里有几条、下次点会填哪一条，都说在 pointer 上。 */
+  const assetTitle = $derived.by(() => {
+    if (promptLocked) return promptLockNote;
+    const want = presetToInsert($characterPresets, $characterPresetDefaultId);
+    if (!want) return "把一段常驻的人物设定填进这句提示词\n（右键可以新建、修改、管理这些预设）";
+    return "把「" + want.name + "」填进这句提示词\n（共 " + $characterPresets.length
+      + " 条预设；右键可以换一条，或新建、修改、管理）";
+  });
+
+  /**
+   * 「角色资产」：把一条预设填进这句提示词，顺带把出图比例切到 4:3。
+   *
+   * 左键不传 preset——填默认那条（删了默认会退到清单第一条，口径见 presetToInsert）。
+   * 右键传 preset——填挑中那条，并把它设为默认：他刚点过的那条就是下一条要用的那条。
+   * 框里空着就直接放进去；已经有话就在后面空一行接上，手写的那一句不许被覆盖。
+   * 那段已经在框里时一个字都不改，只在小条上说一声（比例照样切，撤销只退比例）。
+   */
+  async function insertCharacterAsset(picked?: CharacterPreset) {
     if (assetBusy || promptLocked) return;
     assetBusy = true;
     try {
-      const asset = await cloneApi.characterAsset();
-      const next = mergeCharacterAsset(prompt, asset?.text ?? "");
+      const list = await loadCharacterPresets();
+      const preset = picked ?? presetToInsert(list.items, list.default_id ?? $characterPresetDefaultId);
+      if (!preset) {
+        pushToast("还没有角色资产预设，先建一条", {
+          kind: "info",
+          ttl: 8000,
+          actions: [{ label: "去新建", primary: true, onClick: () => { presetModal = true; } }],
+        });
+        return;
+      }
+      const next = mergeCharacterAsset(prompt, preset.text);
+      // 从菜单挑的那条顺带成为默认：菜单已经关了，不回一条他会以为刚才点的那条没生效。
+      let becameDefault = false;
+      if (picked && picked.id !== list.default_id) {
+        await choosePresetAsDefault(picked.id);
+        becameDefault = true;
+      }
       // 比例跟着一起切：文案填进去、档位还停在原处，这一趟就只办了一半。
       const ratio = applyAssetRatio();
       const note = ratio ? "，出图比例切到 " + ASSET_RATIO : "";
       if (next === null) {
-        pushToast("这句提示词里已经有这段角色资产了" + note, {
+        pushToast("这句提示词里已经有「" + preset.name + "」了" + note, {
           kind: "info",
           // 只动了比例也给那颗撤销：档位是他没让我改的东西，改了就给退路。
           ttl: ratio ? 10000 : 4000,
@@ -2148,7 +2229,7 @@
         return;
       }
       await adoptPromptText(next);
-      pushToast("已填入角色资产：" + asset.path + note, {
+      pushToast("已填入「" + preset.name + "」" + note + (becameDefault ? "，下次左键也填这条" : ""), {
         kind: "success",
         ttl: 10000,
         // 和框右下角那几颗同一个撤销：接错了、接重了，点一下回到点之前那一句；
@@ -2326,11 +2407,14 @@
         maskOpen = false;
         return;
       }
-      // 技能那两层（右键菜单 / 技能弹窗）比什么都靠上，第一下 Esc 只收它们。
-      if (skillMenu || skillModal) {
+      // 技能与角色资产那四层（两棵右键菜单 / 两个管理弹窗）比什么都靠上，
+      // 第一下 Esc 只收它们。
+      if (skillMenu || skillModal || assetMenu || presetModal) {
         e.preventDefault();
         skillMenu = false;
         skillModal = false;
+        assetMenu = false;
+        presetModal = false;
         return;
       }
       // 弹出的菜单开着时 Esc 先收菜单，别一下把整个弹窗关掉。
@@ -2700,8 +2784,9 @@
                              不是上面那一排参考素材的按钮，所以不跟它们挤在一排。 -->
                         <button class="cm-asset" type="button"
                           disabled={promptLocked || assetBusy} aria-busy={assetBusy}
-                          title={promptLocked ? promptLockNote : "把本地那份人物设定填进这句提示词\n（框里已经有话就在后面接一段，不覆盖现在这一句）"}
-                          onclick={() => void insertCharacterAsset()}>角色资产</button>
+                          title={assetTitle}
+                          onclick={() => void insertCharacterAsset()}
+                          oncontextmenu={openAssetMenu}>角色资产</button>
                       {/if}
                     </div>
                     <div class="cm-prompt-wrap" class:has-tools={skillKind !== null || offerWorkflowPrompt} class:is-locked={promptLocked}>
@@ -3312,6 +3397,11 @@
 <ContextMenu bind:open={skillMenu} x={skillMenuAt.x} y={skillMenuAt.y} items={skillMenuItems} />
 
 <PromptSkillModal open={open && skillModal} onClose={() => (skillModal = false)} />
+
+<!-- 角色资产那两层同上：右键菜单要 fixed 到指针位置，管理弹窗要盖住再次创作这一层。 -->
+<ContextMenu bind:open={assetMenu} x={assetMenuAt.x} y={assetMenuAt.y} items={assetMenuItems} />
+
+<CharacterPresetModal open={open && presetModal} onClose={() => (presetModal = false)} />
 
 <style>
   /* 与「放大」同一层、同一块底色（2026-11-04 苏醒：「再次创作和放大功能一样，收进缩略图区域，

@@ -20,6 +20,10 @@ export const shortcutActions = [
   // 预览顶栏那两个旋转按钮的键盘入口：裸方向键已经给上一张/下一张，旋转用 Alt 修饰。
   { id: "rotateLeft", label: "预览：向左旋转 90°（存回原文件）", key: "alt+arrowleft" },
   { id: "rotateRight", label: "预览：向右旋转 90°（存回原文件）", key: "alt+arrowright" },
+  // 裁切的键盘入口用裸 c（2026-12-28 定）：这一层里裸方向键是切图、Alt+方向键是旋转、
+  // Space 是下一张，c 一直是空的；而它和旋转是同一类动作（改像素并写回原文件），
+  // 摆在同一排快捷键里说得通。Esc 是「退出裁剪」，不用单独设键。
+  { id: "crop", label: "预览：进入 / 退出裁剪", key: "c" },
 ] as const;
 export type ShortcutId = typeof shortcutActions[number]["id"];
 export type ShortcutMap = Record<ShortcutId, string>;

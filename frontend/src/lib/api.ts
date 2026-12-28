@@ -1,5 +1,6 @@
 import { backendUrl } from "./backend-url";
 import type { MoveResult } from "./move-result";
+import type { CropRect } from "./crop-rect";
 import type {
   ArchivedFolder,
   ComfyuiConfigUpdate,
@@ -138,6 +139,23 @@ export const imagesApi = {
     return http<ImageSummary>(`/api/images/${id}/rotate`, {
       method: "POST",
       body: JSON.stringify({ direction }),
+    });
+  },
+  /**
+   * 裁切结果：更新后的行 + 那份备份的文件名。撤销必须把 backup 原样带回去，
+   * 后端只认「这张图最新的那一份」是不是它 —— 它是这次操作的收据，不是路径。
+   */
+  crop(id: number, rect: CropRect): Promise<{ image: ImageSummary; backup: string }> {
+    return http<{ image: ImageSummary; backup: string }>(`/api/images/${id}/crop`, {
+      method: "POST",
+      body: JSON.stringify(rect),
+    });
+  },
+  /** 撤销刚刚那一次裁切：把 crop-undo 里那份原件原样写回（不重编码）。形状与 crop 一致。 */
+  cropUndo(id: number, backup: string): Promise<{ image: ImageSummary; backup: string }> {
+    return http<{ image: ImageSummary; backup: string }>(`/api/images/${id}/crop/undo`, {
+      method: "POST",
+      body: JSON.stringify({ backup }),
     });
   },
   reveal(id: number): Promise<{ ok: boolean; id: number; path: string; method: string }> {

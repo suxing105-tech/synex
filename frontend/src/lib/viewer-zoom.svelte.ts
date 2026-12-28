@@ -197,6 +197,17 @@ export class ViewerZoom {
   onPointerDown = (e: PointerEvent): void => {
     if (this.mode !== "zoom" || !this.enabled) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    this.beginPan(e);
+  };
+
+  /**
+   * 平移起手，只跳过「哪个键才算抓手」那一条判断，其余口径原样共用。
+   *
+   * 给宿主自己判完按键再动手的场合用：图片裁剪层里左键归裁切框、中键才是临时抓手。
+   * 平移的 clamp、指针捕获、dragMoved 判定只该有一份，宿主抄一份下次改口径就漂。
+   */
+  beginPan = (e: PointerEvent): void => {
+    if (this.mode !== "zoom" || !this.enabled) return;
     if (this.opts.preventDefaultDrag) e.preventDefault();
     e.stopPropagation();
     this.dragMoved = false;

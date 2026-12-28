@@ -115,4 +115,21 @@ describe("自定义快捷键", () => {
     shortcutSettings.set({ ...defaultShortcuts, rotateRight: "shift+arrowright" });
     expect(matchesAction(new KeyboardEvent("keydown", { key: "ArrowRight", shiftKey: true }), "rotateRight")).toBe(true);
   });
+  it("预览裁切：默认裸 c，进出同一颗键，不与这一层已有键位抢", () => {
+    expect(defaultShortcuts).toMatchObject({ crop: "c" });
+    expect(validateShortcuts(defaultShortcuts)).toBeNull();
+    const bare = new KeyboardEvent("keydown", { key: "c" });
+    expect(matchesAction(bare, "crop")).toBe(true);
+    // c 归裁切之后，Space 仍是「预览下一张」，Shift+C 仍是在 ComfyUI 打开
+    expect(matchesAction(bare, "preview")).toBe(false);
+    const shiftC = new KeyboardEvent("keydown", { key: "c", shiftKey: true });
+    expect(matchesAction(shiftC, "crop")).toBe(false);
+    expect(matchesAction(shiftC, "comfy")).toBe(true);
+    // 设置页那一行由 shortcutActions 自动渲染，键位照 shortcutLabel 显示
+    const ui = render(ShortcutSettings);
+    expect(ui.getByRole("button", { name: "设置预览：进入 / 退出裁剪快捷键" }).textContent).toBe("C");
+    // 改过键也得认：顶栏那颗裁切钮的 hover 提示读的就是这一条
+    shortcutSettings.set({ ...defaultShortcuts, crop: "x" });
+    expect(matchesAction(new KeyboardEvent("keydown", { key: "x" }), "crop")).toBe(true);
+  });
 });

@@ -88,13 +88,13 @@ describe("预览顶栏旋转 90°", () => {
     const rotate = rotateStub(2);
     const ui = open(img(1, "a.png", 300), img(2, "b.png", 100));
     expect(ui.getByRole("img").getAttribute("src")).toContain("cache=2");
-    expect(ui.getByRole("img").getAttribute("src")).not.toContain("v=r");
+    expect(ui.getByRole("img").getAttribute("src")).not.toContain("v=w");
     await fireEvent.click(right(ui));
     await waitFor(() => expect(toast(ui)).toContain("已保存"));
     expect(rotate).toHaveBeenCalledWith(2, "right");
     expect(toast(ui)).toBe("已保存：顺时针旋转 90°");
     // src 一个字符不变浏览器就不会重新取图，写盘后必须带上版本号
-    expect(ui.getByRole("img").getAttribute("src")).toContain("cache=2&v=r1");
+    expect(ui.getByRole("img").getAttribute("src")).toContain("cache=2&v=w1");
     expect(refreshFeed).toHaveBeenCalledWith({ keepScroll: true });
     // 写盘把 mtime 改成现在 → 这一张排到列表最前，但看的仍是它
     expect(ui.getByRole("img").getAttribute("alt")).toBe("b.png");

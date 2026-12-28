@@ -221,6 +221,28 @@ describe("ViewerZoom：拖动与单击的区分", () => {
     zoom.onPointerDown(e);
     expect(zoom.dragging).toBe(false);
   });
+
+  it("beginPan：宿主自己判完按键后中键也能平移，其余口径与 onPointerDown 同一条", () => {
+    const { zoom } = make({ content: { w: 2000, h: 1200 }, viewport: { w: 1000, h: 800 }, inset: 0 });
+    zoom.setZoom100();
+    const mid = pointer(10, 10);
+    (mid as unknown as { button: number }).button = 1;
+    // 两者的唯一分别就是这一条按键判断：onPointerDown 只认左键
+    zoom.onPointerDown(mid);
+    expect(zoom.dragging).toBe(false);
+    // 图片裁剪层里左键归裁切框、中键才是临时抓手，所以它先判按键再叫 beginPan，
+    // 而不是自己抄一份平移逻辑（抄一份就有第二个真源，下次改 clamp 必漏）。
+    zoom.beginPan(mid);
+    expect(zoom.dragging).toBe(true);
+    zoom.onPointerMove(pointer(60, 40));
+    expect(zoom.pan.x).toBe(50);
+    zoom.onPointerUp(pointer(60, 40));
+    expect(zoom.dragging).toBe(false);
+    // 适应窗口态照样不平移：那条判断在 beginPan 里也留着
+    zoom.setFit();
+    zoom.beginPan(pointer(10, 10));
+    expect(zoom.dragging).toBe(false);
+  });
 });
 
 describe("ViewerZoom：对比模式下整体让路", () => {

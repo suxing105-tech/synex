@@ -5053,6 +5053,7 @@ it('最大采样尺寸画成滑块：1024–3840、默认 2560，拖到最右就
 // 同日追加：「右键点击角色资产按钮，可以修改添加，管理预设提示词」——一颗钮背后从一份文件
 // 变成一篮子预设，左键填「默认」那条，右键在菜单里换一条。管理弹窗本身那一大摊在
 // character-preset-modal.test.ts，这里只管那颗按钮和它的右键菜单。
+// 同日再改：点一下从「接在后面」改成「整句替换」（苏醒：「我需要的是替换」）。
 
 const ASSET_PATH = "F:\\常用\\人物参考图（正面）.txt";
 const PRESET_A = {
@@ -5134,27 +5135,38 @@ it('左键点一下填的是打了「默认」那条的正文，小条报的是�
   expect(get(toasts).some((item) => item.message.includes(ASSET_PATH))).toBe(false);
 });
 
-it('框里已经有话时不覆盖：那段设定空一行接在后面', async () => {
+it('框里已经有话时整句换掉：原来那句不留在框里', async () => {
   presetRoutes();
   const screen = await ready();
   const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
   await fireEvent.input(ta, { target: { value: '我要一张雨夜的街景' } });
   await fireEvent.click(assetBtn(screen));
-  await vi.waitFor(() => expect(ta.value).toBe('我要一张雨夜的街景\n\n' + ASSET_TEXT));
+  await vi.waitFor(() => expect(ta.value).toBe(ASSET_TEXT));
+  expect(ta.value).not.toContain('我要一张雨夜的街景');
+  // 苏醒 2026-12-28：「点击角色资产按钮时，提示词是追加到提示词框，我需要的是替换」。
+  // 换掉了一句就不许还报「已填入」：小条得把这一下说实了，旁边就是撤销
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已替换成「三宫格设定」'))).toBe(true));
 });
 
-it('那段设定本来就在框里就不再接第二遍，只在小条上说一声', async () => {
+it('接在后面那一版留下的残留（手写一句 + 设定）：再点一下就干净了', async () => {
   presetRoutes();
   const screen = await ready();
   const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
   await fireEvent.input(ta, { target: { value: '开头一句\n\n' + ASSET_TEXT } });
-  const before = ta.value;
   await fireEvent.click(assetBtn(screen));
-  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已经有「三宫格设定」'))).toBe(true));
-  expect(ta.value).toBe(before);
+  await vi.waitFor(() => expect(ta.value).toBe(ASSET_TEXT));
 });
 
-it('小条上那颗撤销退回点之前那一句：接重了、接错了都能退', async () => {
+it('框里本来就是那条设定就不换第二遍，只在小条上说一声', async () => {
+  presetRoutes();
+  const screen = await ready();
+  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
+  await fireEvent.input(ta, { target: { value: ASSET_TEXT } });
+  await fireEvent.click(assetBtn(screen));
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已经有「三宫格设定」'))).toBe(true));
+  expect(ta.value).toBe(ASSET_TEXT);
+});
+it('那颗撤销把被换掉的那一句原样退回来', async () => {
   presetRoutes();
   const screen = await ready();
   const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
@@ -5205,13 +5217,13 @@ it('悬停标题：清单没拉到手之前不许报具体条数，拉过之后�
   // 这颗按钮是懒加载的：开一次再次创作不该替百分之九十九不点它的人多打一条请求。
   // 那就更不许在还不知道清单的时候编一个数出来。
   expect(http.mock.calls.some(([path]) => String(path) === '/api/clone/character-presets')).toBe(false);
-  expect(btn.title).toContain('把一段常驻的人物设定填进这句提示词');
+  expect(btn.title).toContain('用一段常驻的人物设定替换这句提示词');
   expect(btn.title).toContain('右键可以新建、修改、管理');
   expect(btn.title).not.toMatch(/共 \d+ 条/);
   // 拉过一回（这里走的是右键）之后，标题就精确到「下次点填哪一条、一共几条」
   await fireEvent.contextMenu(btn);
   await assetMenu(screen);
-  await vi.waitFor(() => expect(btn.title).toContain('把「三宫格设定」填进这句提示词'));
+  await vi.waitFor(() => expect(btn.title).toContain('用「三宫格设定」替换这句提示词'));
   expect(btn.title).toContain('共 2 条预设');
 });
 
@@ -5282,7 +5294,7 @@ it('菜单里挑一条：填那条、顺带成为默认，小条把这两件事�
   expect(JSON.parse(String((put?.[1] as RequestInit)?.body))).toEqual({ preset_id: 2 });
   await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('下次左键也填这条'))).toBe(true));
   // 默认跟着走：悬停标题说的就是下一次左键
-  await vi.waitFor(() => expect(assetBtn(screen).title).toContain('把「纯背面」填进这句提示词'));
+  await vi.waitFor(() => expect(assetBtn(screen).title).toContain('用「纯背面」替换这句提示词'));
 });
 
 it('菜单点「管理预设…」开管理弹窗，编辑器落在默认那条上', async () => {

@@ -37,7 +37,7 @@
     promptGroupValues, modeFromRefCount, modeLabel, numberPresets, numberUnit, presetLabel, switchPair, isBoardSlot,
     primaryPromptGroup, promptGroupHint, promptPlaceholder, promptSlots, promptSourceLabel, secondaryPromptGroups,
     ratioOptionFor, ratioShape, referenceCells, referenceIssues, resolvePromptSource, shouldOfferWorkflowPrompt, slotKey, slotVisible, visibleRefCells, voiceAvatar, voiceSample, nativeLanguageOverride,
-    firstFreeRefKey, mergeCharacterAsset, mergedRefCells, openRefKinds, REF_DISPLAY_ORDER,
+    firstFreeRefKey, mergedRefCells, openRefKinds, REF_DISPLAY_ORDER, replaceCharacterAsset,
     CLONE_SETTINGS_TAB, cloneOpen, cloneBatches, clearCloneBatches, armCloneBatchAspect, cloneOutputsOf,
     cloudApi, coinsLabel, isCloudTemplate, mentionsTags, supportsRefFamily,
     type CloudStatus,
@@ -2178,22 +2178,24 @@
       });
   }
 
-  /** 那颗钮的悬停提示：清单里有几条、下次点会填哪一条，都说在 pointer 上。 */
+  /** 那颗钮的悬停提示：清单里有几条、下次点会换成哪一条，都说在 pointer 上。 */
   const assetTitle = $derived.by(() => {
     if (promptLocked) return promptLockNote;
     const want = presetToInsert($characterPresets, $characterPresetDefaultId);
-    if (!want) return "把一段常驻的人物设定填进这句提示词\n（右键可以新建、修改、管理这些预设）";
-    return "把「" + want.name + "」填进这句提示词\n（共 " + $characterPresets.length
+    if (!want) return "用一段常驻的人物设定替换这句提示词\n（右键可以新建、修改、管理这些预设）";
+    return "用「" + want.name + "」替换这句提示词\n（共 " + $characterPresets.length
       + " 条预设；右键可以换一条，或新建、修改、管理）";
   });
 
   /**
-   * 「角色资产」：把一条预设填进这句提示词，顺带把出图比例切到 4:3。
+   * 「角色资产」：用一条预设整句替换这句提示词，顺带把出图比例切到 4:3。
    *
-   * 左键不传 preset——填默认那条（删了默认会退到清单第一条，口径见 presetToInsert）。
-   * 右键传 preset——填挑中那条，并把它设为默认：他刚点过的那条就是下一条要用的那条。
-   * 框里空着就直接放进去；已经有话就在后面空一行接上，手写的那一句不许被覆盖。
-   * 那段已经在框里时一个字都不改，只在小条上说一声（比例照样切，撤销只退比例）。
+   * 左键不传 preset——换成默认那条（删了默认会退到清单第一条，口径见 presetToInsert）。
+   * 右键传 preset——换成挑中那条，并把它设为默认：他刚点过的那条就是下一条要用的那条。
+   * 框里空着是填进去，已经有话就是把那一句整句换掉（原话 2026-12-28 苏醒：「我需要的是替换」）——
+   * 这份预设本身就是一整套完整的人物要求，接在手打那句后面只会两套要求互相打架。
+   * 框里本来就是这一条时一个字都不改，只在小条上说一声（比例照样切，撤销只退比例）。
+   * 被换掉的那一句进 promptUndo，小条上那颗撤销原样退回来。
    */
   async function insertCharacterAsset(picked?: CharacterPreset) {
     if (assetBusy || promptLocked) return;
@@ -2209,7 +2211,8 @@
         });
         return;
       }
-      const next = mergeCharacterAsset(prompt, preset.text);
+      const hadOwnText = Boolean(prompt.trim()); // 原本有字就是被换掉了一句，小条要说实话
+      const next = replaceCharacterAsset(prompt, preset.text);
       // 从菜单挑的那条顺带成为默认：菜单已经关了，不回一条他会以为刚才点的那条没生效。
       let becameDefault = false;
       if (picked && picked.id !== list.default_id) {
@@ -2229,10 +2232,12 @@
         return;
       }
       await adoptPromptText(next);
-      pushToast("已填入「" + preset.name + "」" + note + (becameDefault ? "，下次左键也填这条" : ""), {
+      // 框里原本有字就说「替换」：他被换掉了一句，这一下得看得见，旁边就是撤销
+      pushToast((hadOwnText ? "已替换成「" : "已填入「") + preset.name + "」" + note
+        + (becameDefault ? "，下次左键也填这条" : ""), {
         kind: "success",
         ttl: 10000,
-        // 和框右下角那几颗同一个撤销：接错了、接重了，点一下回到点之前那一句；
+        // 和框右下角那几颗同一个撤销：换错了、多点了一下，点一下回到点之前那一句；
         // 顺带把这一颗改掉的比例一起退回去——一次点击动的两处，一次撤销全收回。
         actions: [{
           label: "撤销",
@@ -2780,7 +2785,7 @@
                       <p class="cm-block-title">{promptBlockTitle || "完整提示词"}</p>
                       {#if offerCharacterAsset}
                         <!-- 角色资产（2026-12-28 苏醒：「增加一个角色资产按钮，点击的时候把这个文件的文字自动输入到完整提示词框中」）。
-                             摆在小标题这行的右端：它是「给这句话补一段人物设定」，属于提示词这一块，
+                             摆在小标题这行的右端：它是「把这句话换成一段人物设定」，属于提示词这一块，
                              不是上面那一排参考素材的按钮，所以不跟它们挤在一排。 -->
                         <button class="cm-asset" type="button"
                           disabled={promptLocked || assetBusy} aria-busy={assetBusy}

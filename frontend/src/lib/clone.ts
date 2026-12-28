@@ -1072,21 +1072,22 @@ export function promptGroupValues(
 }
 
 /**
- * 把「角色资产」那段人物设定并进提示词框里现在这句话。
+ * 用「角色资产」那条预设整句替换提示词框里现在这句话。
  *
- * 返回 null = 没什么可并的，调用方一个字都不该改：
- * - 资产本身是空的（文件读回来了但里面没字，或被后端拦掉了）；
- * - 那段话本来就在框里。连点两下不该把同一段设定接两遍——这份文案是整段复用的
- *   人物设定，接两遍模型不会更准，只会让框里长出两坨一模一样的长文。
- * 框里空着就直接放进去；已经有话就在后面空一行接上，不动前面那一句里的一个字。
+ * 返回 null = 没什么可换的，调用方一个字都不该改：
+ * - 预设本身是空的（库里那条正文没字，或被后端拦掉了）；
+ * - 框里本来就是这一条（首尾空白不算）。连着点两下不该把刚填进去的那段再换一遍。
+ * 其余情况一律返回预设正文：框里空着是填进去，已经有话就是把那一句整句换掉。
+ *
+ * 不再是接在后面（原话 2026-12-28 苏醒：「提示词是追加到提示词框，我需要的是替换」）：
+ * 这份文案本身就是一整段完整的人物设定，接在手打那句后面只会变成两套要求互相打架，
+ * 模型拿到的第一句还是旧的。被换掉的那一句由调用方留撤销快照，点错了退得回原来那句。
  */
-export function mergeCharacterAsset(current: string, asset: string): string | null {
+export function replaceCharacterAsset(current: string, asset: string): string | null {
   const block = String(asset ?? "").trim();
   if (!block) return null;
-  const head = String(current ?? "");
-  if (!head.trim()) return block;
-  if (head.includes(block)) return null;
-  return head.replace(/\s+$/, "") + "\n\n" + block;
+  if (String(current ?? "").trim() === block) return null;
+  return block;
 }
 
 /** 参考音频原话那一格的标签，与后端 clone_templates.SECONDARY_PROMPT_KEYS 的取值一致。 */

@@ -13,7 +13,7 @@ import {
   elapsedCostLabel, familyCells, formatElapsed, inspectAsTemplate, isAudioOnlyRefs, isAudioTemplate, isImageOnlyRefs, isVideoTemplate,
   mentionInsertText, refTag, templateMediaKind, WF_KIND_WORDS, WF_OUTPUT_WORDS,
   referenceCounter, referenceFamilies, referenceNoun,
-  defaultPromptGroupValues, mergeCharacterAsset, primaryPromptGroup, promptGroupHint, promptGroupValues, promptGroups, promptPlaceholder, secondaryPromptGroups,
+  defaultPromptGroupValues, primaryPromptGroup, promptGroupHint, promptGroupValues, promptGroups, promptPlaceholder, replaceCharacterAsset, secondaryPromptGroups,
   audioModeLabel, audioModeTemplates, promptGroupPlaceholder, REFERENCE_TRANSCRIPT_LABEL, VOICE_DESIGN_LABEL, VOICE_STYLE_LABEL,
   workflowMenuRows, workflowDisplayName, AUDIO_MODE_GROUP_LABEL, voiceAvatar, voiceSample, switchPair,
   CREATION_KIND_ORDER, CREATION_KIND_WORDS, rowsForKind, rowForKindSwitch, tallyByKind,
@@ -1811,24 +1811,24 @@ describe("队列产出「已经不在了」的登记", () => {
   });
 });
 
-describe("mergeCharacterAsset：把角色资产并进框里现在这句话", () => {
-  it("框里空着（只有空白也算空着）就直接放进去，首尾空白不留", () => {
-    expect(mergeCharacterAsset("", "  那段设定  ")).toBe("那段设定");
-    expect(mergeCharacterAsset("   \n  ", "那段设定")).toBe("那段设定");
+describe("replaceCharacterAsset：用角色资产整句替换框里现在这句话", () => {
+  it("框里空着（只有空白也算空着）就是填进去，首尾空白不留", () => {
+    expect(replaceCharacterAsset("", "  那段设定  ")).toBe("那段设定");
+    expect(replaceCharacterAsset("   \n  ", "那段设定")).toBe("那段设定");
   });
 
-
-  it("已经有话就在后面空一行接上，前面那一句一个字不动", () => {
-    expect(mergeCharacterAsset("雨夜的街景", "那段设定")).toBe("雨夜的街景\n\n那段设定");
-    // 尾巴上那几个回车不该再叠出一个空行来
-    expect(mergeCharacterAsset("雨夜的街景\n\n  ", "那段设定")).toBe("雨夜的街景\n\n那段设定");
+  it("已经有话就整句换掉：原来那句不留在框里，也不接在后面", () => {
+    expect(replaceCharacterAsset("我要一张雨夜的街景", "那段设定")).toBe("那段设定");
+    // 拼接那一版（接在后面）留下的残留：再点一下就要换成干净的预设正文
+    expect(replaceCharacterAsset("开头一句\n\n那段设定", "那段设定")).toBe("那段设定");
   });
 
-
-  it("那段话本来就在框里就不接第二遍，资产自己是空的也不接", () => {
-    expect(mergeCharacterAsset("开头\n\n那段设定", "那段设定")).toBeNull();
-    expect(mergeCharacterAsset("雨夜的街景", "   \n ")).toBeNull();
-    expect(mergeCharacterAsset("", "")).toBeNull();
+  it("框里本来就是这一条就不换第二遍，预设自己是空的也不换", () => {
+    expect(replaceCharacterAsset("那段设定", "那段设定")).toBeNull();
+    // 首尾空白不算两个字：刚填进去的那段不该因为多个回车就再换一遍
+    expect(replaceCharacterAsset("  那段设定 \n ", "那段设定")).toBeNull();
+    expect(replaceCharacterAsset("雨夜的街景", "   \n ")).toBeNull();
+    expect(replaceCharacterAsset("", "")).toBeNull();
   });
 });
 

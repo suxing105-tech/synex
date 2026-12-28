@@ -1071,6 +1071,24 @@ export function promptGroupValues(
   return out;
 }
 
+/**
+ * 把「角色资产」那段人物设定并进提示词框里现在这句话。
+ *
+ * 返回 null = 没什么可并的，调用方一个字都不该改：
+ * - 资产本身是空的（文件读回来了但里面没字，或被后端拦掉了）；
+ * - 那段话本来就在框里。连点两下不该把同一段设定接两遍——这份文案是整段复用的
+ *   人物设定，接两遍模型不会更准，只会让框里长出两坨一模一样的长文。
+ * 框里空着就直接放进去；已经有话就在后面空一行接上，不动前面那一句里的一个字。
+ */
+export function mergeCharacterAsset(current: string, asset: string): string | null {
+  const block = String(asset ?? "").trim();
+  if (!block) return null;
+  const head = String(current ?? "");
+  if (!head.trim()) return block;
+  if (head.includes(block)) return null;
+  return head.replace(/\s+$/, "") + "\n\n" + block;
+}
+
 /** 参考音频原话那一格的标签，与后端 clone_templates.SECONDARY_PROMPT_KEYS 的取值一致。 */
 export const REFERENCE_TRANSCRIPT_LABEL = "\u53c2\u8003\u97f3\u9891\u7684\u6587\u672c";
 /** 用文字描述音色那一格（VoiceDesign 的 instruct），同样与后端那张键名表同词。 */
@@ -2194,6 +2212,9 @@ export const CLONE_SETTINGS_TAB = "再次创作";
 /** 被删掉的随包工作流：设置页「已隐藏的内置工作流」那一栏用它。 */
 export type CloneHiddenBuiltin = { key: string; name: string; media_kind: string };
 
+/** 角色资产：用户在自己盘上长期维护的那份人物设定文案，一键填进提示词框。 */
+export type CharacterAsset = { path: string; text: string };
+
 export const cloneApi = {
   templates(): Promise<{ items: CloneTemplate[] }> {
     return api.http<{ items: CloneTemplate[] }>("/api/clone/templates");
@@ -2250,6 +2271,14 @@ export const cloneApi = {
   /** 这张图当初喂了哪几张参考图。再次创作生成过的才有，没记过时 references 是空的。 */
   sources(id: number): Promise<CloneSources> {
     return api.http<CloneSources>(`/api/clone/sources/${id}`);
+  },
+  /**
+   * 「角色资产」那颗按钮的数据源：读用户自己维护的那份人物设定文案。
+   * 每次点都真发一次请求——文案在他手里改，缓存只会让他以为改了没生效。
+   * 读不到时后端回 404，detail 里是说清了哪份文件读不了的话，这里不换说法。
+   */
+  characterAsset(): Promise<CharacterAsset> {
+    return api.http<CharacterAsset>("/api/clone/character-asset");
   },
   currentJob(): Promise<CloneJob> {
     return api.http<CloneJob>("/api/clone/jobs/current");

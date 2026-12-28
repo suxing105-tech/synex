@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from .. import clone_bundled, clone_jobs, clone_sources, clone_templates
+from .. import character_asset, clone_bundled, clone_jobs, clone_sources, clone_templates
 from ..cloud import accounts as cloud_accounts
 from ..cloud import client as cloud_client
 from ..cloud import engine as cloud_engine
@@ -311,6 +311,23 @@ def template_nodes(template_id: int) -> dict:
 def image_sources(image_id: int) -> dict:
     """这张图当初喂了哪几张参考图。没记过就返回空列表，弹窗退回老行为。"""
     return clone_sources.lookup(image_id)
+
+
+# ---------- 角色资产 ----------
+
+
+@router.get("/character-asset")
+def read_character_asset() -> dict:
+    """「角色资产」那颗按钮的数据源：读用户自己维护的那份人物设定文案。
+
+    一次点击读一次盘，不缓存（口径见 app/character_asset.py）。路径是后端那个常量，
+    不接前端传来的 path：那等于开一个「读本机任意文件」的口子，而这里只有一个该读的文件。
+    """
+    try:
+        target, text = character_asset.load_character_asset()
+    except character_asset.CharacterAssetError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return {"path": str(target), "text": text}
 
 
 # ---------- 生成 ----------

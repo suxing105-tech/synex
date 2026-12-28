@@ -36,7 +36,7 @@
     promptGroupValues, modeFromRefCount, modeLabel, numberPresets, numberUnit, presetLabel, switchPair, isBoardSlot,
     primaryPromptGroup, promptGroupHint, promptPlaceholder, promptSlots, promptSourceLabel, secondaryPromptGroups,
     ratioShape, referenceCells, referenceIssues, resolvePromptSource, shouldOfferWorkflowPrompt, slotKey, slotVisible, visibleRefCells, voiceAvatar, voiceSample, nativeLanguageOverride,
-    firstFreeRefKey, mergedRefCells, openRefKinds, REF_DISPLAY_ORDER,
+    firstFreeRefKey, mergeCharacterAsset, mergedRefCells, openRefKinds, REF_DISPLAY_ORDER,
     CLONE_SETTINGS_TAB, cloneOpen, cloneBatches, clearCloneBatches, armCloneBatchAspect, cloneOutputsOf,
     cloudApi, coinsLabel, isCloudTemplate, mentionsTags, supportsRefFamily,
     type CloudStatus,
@@ -1900,6 +1900,13 @@
       ? "正在翻译提示词：译文回来之前不能改（再点一下那颗图标可以取消）"
       : "正在生成：这一句要等这一轮跑完才改");
   /**
+   * 「角色资产」正在读盘。一次点击只发一次请求，读回来之前这颗按不动：
+   * 那份文件是人手写的，慢盘、网盘同步、杀软扫一遍都可能卡两秒，
+   * 让人连点三下就会排进三个请求，回来的顺序谁先谁后没人管。
+   */
+  let assetBusy = $state(false);
+
+  /**
    * 被技能改写掉的那一版提示词（2026-11-12 苏醒：「优化之后我希望旁边还有一个撤销按钮，
    * 点击可以回到原来手动输入的提示词」）。null = 这一轮没被改写过，那颗撤销就不画。
    * 连着优化只留最早那一句：他要回的是「我手打的那句」，不是上一次模型写的那句。
@@ -1928,6 +1935,13 @@
 
   /** MediaKind 三种里只有图片和视频有对应的技能族：音频那一族不给优化（后端也拒收）。 */
   const skillKind = $derived<PromptSkillKind | null>(mediaKind === "audio" ? null : mediaKind);
+  /**
+   * 「角色资产」只给得出图的那几族（2026-12-28 苏醒要的就是图片生成模式）。
+   * 视频和音频工作流那句写的是镜头、台词，塞一段「保持同一个人物」的设定进去不相干；
+   * 而且那两族的提示词多半已经被工作流自己的结构占满，多一段长文只会挤掉正事。
+   */
+  const offerCharacterAsset = $derived(mediaKind === "image");
+
   const offerWorkflowPrompt = $derived(shouldOfferWorkflowPrompt(prompt, workflowPrompt));
 
   /**
@@ -2020,23 +2034,28 @@
   }
 
   /**
-   * 写回提示词走的是和插引用同一条路：置 touched → tick → autosize。少了 touched，反推或来源
-   * 回来会把刚优化完那句冲掉；少了 autosize，高亮镜像层和框高还按旧文案量着，字会错位。
-   * 撤销把这三样一起还原——优化不落库，能退回原地就够了。
+   * 换掉框里这一句的共同那几步（技能重写、翻译、填角色资产都走它）：留一版可撤销的快照
+   * → 写进去 → 等 DOM 更新之后重算高亮镜像层和框高。少了 touched，反推或来源回来会把
+   * 刚写好的那句冲掉；少了 autosize，镜像层和框高还按旧文案量着，字会错位。
+   * 撤销把这几样一起还原——改写不落库，能退回原地就够了。
    */
-  async function writePrompt(next: string, skillName: string, res?: OptimizeResult) {
+  async function adoptPromptText(next: string) {
     const before = prompt;
     const wasTouched = promptTouched;
-    // 只在第一次改写时留快照，连着优化第二句时不动它：撤销要回的是最早手打那句。
+    // 只在第一次改写时留快照，连着改写第二句时不动它：撤销要回的是最早手打那句。
     // 一个字都没改就别留——那样点了撤销什么也不发生，看着像坏了。
     if (promptUndo === null && next !== before) promptUndo = { text: before, touched: wasTouched };
-    // 技能重写覆盖的是框里现在这一句，翻译那份快照跟着它一起作废：
-    // 留着它，下一颗「换回原文」会把译文底下那一句甩进来，三句搅成一团。
+    // 整句被换掉，翻译那份快照跟着一起作废：留着它，下一颗「换回原文」会把译文底下
+    // 那一句甩进来，三句搅成一团。
     promptTranslated = null;
     prompt = next;
     promptTouched = true;
     await tick();
     autosizePrompt();
+  }
+
+  async function writePrompt(next: string, skillName: string, res?: OptimizeResult) {
+    await adoptPromptText(next);
     const thin = res?.degraded_refs ? "，参考图只带上 " + res.degraded_refs.sent + " 张" : "";
     // 少带了资料要在小条上说一句：默认那条「丢了要看得见」的规矩。
     // 后端给的reason就是本次的真原因（文戏不带武戏资料），不许在这儿换成别种说法。
@@ -2066,6 +2085,38 @@
     prompt = prev.text;
     promptTouched = prev.touched;
     void tick().then(() => autosizePrompt());
+  }
+
+  /**
+   * 「角色资产」：把用户在自己盘上维护的那份人物设定填进这句提示词。
+   *
+   * 一次点击读一次盘（后端不缓存），所以他在记事本里改完文案，回弹窗再点就是新那句。
+   * 框里空着就直接放进去；已经有话就在后面空一行接上——手写的部分不许被覆盖。
+   * 那段设定本来就在框里时一个字都不改，只在小条上说一声。
+   * 读不到文件是小条上那句带路径的原话，不换说法：换机器、挪盘、改名全靠它查。
+   */
+  async function insertCharacterAsset() {
+    if (assetBusy || promptLocked) return;
+    assetBusy = true;
+    try {
+      const asset = await cloneApi.characterAsset();
+      const next = mergeCharacterAsset(prompt, asset?.text ?? "");
+      if (next === null) {
+        pushToast("这句提示词里已经有这段角色资产了", { kind: "info", ttl: 4000 });
+        return;
+      }
+      await adoptPromptText(next);
+      pushToast("已填入角色资产：" + asset.path, {
+        kind: "success",
+        ttl: 10000,
+        // 和框右下角那几颗同一个撤销：接错了、接重了，点一下回到点之前那一句。
+        actions: [{ label: "撤销", primary: true, onClick: () => undoPrompt() }],
+      });
+    } catch (err) {
+      pushToast(errorMessage(err), { kind: "error", ttl: 6000 });
+    } finally {
+      assetBusy = false;
+    }
   }
 
   async function optimizePrompt() {
@@ -2591,7 +2642,18 @@
                     </div>
                   {/if}
                   <div class="cm-prompt-col">
-                    <p class="cm-block-title">{promptBlockTitle || "完整提示词"}</p>
+                    <div class="cm-prompt-head">
+                      <p class="cm-block-title">{promptBlockTitle || "完整提示词"}</p>
+                      {#if offerCharacterAsset}
+                        <!-- 角色资产（2026-12-28 苏醒：「增加一个角色资产按钮，点击的时候把这个文件的文字自动输入到完整提示词框中」）。
+                             摆在小标题这行的右端：它是「给这句话补一段人物设定」，属于提示词这一块，
+                             不是上面那一排参考素材的按钮，所以不跟它们挤在一排。 -->
+                        <button class="cm-asset" type="button"
+                          disabled={promptLocked || assetBusy} aria-busy={assetBusy}
+                          title={promptLocked ? promptLockNote : "把本地那份人物设定填进这句提示词\n（框里已经有话就在后面接一段，不覆盖现在这一句）"}
+                          onclick={() => void insertCharacterAsset()}>角色资产</button>
+                      {/if}
+                    </div>
                     <div class="cm-prompt-wrap" class:has-tools={skillKind !== null || offerWorkflowPrompt} class:is-locked={promptLocked}>
                       <div class="cm-prompt-bg" bind:this={promptBg} aria-hidden="true">
                         {#each mentionChunks(prompt) as chunk, i (i)}
@@ -3416,6 +3478,23 @@
      参考多到一行装不下（十六格那种配方）时整排换行——以前靠竖摞长高，现在靠 wrap 长。 */
   .cm-input-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-3); min-width: 0; }
   .cm-prompt-col { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+  /* 提示词那一块的小标题行：标题在左、那颗「角色资产」在右（2026-12-28 苏醒指定了这一格位置）。 */
+  .cm-prompt-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-width: 0; }
+  /* 这颗是弹窗里唯一一颗文字钮，长相跟着这一屏那几颗工具钮：静止压暗、滑过或聚焦才亮，
+     不跟底下那颗生成钮抢注意力。它不改画面，只在框里加一段话。 */
+  .cm-asset {
+    flex: none; display: inline-flex; align-items: center; min-height: 24px;
+    padding: var(--sp-05) var(--sp-2); border: 1px solid transparent; border-radius: var(--r-pill);
+    font-family: inherit; font-size: var(--fs-xs); line-height: var(--lh-label); font-weight: 500;
+    color: var(--text-2); background: transparent; cursor: pointer;
+    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+  }
+  .cm-asset:hover, .cm-asset:focus-visible {
+    color: var(--accent-strong); background: rgb(var(--accent-rgb) / 12%); border-color: rgb(var(--accent-rgb) / 30%);
+  }
+  /* 读盘那一下要看得见在等：字保持亮着，光标换成忙，不再响应点击（disabled 会掉焦点）。 */
+  .cm-asset[aria-busy="true"] { color: var(--accent-strong); cursor: progress; }
+  .cm-asset:disabled { opacity: .4; cursor: default; }
   /* 参考是一排缩略图（2026-11-10 改回横排）：每格 = 一张照片 + 摆在格子下面的编号，装不下整排换行。
      --z 由行内顺着给（后挂的压在前面那张上头），整排关在 z-index:0 这一层：格子悬停抬起时也会互相压，
      但再也出不去这层；卡底那条与它上面的弹层是 3 层，永远盖得住这一排。 */

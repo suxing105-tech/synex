@@ -5046,3 +5046,112 @@ it('最大采样尺寸画成滑块：1024–3840、默认 2560，拖到最右就
   const sent = (submitted ?? {}) as unknown as { controls?: Record<string, unknown> };
   expect(sent.controls?.['288.值']).toBe(2500);
 });
+// ---------- 角色资产（2026-12-28 苏醒：图片生成模式加一颗按钮，点一下把本地那份人物设定填进提示词）----------
+
+const ASSET_PATH = "F:\\常用\\人物参考图（正面）.txt";
+const ASSET_TEXT = "以输入的参考图为唯一人物身份与造型依据。\n\n【人物一致性】\n\n严格保持脸型。";
+const assetBtn = (screen: any) => screen.getByRole("button", { name: "角色资产" }) as HTMLButtonElement;
+
+/** 预演那颗按钮要读的接口：默认给一份读得出来的文案，用例各自覆盖这一条。 */
+function assetRoutes(over: Record<string, unknown> = {}) {
+  routes({
+    ...baseRoutes(),
+    "/api/clone/character-asset": { path: ASSET_PATH, text: ASSET_TEXT },
+    ...over,
+  });
+}
+
+it('「角色资产」摆在提示词小标题那一行的右端', async () => {
+  assetRoutes();
+  const screen = await ready();
+  const head = screen.container.querySelector(".cm-prompt-head");
+  expect(head?.querySelector(".cm-block-title")?.textContent).toBe("完整提示词");
+  // DOM 顺序就是左右顺序（那一行是 space-between）：标题在左、这颗在右
+  expect(head?.querySelector(".cm-block-title")?.compareDocumentPosition(head!.querySelector(".cm-asset")!))
+    .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+it('「角色资产」点一下把那份文件的文字填进提示词框，小条说清填的是哪份文件', async () => {
+  assetRoutes();
+  const screen = await ready();
+  const ta = screen.getByLabelText("提示词") as HTMLTextAreaElement;
+  expect(ta.value).toBe("");
+  await fireEvent.click(assetBtn(screen));
+  await vi.waitFor(() => expect(ta.value).toBe(ASSET_TEXT));
+  // 同一条小条上带路径：填的是哪一份，出问题时不用猜
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes(ASSET_PATH))).toBe(true));
+});
+
+it('框里已经有话时不覆盖：那段设定空一行接在后面', async () => {
+  assetRoutes();
+  const screen = await ready();
+  const ta = screen.getByLabelText("提示词") as HTMLTextAreaElement;
+  await fireEvent.input(ta, { target: { value: "我要一张雨夜的街景" } });
+  await fireEvent.click(assetBtn(screen));
+  await vi.waitFor(() => expect(ta.value).toBe("我要一张雨夜的街景\n\n" + ASSET_TEXT));
+});
+
+it('那段设定本来就在框里就不再接第二遍，只在小条上说一声', async () => {
+  assetRoutes();
+  const screen = await ready();
+  const ta = screen.getByLabelText("提示词") as HTMLTextAreaElement;
+  await fireEvent.input(ta, { target: { value: "开头一句\n\n" + ASSET_TEXT } });
+  const before = ta.value;
+  await fireEvent.click(assetBtn(screen));
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes("已经有这段角色资产"))).toBe(true));
+  expect(ta.value).toBe(before);
+});
+
+it('小条上那颗撤销退回点之前那一句：接重了、接错了都能退', async () => {
+  assetRoutes();
+  const screen = await ready();
+  const ta = screen.getByLabelText("提示词") as HTMLTextAreaElement;
+  await fireEvent.input(ta, { target: { value: "原来那一句" } });
+  await fireEvent.click(assetBtn(screen));
+  await vi.waitFor(() => expect(ta.value).toContain("【人物一致性】"));
+  // 写回和小条是同一件事的两步：那一格字先长出来、小条后到。等的是那颗撤销，不是那格字
+  await vi.waitFor(() => expect(actionOf("撤销")).toBeTruthy());
+  actionOf("撤销")!.onClick();
+  await vi.waitFor(() => expect(ta.value).toBe("原来那一句"));
+});
+
+it('读不到那份文件时一个字都不动，小条上是带路径那句原话', async () => {
+  // 后端 404 的 detail 由 api.http 挂在 err.detail 上（那一句本身钉在 backend/tests/test_character_asset.py）
+  assetRoutes({
+    "/api/clone/character-asset": () => {
+      throw Object.assign(new Error("/api/clone/character-asset → 404"), { detail: "找不到角色资产文件：" + ASSET_PATH });
+    },
+  });
+  const screen = await ready();
+  const ta = screen.getByLabelText("提示词") as HTMLTextAreaElement;
+  await fireEvent.input(ta, { target: { value: "我手打的那句" } });
+  await fireEvent.click(assetBtn(screen));
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes("找不到角色资产文件"))).toBe(true));
+  expect(ta.value).toBe("我手打的那句");
+});
+
+it('生成中这颗按不动：那一句正提交出去，不该半路被人塞一段长文', async () => {
+  // 开弹窗会读一次 /api/clone/jobs/current，「正在生成」是从那儿来的，照它预演
+  assetRoutes({
+    "/api/clone/jobs/current": {
+      ...EMPTY_CLONE_JOB, active: true, job_id: "j1", state: "running", running: true, template_id: 1, image_ids: [],
+    },
+  });
+  const screen = await ready();
+  const btn = assetBtn(screen);
+  expect(btn.disabled).toBe(true);
+  await fireEvent.click(btn);
+  expect(http.mock.calls.some(([path]) => String(path).startsWith("/api/clone/character-asset"))).toBe(false);
+});
+
+it('只有出图那一族画这颗：视频、音频工作流那句写的是镜头和台词，不塞人物设定', async () => {
+  const video = { ...TPL, media_kind: "video", soundtracks: 0, reference_cells: [] };
+  routes({ ...baseRoutes(), "/api/clone/templates": { items: [video] } });
+  const screen = await ready();
+  expect(screen.queryByRole("button", { name: "角色资产" })).toBeNull();
+  // 同一份模板换回出图，这颗就回来：画不画只看这一族出什么，不看别的
+  assetRoutes();
+  const back = await ready();
+  expect(back.queryByRole("button", { name: "角色资产" })).toBeTruthy();
+});
+

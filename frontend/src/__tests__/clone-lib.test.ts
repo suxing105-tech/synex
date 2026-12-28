@@ -13,7 +13,7 @@ import {
   elapsedCostLabel, familyCells, formatElapsed, inspectAsTemplate, isAudioOnlyRefs, isAudioTemplate, isImageOnlyRefs, isVideoTemplate,
   mentionInsertText, refTag, templateMediaKind, WF_KIND_WORDS, WF_OUTPUT_WORDS,
   referenceCounter, referenceFamilies, referenceNoun,
-  defaultPromptGroupValues, primaryPromptGroup, promptGroupHint, promptGroupValues, promptGroups, promptPlaceholder, secondaryPromptGroups,
+  defaultPromptGroupValues, mergeCharacterAsset, primaryPromptGroup, promptGroupHint, promptGroupValues, promptGroups, promptPlaceholder, secondaryPromptGroups,
   audioModeLabel, audioModeTemplates, promptGroupPlaceholder, REFERENCE_TRANSCRIPT_LABEL, VOICE_DESIGN_LABEL, VOICE_STYLE_LABEL,
   workflowMenuRows, workflowDisplayName, AUDIO_MODE_GROUP_LABEL, voiceAvatar, voiceSample, switchPair,
   CREATION_KIND_ORDER, CREATION_KIND_WORDS, rowsForKind, rowForKindSwitch, tallyByKind,
@@ -1808,5 +1808,26 @@ describe("队列产出「已经不在了」的登记", () => {
     vi.spyOn(imagesApi, "presence").mockRejectedValue(new Error("后端没答"));
     expect(await probeCloneOutputGone(13)).toBe(false);
     expect(get(cloneGoneOutputs).has(13)).toBe(false);
+  });
+});
+
+describe("mergeCharacterAsset：把角色资产并进框里现在这句话", () => {
+  it("框里空着（只有空白也算空着）就直接放进去，首尾空白不留", () => {
+    expect(mergeCharacterAsset("", "  那段设定  ")).toBe("那段设定");
+    expect(mergeCharacterAsset("   \n  ", "那段设定")).toBe("那段设定");
+  });
+
+
+  it("已经有话就在后面空一行接上，前面那一句一个字不动", () => {
+    expect(mergeCharacterAsset("雨夜的街景", "那段设定")).toBe("雨夜的街景\n\n那段设定");
+    // 尾巴上那几个回车不该再叠出一个空行来
+    expect(mergeCharacterAsset("雨夜的街景\n\n  ", "那段设定")).toBe("雨夜的街景\n\n那段设定");
+  });
+
+
+  it("那段话本来就在框里就不接第二遍，资产自己是空的也不接", () => {
+    expect(mergeCharacterAsset("开头\n\n那段设定", "那段设定")).toBeNull();
+    expect(mergeCharacterAsset("雨夜的街景", "   \n ")).toBeNull();
+    expect(mergeCharacterAsset("", "")).toBeNull();
   });
 });

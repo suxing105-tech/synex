@@ -6,7 +6,7 @@ import { clearToasts, toasts } from "../lib/toast";
 import { resetCharacterPresets, type CharacterPreset } from "../lib/character-presets";
 
 /**
- * 角色资产预设的管理弹窗（右键那颗「管理预设…」开的那一屏）。
+ * 预设提示词的管理弹窗（那颗下拉菜单末尾「管理预设…」开的那一屏）。
  *
  * 这个文件要钉住的是「什么时候才真的动库」：清单只是本地快照，只有保存、设默认、删除、
  * 导入四个动作会发请求，而「新建」连点都不算——它开的是一格还没落库的草稿。
@@ -66,7 +66,7 @@ function backend() {
         created_at: "", updated_at: "",
       };
       db.items.push(item);
-      // 第一条默认就是它：左键那颗钮不能点下去发现没有默认可填
+      // 第一条默认就是它：那颗钮的清单不能打开发现没有一条是亮着的
       if (db.default_id === null) db.default_id = id;
       return { ...item };
     }
@@ -335,7 +335,7 @@ describe("改名、设默认", () => {
     const options = screen.getAllByRole("option");
     expect(options[1].textContent).toContain("默认");
     expect(options[0].textContent).not.toContain("默认");
-    expect(get(toasts).some((item) => item.message.includes("现在是那颗钮要填的预设"))).toBe(true);
+    expect(get(toasts).some((item) => item.message.includes("现在是那颗钮菜单里亮着的那一条"))).toBe(true);
   });
 });
 

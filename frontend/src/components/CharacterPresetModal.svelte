@@ -1,5 +1,5 @@
 <!--
-  角色资产预设的管理弹窗：左边挑一条，右边改它。挂在「角色资产」那颗钮的右键菜单上。
+  预设提示词的管理弹窗：左边挑一条，右边改它。挂在「预设提示词」那颗钮的下拉菜单末尾。
 
   为什么不做成设置页里的一个分组：入口和那颗钮是同一件事——人是在「刚选好参考图、想换个
   设定说法」的那一刻想到要改预设的。绕回设置页再翻一组，大概率就没人改了（同技能弹窗）。
@@ -22,6 +22,7 @@
     presetNameError,
     presetSizeLabel,
     presetTextError,
+    presetToInsert,
     PRESET_NAME_MAX,
     type CharacterPreset,
   } from "../lib/character-presets";
@@ -62,15 +63,16 @@
     confirmDelete = false;
   }
 
-  // 打开弹窗：拉一次清单，并把编辑格落到「默认那一条」上——他一进来就该看见左键会填的是哪条。
+  // 打开弹窗：拉一次清单，把编辑格落到「默认那一条」上——他一进来就该看见默认的是哪条。
+  // 「默认丢了退清单第一条」这条口径的真源在 presetToInsert（后端删掉默认那条时也是这么交的），
+  // 这儿不另写一遍，免得两处对同一条规矩说法不同。
   $effect(() => {
     if (!open) return;
     void loadCharacterPresets()
       .then(() => {
-        const want = $characterPresetDefaultId ?? $characterPresets[0]?.id ?? null;
-        selectedId = want;
+        const picked = presetToInsert($characterPresets, $characterPresetDefaultId);
+        selectedId = picked?.id ?? null;
         drafting = false;
-        const picked = $characterPresets.find((item) => item.id === want) ?? null;
         fill(picked);
       })
       .catch((err) => {
@@ -142,7 +144,7 @@
     const label = preset.name;
     await run(async () => {
       await choosePresetAsDefault(preset.id);
-    }, "「" + label + "」现在是那颗钮要填的预设");
+    }, "「" + label + "」现在是那颗钮菜单里亮着的那一条");
   }
 
   /** 删是两步：第一下只把按钮变成「确认删除」。自己写的预设删了就没了，不该一次点没。 */
@@ -184,11 +186,11 @@
 
 {#if open}
   <div class="cp-scrim" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <div class="cp" role="dialog" aria-modal="true" aria-label="角色资产预设" tabindex="-1" use:modalFocus>
+    <div class="cp" role="dialog" aria-modal="true" aria-label="预设提示词" tabindex="-1" use:modalFocus>
       <header class="cp-head">
         <div class="cp-heading">
-          <h2>角色资产预设</h2>
-          <p class="cp-sub">点「角色资产」填进提示词的就是打了「默认」标记的那一条；在那颗钮上按右键可以直接换一条。</p>
+          <h2>预设提示词</h2>
+          <p class="cp-sub">点「预设提示词」会开一屏清单，挑一条整句填进提示词框；清单里亮着的那一条，就是这里打了「默认」标记的那一条。</p>
         </div>
         <button class="cp-x" aria-label="关闭" onclick={onClose}><Icon name="x" size={16} /></button>
       </header>
@@ -231,7 +233,7 @@
                 <span class="cp-count">{presetSizeLabel(text)}</span>
               </span>
               <textarea class="cp-text" rows="12" bind:value={text} aria-label="预设正文"
-                placeholder="点「角色资产」时会原样填进提示词框的那段话"></textarea>
+                placeholder="点「预设提示词」挑中时，原样填进提示词框的那段话"></textarea>
             </label>
 
             <div class="cp-actions">

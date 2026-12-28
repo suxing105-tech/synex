@@ -1909,17 +1909,23 @@
       ? "正在翻译提示词：译文回来之前不能改（再点一下那颗图标可以取消）"
       : "正在生成：这一句要等这一轮跑完才改");
   /**
-   * 「角色资产」正在读盘。一次点击只发一次请求，读回来之前这颗按不动：
-   * 那份文件是人手写的，慢盘、网盘同步、杀软扫一遍都可能卡两秒，
+   * 「预设提示词」正在忙：拉清单、往那一格字里写。忙完之前这颗按不动——
+   * 预设正文是人手写的，慢盘、网盘同步、杀软扫一遍都可能卡两秒，
    * 让人连点三下就会排进三个请求，回来的顺序谁先谁后没人管。
    */
   let assetBusy = $state(false);
-  /* 「角色资产」的右键菜单与预设管理弹窗（2026-12-28 苏醒：「右键点击角色资产按钮，
-     可以修改添加，管理预设提示词」）。两层的开法照旁边技能那一对，别让人对两棵挨着的
-     按钮记两套手感。 */
+  /* 「预设提示词」的下拉菜单，和菜单末尾那颗「管理预设…」开出来的弹窗。
+     菜单本体照旁边提示词优化那一条，用同一个 ContextMenu；区别只有这一颗挂在按钮下沿，
+     不跟到鼠标指针上。
+     手感改过两次（都是 2026-12-28 苏醒）：先「右键点击角色资产按钮，可以修改添加，管理预设
+     提示词」加出一层右键菜单，同日再「按钮显示改为预设提示词，然后做给下拉菜单，可以选我
+     预设的提示词」——清单里有什么，点一下就该在眼前，不该藏在右键里。 */
   let assetMenu = $state(false);
-  let assetMenuAt = $state({ x: 0, y: 0 });
+  /** 菜单落点：挂在按钮下沿时给 right（面板右沿贴住按钮右沿），量不到那颗才退回指针。 */
+  let assetMenuAt = $state<{ x: number; y: number; right?: number }>({ x: 0, y: 0 });
   let presetModal = $state(false);
+  /** 那颗按钮本体：下拉菜单要贴着它画，得先量得到它。 */
+  let assetBtnEl: HTMLButtonElement | null = $state(null);
 
   /**
    * 被技能改写掉的那一版提示词（2026-11-12 苏醒：「优化之后我希望旁边还有一个撤销按钮，
@@ -1951,7 +1957,7 @@
   /** MediaKind 三种里只有图片和视频有对应的技能族：音频那一族不给优化（后端也拒收）。 */
   const skillKind = $derived<PromptSkillKind | null>(mediaKind === "audio" ? null : mediaKind);
   /**
-   * 「角色资产」只给得出图的那几族（2026-12-28 苏醒要的就是图片生成模式）。
+   * 「预设提示词」只给得出图的那几族（2026-12-28 苏醒要的就是图片生成模式）。
    * 视频和音频工作流那句写的是镜头、台词，塞一段「保持同一个人物」的设定进去不相干；
    * 而且那两族的提示词多半已经被工作流自己的结构占满，多一段长文只会挤掉正事。
    */
@@ -2049,7 +2055,7 @@
   }
 
   /**
-   * 换掉框里这一句的共同那几步（技能重写、翻译、填角色资产都走它）：留一版可撤销的快照
+   * 换掉框里这一句的共同那几步（技能重写、翻译、挑一条预设提示词都走它）：留一版可撤销的快照
    * → 写进去 → 等 DOM 更新之后重算高亮镜像层和框高。少了 touched，反推或来源回来会把
    * 刚写好的那句冲掉；少了 autosize，镜像层和框高还按旧文案量着，字会错位。
    * 撤销把这几样一起还原——改写不落库，能退回原地就够了。
@@ -2103,7 +2109,8 @@
   }
 
   /**
-   * 点「角色资产」顺带切过去的出图比例（2026-12-28 苏醒：点了角色资产，生图比例自动到 4:3）。
+   * 从「预设提示词」清单里挑一条顺带切过去的出图比例（2026-12-28 苏醒那句原话是
+   * 「点了角色资产，生图比例自动到 4:3」，那颗钮后来改名叫预设提示词，这一条没变）。
    *
    * 那句设定写的是正面半身像，出图还停在「原始比例」或 1:1 时，长文等于白写一半——
    * 所以这两件事一次点完，不再要她记得去参数弹层里再挑一档。
@@ -2137,16 +2144,16 @@
   }
 
   /**
-   * 右键菜单上那几行：清单里的预设 + 「管理预设…」。
+   * 下拉菜单上那几行：清单里的预设 + 「管理预设…」。
    *
-   * 高亮那一条＝左键下次会填的那一条。口径同技能菜单：在菜单里挑了哪条，左键就跟着改，
-   * 别让「我刚点过的那条」和「左键会填的那条」是两个东西。
+   * 亮着的那一条＝打了「默认」标记的那一条。口径同技能菜单：在菜单里挑了哪条，下次打开
+   * 菜单就亮着哪条，别让「我刚点过的那条」和「亮着的那条」是两个东西。
    * 清单是空的时不画一条死的分隔线，直接给一个进管理弹窗的入口。
    */
   const assetMenuItems = $derived.by<ContextMenuItem[]>(() => {
     const list = $characterPresets;
     if (!list.length) {
-      return [{ label: "还没有预设，去建一条", onClick: () => { presetModal = true; } }];
+      return [{ label: "还没有预设提示词，去建一条", onClick: () => { presetModal = true; } }];
     }
     const picked = list.map((item) => ({
       label: item.name,
@@ -2157,15 +2164,34 @@
   });
 
   /**
-   * 右键：先把清单拉回来，再画菜单。顺序不能倒——ContextMenu 在 Svelte 5.57.0 上有个
-   * 已知的毛病：菜单开着时往 items 里追加条目，新条目只多出几个空注释节点。先拉后开
-   * 只在每回第一次付这点延迟（口径同 openSkillMenu 那段说明）。
+   * 点开「预设提示词」：菜单贴在这颗钮的下沿画出来，右沿跟按钮右沿对齐。
+   *
+   * 左键、右键走的是同一个入口。原来是左键直接填「默认」那条、右键才出菜单——一颗钮两套
+   * 手感，而且清单里有什么非得按右键才看得见（2026-12-28 苏醒：「做给下拉菜单，可以选我
+   * 预设的提示词」）。右键留着，是给已经养成按右键的那只手兜底，不是另一套功能。
+   *
+   * stopPropagation 是给 ContextMenu 挂在 window 上那颗「点外面就关」的监听用的：不挡住它，
+   * 同一次点击刚把菜单打开就被自己关掉。
+   *
+   * 先拉清单再画菜单，顺序不许倒——ContextMenu 在 Svelte 5.57.0 上有个已知毛病：菜单开着时
+   * 往 items 里追加条目，新条目只多出几个空注释节点。清单 loaded 之后不再拉，
+   * 只有每回第一次点付这点延迟（口径同 openSkillMenu）。
    */
   function openAssetMenu(event: MouseEvent) {
     if (!offerCharacterAsset || assetBusy || promptLocked) return;
     event.preventDefault();
     event.stopPropagation();
-    const at = { x: event.clientX + 2, y: event.clientY + 2 };
+    // 再点一下就收起来。上面那颗 stopPropagation 挡住了 ContextMenu 挂在 window 上的
+    // 「点外面就关」，这一颗自己不留这条退路，就成了点两下还关不掉。
+    if (assetMenu) {
+      assetMenu = false;
+      return;
+    }
+    // 菜单要贴的是这颗钮，不是鼠标指针。量不到它（还没画出来）才退回指针位置。
+    const box = assetBtnEl?.getBoundingClientRect();
+    const at = box && box.right > box.left
+      ? { x: box.left, y: box.bottom + 4, right: box.right }
+      : { x: event.clientX + 2, y: event.clientY + 2 };
     void loadCharacterPresets()
       .catch((err) => {
         pushToast(errorMessage(err), { kind: "error", ttl: 5000 });
@@ -2178,45 +2204,39 @@
       });
   }
 
-  /** 那颗钮的悬停提示：清单里有几条、下次点会换成哪一条，都说在 pointer 上。 */
+  /** 那颗钮的悬停提示：清单里有几条、默认是哪一条，都说在 pointer 上。 */
   const assetTitle = $derived.by(() => {
     if (promptLocked) return promptLockNote;
-    const want = presetToInsert($characterPresets, $characterPresetDefaultId);
-    if (!want) return "用一段常驻的人物设定替换这句提示词\n（右键可以新建、修改、管理这些预设）";
-    return "用「" + want.name + "」替换这句提示词\n（共 " + $characterPresets.length
-      + " 条预设；右键可以换一条，或新建、修改、管理）";
+    const list = $characterPresets;
+    // 清单是点开菜单才懒拉的：没拉到手就不许编一个条数出来。
+    if (!list.length) return "挑一条预设提示词填进提示词框\n（还没有预设，菜单里可以先建一条）";
+    const marked = presetToInsert(list, $characterPresetDefaultId);
+    return "挑一条预设提示词填进提示词框（共 " + list.length + " 条）\n（默认是「"
+      + (marked ? marked.name : "还没有") + "」；菜单末尾可以新建、修改、管理）";
   });
 
   /**
-   * 「角色资产」：用一条预设整句替换这句提示词，顺带把出图比例切到 4:3。
+   * 「预设提示词」：用菜单里挑中那一条整句替换这句提示词，顺带把出图比例切到 4:3。
    *
-   * 左键不传 preset——换成默认那条（删了默认会退到清单第一条，口径见 presetToInsert）。
-   * 右键传 preset——换成挑中那条，并把它设为默认：他刚点过的那条就是下一条要用的那条。
+   * 来路只有「菜单里挑了一条」这一种——这颗钮自己不再替人挑一条（0.2.62 之前左键填「默认」
+   * 那条，这一版起是下拉清单：挑哪条是他点的，不该由这颗钮猜）。
+   * 挑中的那条顺带成为默认，也就是下次菜单里亮着的那条：他刚点的那条就是下一条要用的那条。
    * 框里空着是填进去，已经有话就是把那一句整句换掉（原话 2026-12-28 苏醒：「我需要的是替换」）——
    * 这份预设本身就是一整套完整的人物要求，接在手打那句后面只会两套要求互相打架。
    * 框里本来就是这一条时一个字都不改，只在小条上说一声（比例照样切，撤销只退比例）。
    * 被换掉的那一句进 promptUndo，小条上那颗撤销原样退回来。
    */
-  async function insertCharacterAsset(picked?: CharacterPreset) {
+  async function insertCharacterAsset(preset: CharacterPreset) {
     if (assetBusy || promptLocked) return;
     assetBusy = true;
     try {
       const list = await loadCharacterPresets();
-      const preset = picked ?? presetToInsert(list.items, list.default_id ?? $characterPresetDefaultId);
-      if (!preset) {
-        pushToast("还没有角色资产预设，先建一条", {
-          kind: "info",
-          ttl: 8000,
-          actions: [{ label: "去新建", primary: true, onClick: () => { presetModal = true; } }],
-        });
-        return;
-      }
       const hadOwnText = Boolean(prompt.trim()); // 原本有字就是被换掉了一句，小条要说实话
       const next = replaceCharacterAsset(prompt, preset.text);
-      // 从菜单挑的那条顺带成为默认：菜单已经关了，不回一条他会以为刚才点的那条没生效。
+      // 挑的那条顺带成为默认：菜单已经关了，不标一下他会以为刚才点的那条没生效。
       let becameDefault = false;
-      if (picked && picked.id !== list.default_id) {
-        await choosePresetAsDefault(picked.id);
+      if (preset.id !== list.default_id) {
+        await choosePresetAsDefault(preset.id);
         becameDefault = true;
       }
       // 比例跟着一起切：文案填进去、档位还停在原处，这一趟就只办了一半。
@@ -2234,7 +2254,7 @@
       await adoptPromptText(next);
       // 框里原本有字就说「替换」：他被换掉了一句，这一下得看得见，旁边就是撤销
       pushToast((hadOwnText ? "已替换成「" : "已填入「") + preset.name + "」" + note
-        + (becameDefault ? "，下次左键也填这条" : ""), {
+        + (becameDefault ? "，已设为默认" : ""), {
         kind: "success",
         ttl: 10000,
         // 和框右下角那几颗同一个撤销：换错了、多点了一下，点一下回到点之前那一句；
@@ -2412,7 +2432,7 @@
         maskOpen = false;
         return;
       }
-      // 技能与角色资产那四层（两棵右键菜单 / 两个管理弹窗）比什么都靠上，
+      // 技能与预设提示词那四层（一棵右键菜单、一屏下拉菜单 / 两个管理弹窗）比什么都靠上，
       // 第一下 Esc 只收它们。
       if (skillMenu || skillModal || assetMenu || presetModal) {
         e.preventDefault();
@@ -2784,14 +2804,17 @@
                     <div class="cm-prompt-head">
                       <p class="cm-block-title">{promptBlockTitle || "完整提示词"}</p>
                       {#if offerCharacterAsset}
-                        <!-- 角色资产（2026-12-28 苏醒：「增加一个角色资产按钮，点击的时候把这个文件的文字自动输入到完整提示词框中」）。
-                             摆在小标题这行的右端：它是「把这句话换成一段人物设定」，属于提示词这一块，
-                             不是上面那一排参考素材的按钮，所以不跟它们挤在一排。 -->
-                        <button class="cm-asset" type="button"
+                        <!-- 预设提示词（2026-12-28 苏醒先要的是「增加一个角色资产按钮，点击的时候把这个文件的文字自动输入到完整提示词框中」，
+                             同日改成下拉：「按钮显示改为预设提示词，然后做给下拉菜单，可以选我预设的提示词」）。
+                             摆在小标题这行的右端：它整句替换的是提示词这一块的内容，属于提示词这一块，
+                             不是上面那一排参考素材的按钮，所以不跟它们挤在一排。
+                             aria-haspopup + 那颗 chevron：这颗点下去是开一屏清单，不是直接办事，长相上得说清楚。 -->
+                        <button class="cm-asset" type="button" bind:this={assetBtnEl}
                           disabled={promptLocked || assetBusy} aria-busy={assetBusy}
+                          aria-haspopup="menu" aria-expanded={assetMenu}
                           title={assetTitle}
-                          onclick={() => void insertCharacterAsset()}
-                          oncontextmenu={openAssetMenu}>角色资产</button>
+                          onclick={openAssetMenu}
+                          oncontextmenu={openAssetMenu}>预设提示词<Icon name="chevron-down" size={12} /></button>
                       {/if}
                     </div>
                     <div class="cm-prompt-wrap" class:has-tools={skillKind !== null || offerWorkflowPrompt} class:is-locked={promptLocked}>
@@ -3403,8 +3426,9 @@
 
 <PromptSkillModal open={open && skillModal} onClose={() => (skillModal = false)} />
 
-<!-- 角色资产那两层同上：右键菜单要 fixed 到指针位置，管理弹窗要盖住再次创作这一层。 -->
-<ContextMenu bind:open={assetMenu} x={assetMenuAt.x} y={assetMenuAt.y} items={assetMenuItems} />
+<!-- 预设提示词那两层同上：菜单要 fixed 在弹窗之外才盖得住参数弹层（挂在按钮下沿还是一样），
+     管理弹窗要盖住再次创作这一层。 -->
+<ContextMenu bind:open={assetMenu} x={assetMenuAt.x} y={assetMenuAt.y} right={assetMenuAt.right} items={assetMenuItems} />
 
 <CharacterPresetModal open={open && presetModal} onClose={() => (presetModal = false)} />
 
@@ -3623,18 +3647,19 @@
      参考多到一行装不下（十六格那种配方）时整排换行——以前靠竖摞长高，现在靠 wrap 长。 */
   .cm-input-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-3); min-width: 0; }
   .cm-prompt-col { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
-  /* 提示词那一块的小标题行：标题在左、那颗「角色资产」在右（2026-12-28 苏醒指定了这一格位置）。 */
+  /* 提示词那一块的小标题行：标题在左、那颗「预设提示词」在右（2026-12-28 苏醒指定了这一格位置）。 */
   .cm-prompt-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-width: 0; }
   /* 这颗是弹窗里唯一一颗文字钮，长相跟着这一屏那几颗工具钮：静止压暗、滑过或聚焦才亮，
-     不跟底下那颗生成钮抢注意力。它不改画面，只在框里加一段话。 */
+     不跟底下那颗生成钮抢注意力。它不改画面，只把框里那一句换成清单里那一条。
+     菜单开着的时候它保持「亮着」——那一屏就是从这颗上头开出来的，得看得见来源。 */
   .cm-asset {
-    flex: none; display: inline-flex; align-items: center; min-height: 24px;
+    flex: none; display: inline-flex; align-items: center; gap: var(--sp-05); min-height: 24px;
     padding: var(--sp-05) var(--sp-2); border: 1px solid transparent; border-radius: var(--r-pill);
     font-family: inherit; font-size: var(--fs-xs); line-height: var(--lh-label); font-weight: 500;
     color: var(--text-2); background: transparent; cursor: pointer;
     transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
   }
-  .cm-asset:hover, .cm-asset:focus-visible {
+  .cm-asset:hover, .cm-asset:focus-visible, .cm-asset[aria-expanded="true"] {
     color: var(--accent-strong); background: rgb(var(--accent-rgb) / 12%); border-color: rgb(var(--accent-rgb) / 30%);
   }
   /* 读盘那一下要看得见在等：字保持亮着，光标换成忙，不再响应点击（disabled 会掉焦点）。 */

@@ -5049,11 +5049,11 @@ it('最大采样尺寸画成滑块：1024–3840、默认 2560，拖到最右就
   const sent = (submitted ?? {}) as unknown as { controls?: Record<string, unknown> };
   expect(sent.controls?.['288.值']).toBe(2500);
 });
-// ---------- 角色资产（2026-12-28 苏醒：图片生成模式加一颗按钮，点一下把人物设定填进提示词）
-// 同日追加：「右键点击角色资产按钮，可以修改添加，管理预设提示词」——一颗钮背后从一份文件
-// 变成一篮子预设，左键填「默认」那条，右键在菜单里换一条。管理弹窗本身那一大摊在
-// character-preset-modal.test.ts，这里只管那颗按钮和它的右键菜单。
-// 同日再改：点一下从「接在后面」改成「整句替换」（苏醒：「我需要的是替换」）。
+// ---------- 预设提示词（2026-12-28 苏醒先要的是「增加一个角色资产按钮，点击的时候把这个文件
+// 的文字自动输入到完整提示词框中」；同日追加「右键点击角色资产按钮，可以修改添加，管理预设提示词」，
+// 一颗钮背后从一份文件变成一篮子预设；同日再改「提示词是追加到提示词框，我需要的是替换」；同日又改
+// 「按钮显示改为预设提示词，然后做给下拉菜单，可以选我预设的提示词」——清单里有什么，点一下就该在
+// 眼前。这一节只管这颗钮和它的下拉清单，管理弹窗那一屏在 character-preset-modal.test.ts。）------
 
 const ASSET_PATH = "F:\\常用\\人物参考图（正面）.txt";
 const PRESET_A = {
@@ -5065,8 +5065,15 @@ const PRESET_B = {
   text: '同一人物，纯背面全身一张，从头顶到双脚完整入镜。',
 };
 const ASSET_TEXT = PRESET_A.text;
-const assetBtn = (screen: any) => screen.getByRole('button', { name: '角色资产' }) as HTMLButtonElement;
+const assetBtn = (screen: any) => screen.getByRole('button', { name: '预设提示词' }) as HTMLButtonElement;
+/** 清单画齐了没：末尾那颗「管理预设…」永远在最后一行，拿它当信号。 */
 const assetMenu = async (screen: any) => screen.findByRole('menuitem', { name: '管理预设…' });
+/** 这颗钮现在只有一种用法：点开清单，挑一条。 */
+const pickPreset = async (screen: any, name: string) => {
+  await fireEvent.click(assetBtn(screen));
+  await screen.findByRole('menuitem', { name });
+  await fireEvent.click(screen.getByRole('menuitem', { name }));
+};
 
 /** 预设库的假后端。默认两条、默认是第一条——照 app/character_presets.py 的形状给。 */
 let PRESETS: { items: any[]; default_id: number | null; file_path: string };
@@ -5113,7 +5120,7 @@ function presetRoutes(over: Record<string, unknown> = {}) {
   return PRESETS;
 }
 
-it('「角色资产」摆在提示词小标题那一行的右端', async () => {
+it('「预设提示词」摆在提示词小标题那一行的右端，并且说自己是一颗开清单的钮', async () => {
   presetRoutes();
   const screen = await ready();
   const head = screen.container.querySelector('.cm-prompt-head');
@@ -5121,18 +5128,104 @@ it('「角色资产」摆在提示词小标题那一行的右端', async () => {
   // DOM 顺序就是左右顺序（那一行是 space-between）：标题在左、这颗在右
   expect(head?.querySelector('.cm-block-title')?.compareDocumentPosition(head!.querySelector('.cm-asset')!))
     .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  // 它是「点开出个清单」，不是「点一下办一件事」——这层意思要报给读屏，不能只靠那颗箭头图
+  const btn = assetBtn(screen);
+  expect(btn.getAttribute('aria-haspopup')).toBe('menu');
+  expect(btn.getAttribute('aria-expanded')).toBe('false');
 });
 
-it('左键点一下填的是打了「默认」那条的正文，小条报的是名字不是路径', async () => {
+it('点一下出下拉清单：两条预设各一行、亮的是默认那条，末尾是「管理预设…」', async () => {
+  presetRoutes();
+  const screen = await ready();
+  await fireEvent.click(assetBtn(screen));
+  await assetMenu(screen);
+  const rows = screen.getAllByRole('menuitem');
+  expect(rows.map((row: HTMLElement) => row.textContent?.trim())).toEqual(['三宫格设定', '纯背面', '管理预设…']);
+  // 亮着的那行＝打了「默认」标记的那行，两件事不许是两个东西
+  expect(rows[0].className).toContain('active');
+  expect(rows[1].className).not.toContain('active');
+  expect(screen.getAllByRole('separator')).toHaveLength(1);
+  expect(assetBtn(screen).getAttribute('aria-expanded')).toBe('true');
+});
+
+it('下拉清单贴在那颗钮的下沿、右沿对齐，不跟着鼠标指针跑', async () => {
+  presetRoutes();
+  const screen = await ready();
+  const btn = assetBtn(screen);
+  // 量不到位置就等于退回「跟着指针」那一档，所以这里得给一个真盒子；指针故意甩在别处
+  const box = { left: 300, right: 430, top: 200, bottom: 226, width: 130, height: 26 };
+  btn.getBoundingClientRect = () => box as DOMRect;
+  await fireEvent.click(btn, { clientX: 12, clientY: 600 });
+  await assetMenu(screen);
+  const menu = await screen.findByRole('menu');
+  // 右沿贴住按钮右沿：ContextMenu 收到 right 就把 left 放开、改定 right
+  expect(menu.style.left).toBe('auto');
+  expect(menu.style.right)
+    .toBe(Math.max(4, window.innerWidth - Math.min(box.right, window.innerWidth - 4)) + 'px');
+  // 顶边在按钮下沿下面 4px（happy-dom 量不到菜单的高度，钳位那一步等于没钳）
+  expect(menu.style.top).toBe('230px');
+});
+
+it('右键开的是同一屏清单：已经养成按右键的那只手不许扑空', async () => {
+  presetRoutes();
+  const screen = await ready();
+  await fireEvent.contextMenu(assetBtn(screen));
+  await assetMenu(screen);
+  expect(screen.getAllByRole('menuitem').map((row: HTMLElement) => row.textContent?.trim()))
+    .toEqual(['三宫格设定', '纯背面', '管理预设…']);
+});
+
+it('清单开着时再点一下那颗钮就收起来：那颗挡住了「点外面就关」，得自己留退路', async () => {
+  presetRoutes();
+  const screen = await ready();
+  await fireEvent.click(assetBtn(screen));
+  await assetMenu(screen);
+  await fireEvent.click(assetBtn(screen));
+  await tick();
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(assetBtn(screen).getAttribute('aria-expanded')).toBe('false');
+});
+
+it('点开清单先把预设拉回来再画菜单：菜单亮出来时 items 必须已经齐了', async () => {
+  presetRoutes();
+  const screen = await ready();
+  expect(screen.queryByRole('menu')).toBeNull();
+  await fireEvent.click(assetBtn(screen));
+  await assetMenu(screen);
+  // 先拉后开是 Svelte 5.57 那个「菜单开着时往 items 里追加只多出空注释节点」的绕法，
+  // 顺序倒了这条就会红：菜单画出来了而清单还没回来。
+  const listCalls = http.mock.calls.filter(([path]) => String(path) === '/api/clone/character-presets');
+  expect(listCalls).toHaveLength(1);
+});
+
+it('清单里挑默认那条：填的是它的正文，小条报名字不报路径，也不再发那次 PUT', async () => {
   presetRoutes();
   const screen = await ready();
   const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
   expect(ta.value).toBe('');
-  await fireEvent.click(assetBtn(screen));
+  await pickPreset(screen, '三宫格设定');
   await vi.waitFor(() => expect(ta.value).toBe(ASSET_TEXT));
   // 一份文件的时代过去了：现在框里那段来自库里的一条预设，小条要报得出是哪一条
   await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已填入「三宫格设定」'))).toBe(true));
   expect(get(toasts).some((item) => item.message.includes(ASSET_PATH))).toBe(false);
+  expect(get(toasts).some((item) => item.message.includes('已设为默认'))).toBe(false);
+  expect(http.mock.calls.some(([path, init]) =>
+    String(path) === '/api/clone/character-presets/default' && (init as RequestInit)?.method === 'PUT')).toBe(false);
+});
+
+it('挑中不是默认那条：填那条、顺带设为默认，下次打开清单亮的就是它', async () => {
+  presetRoutes();
+  const screen = await ready();
+  await pickPreset(screen, '纯背面');
+  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
+  await vi.waitFor(() => expect(ta.value).toBe(PRESET_B.text));
+  const put = http.mock.calls.find(([path, init]) =>
+    String(path) === '/api/clone/character-presets/default' && (init as RequestInit)?.method === 'PUT');
+  expect(put).toBeTruthy();
+  expect(JSON.parse(String((put?.[1] as RequestInit)?.body))).toEqual({ preset_id: 2 });
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已设为默认'))).toBe(true));
+  // 默认跟着走：悬停标题说的就是清单里亮着的那条
+  await vi.waitFor(() => expect(assetBtn(screen).title).toContain('默认是「纯背面」'));
 });
 
 it('框里已经有话时整句换掉：原来那句不留在框里', async () => {
@@ -5140,7 +5233,7 @@ it('框里已经有话时整句换掉：原来那句不留在框里', async () =
   const screen = await ready();
   const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
   await fireEvent.input(ta, { target: { value: '我要一张雨夜的街景' } });
-  await fireEvent.click(assetBtn(screen));
+  await pickPreset(screen, '三宫格设定');
   await vi.waitFor(() => expect(ta.value).toBe(ASSET_TEXT));
   expect(ta.value).not.toContain('我要一张雨夜的街景');
   // 苏醒 2026-12-28：「点击角色资产按钮时，提示词是追加到提示词框，我需要的是替换」。
@@ -5148,12 +5241,12 @@ it('框里已经有话时整句换掉：原来那句不留在框里', async () =
   await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已替换成「三宫格设定」'))).toBe(true));
 });
 
-it('接在后面那一版留下的残留（手写一句 + 设定）：再点一下就干净了', async () => {
+it('接在后面那一版留下的残留（手写一句 + 设定）：再挑一下就干净了', async () => {
   presetRoutes();
   const screen = await ready();
   const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
   await fireEvent.input(ta, { target: { value: '开头一句\n\n' + ASSET_TEXT } });
-  await fireEvent.click(assetBtn(screen));
+  await pickPreset(screen, '三宫格设定');
   await vi.waitFor(() => expect(ta.value).toBe(ASSET_TEXT));
 });
 
@@ -5162,16 +5255,17 @@ it('框里本来就是那条设定就不换第二遍，只在小条上说一声'
   const screen = await ready();
   const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
   await fireEvent.input(ta, { target: { value: ASSET_TEXT } });
-  await fireEvent.click(assetBtn(screen));
+  await pickPreset(screen, '三宫格设定');
   await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已经有「三宫格设定」'))).toBe(true));
   expect(ta.value).toBe(ASSET_TEXT);
 });
+
 it('那颗撤销把被换掉的那一句原样退回来', async () => {
   presetRoutes();
   const screen = await ready();
   const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
   await fireEvent.input(ta, { target: { value: '原来那一句' } });
-  await fireEvent.click(assetBtn(screen));
+  await pickPreset(screen, '三宫格设定');
   await vi.waitFor(() => expect(ta.value).toContain('【人物一致性】'));
   // 写回和小条是同一件事的两步：那一格字先长出来、小条后到。等的是那颗撤销，不是那格字
   await vi.waitFor(() => expect(actionOf('撤销')).toBeTruthy());
@@ -5179,7 +5273,7 @@ it('那颗撤销把被换掉的那一句原样退回来', async () => {
   await vi.waitFor(() => expect(ta.value).toBe('原来那一句'));
 });
 
-it('清单读不回来时一个字都不动，小条上是后端那句能照着修的原话', async () => {
+it('清单读不回来时菜单不画出来、一个字都不动，小条上是后端那句能照着修的原话', async () => {
   presetRoutes();
   const screen = await ready();
   // 把清单那一条换成 404：detail 由 api.http 挂在 err.detail 上（钉在 backend/tests/test_character_presets.py）
@@ -5194,37 +5288,38 @@ it('清单读不回来时一个字都不动，小条上是后端那句能照着�
   const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
   await fireEvent.click(assetBtn(screen));
   await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('角色资产预设读不出来'))).toBe(true));
+  expect(screen.queryByRole('menu')).toBeNull();
   expect(ta.value).toBe('');
 });
 
-it('一条预设都没有时点它是「先建一条」那句，那颗动作真能把管理弹窗开起来', async () => {
+it('一条预设都没有时清单里只有「去建一条」，点它把管理弹窗开起来', async () => {
   presetRoutes();
   PRESETS.items = [];
   PRESETS.default_id = null;
   const screen = await ready();
   await fireEvent.click(assetBtn(screen));
-  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('还没有角色资产预设'))).toBe(true));
-  const go = actionOf('去新建');
-  expect(go).toBeTruthy();
-  go!.onClick();
-  expect(await screen.findByRole('dialog', { name: '角色资产预设' })).toBeTruthy();
+  const row = await screen.findByRole('menuitem', { name: '还没有预设提示词，去建一条' });
+  await fireEvent.click(row);
+  expect(await screen.findByRole('dialog', { name: '预设提示词' })).toBeTruthy();
+  // 框里不该被塞进任何东西：那屏里一条预设都还没有
+  expect((screen.getByLabelText('提示词') as HTMLTextAreaElement).value).toBe('');
 });
 
-it('悬停标题：清单没拉到手之前不许报具体条数，拉过之后说清下次填哪一条', async () => {
+it('悬停标题：清单没拉到手之前不许报具体条数，拉过之后说清默认是哪一条', async () => {
   presetRoutes();
   const screen = await ready();
   const btn = assetBtn(screen);
   // 这颗按钮是懒加载的：开一次再次创作不该替百分之九十九不点它的人多打一条请求。
   // 那就更不许在还不知道清单的时候编一个数出来。
   expect(http.mock.calls.some(([path]) => String(path) === '/api/clone/character-presets')).toBe(false);
-  expect(btn.title).toContain('用一段常驻的人物设定替换这句提示词');
-  expect(btn.title).toContain('右键可以新建、修改、管理');
+  expect(btn.title).toContain('挑一条预设提示词填进提示词框');
+  expect(btn.title).toContain('菜单里可以先建一条');
   expect(btn.title).not.toMatch(/共 \d+ 条/);
-  // 拉过一回（这里走的是右键）之后，标题就精确到「下次点填哪一条、一共几条」
-  await fireEvent.contextMenu(btn);
+  // 拉过一回之后，标题就精确到「默认是哪一条、一共几条」
+  await fireEvent.click(btn);
   await assetMenu(screen);
-  await vi.waitFor(() => expect(btn.title).toContain('用「三宫格设定」替换这句提示词'));
-  expect(btn.title).toContain('共 2 条预设');
+  await vi.waitFor(() => expect(btn.title).toContain('默认是「三宫格设定」'));
+  expect(btn.title).toContain('共 2 条');
 });
 
 it('生成中那颗是灰的，连清单都不去拉', async () => {
@@ -5245,74 +5340,29 @@ it('只有出图那一族画这颗：视频、音频工作流那句写的是镜�
   const video = { ...TPL, media_kind: 'video', soundtracks: 0, reference_cells: [] };
   presetRoutes({ '/api/clone/templates': { items: [video] } });
   const screen = await ready();
-  expect(screen.queryByRole('button', { name: '角色资产' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '预设提示词' })).toBeNull();
   // 同一份模板换回出图，这颗就回来：画不画只看这一族出什么，不看别的
   presetRoutes();
   const back = await ready();
-  expect(back.queryByRole('button', { name: '角色资产' })).toBeTruthy();
+  expect(back.queryByRole('button', { name: '预设提示词' })).toBeTruthy();
 });
 
-// ---------- 右键那一层：菜单挑一条、进管理弹窗（2026-12-28 苏醒：「右键点击角色资产按钮，
-// 可以修改添加，管理预设提示词」）----------
-
-it('右键出菜单：清单里两条各一行、亮的是默认那条，末尾是「管理预设…」', async () => {
+it('清单点「管理预设…」开管理弹窗，编辑器落在默认那条上', async () => {
   presetRoutes();
   const screen = await ready();
-  await fireEvent.contextMenu(assetBtn(screen));
-  await assetMenu(screen);
-  const rows = screen.getAllByRole('menuitem');
-  expect(rows.map((row: HTMLElement) => row.textContent?.trim())).toEqual(['三宫格设定', '纯背面', '管理预设…']);
-  // 高亮那行＝左键下次会填的那行，两件事不许是两个东西
-  expect(rows[0].className).toContain('active');
-  expect(rows[1].className).not.toContain('active');
-  expect(screen.getAllByRole('separator')).toHaveLength(1);
-});
-
-it('右键先把清单拉回来再画菜单：菜单亮出来时 items 必须已经齐了', async () => {
-  presetRoutes();
-  const screen = await ready();
-  expect(screen.queryByRole('menu')).toBeNull();
-  await fireEvent.contextMenu(assetBtn(screen));
-  await assetMenu(screen);
-  // 先拉后开是 Svelte 5.57 那个「菜单开着时往 items 里追加只多出空注释节点」的绕法，
-  // 顺序倒了这条就会红：菜单画出来了而清单还没回来。
-  const listCalls = http.mock.calls.filter(([path]) => String(path) === '/api/clone/character-presets');
-  expect(listCalls).toHaveLength(1);
-});
-
-it('菜单里挑一条：填那条、顺带成为默认，小条把这两件事都说出来', async () => {
-  presetRoutes();
-  const screen = await ready();
-  await fireEvent.contextMenu(assetBtn(screen));
-  await assetMenu(screen);
-  await fireEvent.click(screen.getByRole('menuitem', { name: '纯背面' }));
-  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
-  await vi.waitFor(() => expect(ta.value).toBe(PRESET_B.text));
-  const put = http.mock.calls.find(([path, init]) =>
-    String(path) === '/api/clone/character-presets/default' && (init as RequestInit)?.method === 'PUT');
-  expect(put).toBeTruthy();
-  expect(JSON.parse(String((put?.[1] as RequestInit)?.body))).toEqual({ preset_id: 2 });
-  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('下次左键也填这条'))).toBe(true));
-  // 默认跟着走：悬停标题说的就是下一次左键
-  await vi.waitFor(() => expect(assetBtn(screen).title).toContain('用「纯背面」替换这句提示词'));
-});
-
-it('菜单点「管理预设…」开管理弹窗，编辑器落在默认那条上', async () => {
-  presetRoutes();
-  const screen = await ready();
-  await fireEvent.contextMenu(assetBtn(screen));
+  await fireEvent.click(assetBtn(screen));
   await assetMenu(screen);
   await fireEvent.click(screen.getByRole('menuitem', { name: '管理预设…' }));
-  const box = await screen.findByRole('dialog', { name: '角色资产预设' });
+  const box = await screen.findByRole('dialog', { name: '预设提示词' });
   expect((box.querySelector('[aria-label="预设名字"]') as HTMLInputElement)?.value).toBe('三宫格设定');
   expect(screen.getAllByRole('option')).toHaveLength(2);
 });
 
-it('第一下 Esc 只收右键菜单，第二下才关掉再次创作：别让人按错一层就把活丢了', async () => {
+it('第一下 Esc 只收下拉清单，第二下才关掉再次创作：别让人按错一层就把活丢了', async () => {
   let closed = 0;
   presetRoutes();
   const screen = await ready({ onClose: () => { closed += 1; } });
-  await fireEvent.contextMenu(assetBtn(screen));
+  await fireEvent.click(assetBtn(screen));
   await assetMenu(screen);
   await fireEvent.keyDown(window, { key: 'Escape' });
   await tick();
@@ -5323,7 +5373,7 @@ it('第一下 Esc 只收右键菜单，第二下才关掉再次创作：别让�
   expect(screen.getByLabelText('提示词')).toBeTruthy();
 });
 
-// ---------- 角色资产顺带切比例（2026-12-28 苏醒：点了角色资产，生图比例自动到 4:3）----------
+// ---------- 挑一条顺带切比例（2026-12-28 苏醒：点了角色资产，生图比例自动到 4:3）----------
 
 /** 比例那一格照随包那条图片工作流的样子：默认「原始比例」，那串字认不出宽高比。 */
 const TPL_RATIO = {
@@ -5350,7 +5400,7 @@ const pillText = (screen: any) =>
 const ratioRoutes = (items: unknown[], over: Record<string, unknown> = {}) =>
   presetRoutes({ '/api/clone/templates': { items }, ...over });
 
-it('点角色资产把比例一起切到 4:3：胶囊上看得见、弹层里那一档亮起来、提交的是那一档的原值', async () => {
+it('挑一条把比例一起切到 4:3：胶囊上看得见、弹层里那一档亮起来、提交的是那一档的原值', async () => {
   let submitted: any = null;
   ratioRoutes([TPL_RATIO], {
     '/api/clone/generate': (init?: RequestInit) => {
@@ -5360,7 +5410,7 @@ it('点角色资产把比例一起切到 4:3：胶囊上看得见、弹层里那
   });
   const screen = await ready();
   expect(pillText(screen)).toContain('原始比例');
-  await fireEvent.click(assetBtn(screen));
+  await pickPreset(screen, '三宫格设定');
   await vi.waitFor(() => expect(pillText(screen)).toContain('4:3'));
   await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('出图比例切到 4:3'))).toBe(true));
   const pop = await openParams(screen);
@@ -5373,12 +5423,10 @@ it('点角色资产把比例一起切到 4:3：胶囊上看得见、弹层里那
   expect(submitted.controls['13.aspect_ratio']).toBe('4:3');
 });
 
-it('从右键菜单挑一条也把比例切过去：换一条预设不是只换个说法', async () => {
+it('从清单挑一条也把比例切过去：换一条预设不是只换个说法', async () => {
   ratioRoutes([TPL_RATIO]);
   const screen = await ready();
-  await fireEvent.contextMenu(assetBtn(screen));
-  await assetMenu(screen);
-  await fireEvent.click(screen.getByRole('menuitem', { name: '纯背面' }));
+  await pickPreset(screen, '纯背面');
   await vi.waitFor(() => expect(pillText(screen)).toContain('4:3'));
   await vi.waitFor(() => expect(get(toasts).some(
     (item) => item.message.includes('已填入「纯背面」') && item.message.includes('出图比例切到 4:3'),
@@ -5389,7 +5437,7 @@ it('这份工作流没有 4:3 那一档就不动比例，小条也不提比例�
   presetRoutes();
   const screen = await ready();
   expect(pillText(screen)).toContain('1:1');
-  await fireEvent.click(assetBtn(screen));
+  await pickPreset(screen, '三宫格设定');
   await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已填入「三宫格设定」'))).toBe(true));
   expect(get(toasts).some((item) => item.message.includes('比例'))).toBe(false);
   expect(pillText(screen)).toContain('1:1');
@@ -5400,7 +5448,7 @@ it('那颗撤销把比例一起退回去：一次点击动的两处，一次撤�
   const screen = await ready();
   const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
   await fireEvent.input(ta, { target: { value: '我手打的那句' } });
-  await fireEvent.click(assetBtn(screen));
+  await pickPreset(screen, '三宫格设定');
   await vi.waitFor(() => expect(actionOf('撤销')).toBeTruthy());
   expect(pillText(screen)).toContain('4:3');
   actionOf('撤销')!.onClick();
@@ -5413,7 +5461,7 @@ it('那段设定本来就在框里时比例照样切过去，那颗撤销只退�
   const screen = await ready();
   const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
   await fireEvent.input(ta, { target: { value: ASSET_TEXT } });
-  await fireEvent.click(assetBtn(screen));
+  await pickPreset(screen, '三宫格设定');
   await vi.waitFor(() => expect(get(toasts).some(
     (item) => item.message.includes('已经有「三宫格设定」') && item.message.includes('出图比例切到 4:3'),
   )).toBe(true));
@@ -5426,7 +5474,7 @@ it('那段设定本来就在框里时比例照样切过去，那颗撤销只退�
 it('本来就在 4:3 时小条不提比例，那一档也不会被点跑', async () => {
   ratioRoutes([TPL_ON43]);
   const screen = await ready();
-  await fireEvent.click(assetBtn(screen));
+  await pickPreset(screen, '三宫格设定');
   await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已填入「三宫格设定」'))).toBe(true));
   expect(get(toasts).some((item) => item.message.includes('比例'))).toBe(false);
   expect(pillText(screen)).toContain('4:3');

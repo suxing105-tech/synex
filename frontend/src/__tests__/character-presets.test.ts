@@ -3,7 +3,7 @@ import { get } from "svelte/store";
 import type { CharacterPreset } from "../lib/character-presets";
 
 /**
- * 角色资产预设这一侧的纯逻辑：接口怎么拼、清单怎么缓存、左键那颗钮到底填哪一条、
+ * 预设提示词这一侧的纯逻辑：接口怎么拼、清单怎么缓存、清单亮的是哪一条、
  * 编辑框那两格什么时候算填好了。这些都不挂 DOM，直接单测；管理弹窗那一半在
  * character-preset-modal.test.ts，按钮本身和右键菜单在 clone-modal.test.ts。
  */
@@ -144,7 +144,7 @@ describe("清单缓存", () => {
   });
 });
 
-describe("左键那颗钮填哪一条", () => {
+describe("清单亮哪一条、管理弹窗落在哪一条", () => {
   it("默认那条在就填它，不看清单顺序", () => {
     const items = [preset({ id: 1, name: "三宫格" }), preset({ id: 2, name: "纯背面" })];
     expect(presetToInsert(items, 2)?.name).toBe("纯背面");
@@ -158,7 +158,7 @@ describe("左键那颗钮填哪一条", () => {
     expect(presetToInsert(items, null)?.name).toBe("三宫格");
   });
 
-  it("一条都没有时挑不出预设，让调用方去说「先建一条」", () => {
+  it("一条都没有时挑不出预设，让调用方去说「去建一条」", () => {
     expect(presetToInsert([], null)).toBeNull();
     expect(presetToInsert(undefined as unknown as CharacterPreset[], null)).toBeNull();
   });

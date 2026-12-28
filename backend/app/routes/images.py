@@ -357,6 +357,28 @@ def rename_image(image_id: int, payload: dict):
     return updated
 
 
+def _edit_http(msg: str) -> tuple[int, str]:
+    """原地编辑（旋转 / 裁切 / 撤销裁切）的校验错 → 状态码 + 能直接显示的中文。"""
+    if msg == "not_found":
+        return 404, "图片不存在"
+    if msg in ("原文件不存在", "没有可撤销的裁切"):
+        return 404, msg
+    if msg.startswith("只有图片可以"):
+        return 415, msg
+    return 400, msg
+
+
+def _image_op_http(e: image_ops.ImageOpError) -> HTTPException:
+    """image_ops 那四类失败的口径：409 被占用 / 415 格式不认 / 500 落盘失败 / 422 其余读不出。"""
+    if isinstance(e, image_ops.ImageOpBusy):
+        return HTTPException(409, str(e))
+    if isinstance(e, image_ops.ImageOpUnsupported):
+        return HTTPException(415, str(e))
+    if isinstance(e, image_ops.ImageOpWriteFailed):
+        return HTTPException(500, str(e))
+    return HTTPException(422, str(e))
+
+
 @router.post("/{image_id}/rotate")
 def rotate_image(image_id: int, payload: dict):
     """把图片真的转 90° 存回原文件（left = 逆时针，right = 顺时针）。
@@ -376,23 +398,53 @@ def rotate_image(image_id: int, payload: dict):
             image_id, direction if isinstance(direction, str) else ""
         )
     except repository.EditError as e:
-        msg = str(e)
-        if msg == "not_found":
-            raise HTTPException(404, "图片不存在")
-        if msg == "原文件不存在":
-            raise HTTPException(404, "原文件不存在")
-        if msg == "只有图片可以旋转":
-            raise HTTPException(415, "只有图片可以旋转")
-        raise HTTPException(400, msg)
-    except image_ops.ImageOpBusy as e:
-        raise HTTPException(409, str(e))
-    except image_ops.ImageOpUnsupported as e:
-        raise HTTPException(415, str(e))
-    except image_ops.ImageOpDecodeFailed as e:
-        raise HTTPException(422, str(e))
-    except image_ops.ImageOpWriteFailed as e:
-        raise HTTPException(500, str(e))
+        raise HTTPException(*_edit_http(str(e)))
+    except image_ops.ImageOpError as e:
+        raise _image_op_http(e)
     return updated
+
+
+@router.post("/{image_id}/crop")
+def crop_image(image_id: int, payload: dict):
+    """按框裁一块下来存回原文件。像素是新的，ComfyUI 的 prompt / workflow 那些元数据照旧搬走。
+
+    body: { "x": int, "y": int, "w": int, "h": int }
+    这四个数说的是**用户看到的那一版画面**上的整数像素（已按 EXIF 摆正，和预览里 <img>
+    显示的是同一版）。后端读文件时会再摆正一次，所以手机拍的竖图不会把横着的框裁歪。
+    成功 → 200 + {"image": 更新后的 ImageSummary, "backup": 裁之前那份原件的文件名}
+    400 参数不对 / 404 图片不存在或原件被移走 / 409 文件被别的程序占用
+    415 该格式不支持裁切（PSD、动画 PNG、非图片）/ 422 框越界或太小、整图、读不出、存不回
+    500 落盘失败
+    """
+    try:
+        result = repository.crop_image(
+            image_id, payload if isinstance(payload, dict) else None
+        )
+    except repository.EditError as e:
+        raise HTTPException(*_edit_http(str(e)))
+    except image_ops.ImageOpError as e:
+        raise _image_op_http(e)
+    return result
+
+
+@router.post("/{image_id}/crop/undo")
+def undo_image_crop(image_id: int, payload: dict):
+    """撤销刚才那一次裁切：把 crop-undo 里那份原件原样写回去（不重编码）。
+
+    body: { "backup": 裁切接口还给你的名字 }
+    名字对不上这张图最新的那一份就 400 停手——撤销必须是「刚刚那一刀」，不能顺手把
+    更早的某次裁切也吞了。没有备份 → 404。成功 → 200，形状和裁切接口一样。
+    """
+    backup = payload.get("backup") if isinstance(payload, dict) else None
+    try:
+        result = repository.restore_crop(
+            image_id, backup if isinstance(backup, str) else ""
+        )
+    except repository.EditError as e:
+        raise HTTPException(*_edit_http(str(e)))
+    except image_ops.ImageOpError as e:
+        raise _image_op_http(e)
+    return result
 
 
 @router.post("/{image_id}/copy-file")

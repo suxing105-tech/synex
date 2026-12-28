@@ -121,7 +121,7 @@ def test_no_temp_file_left_behind_and_watcher_events_suppressed(tmp_data_dir):
 
     repository.rotate_image(image_id, "right")
 
-    leftovers = [p.name for p in tmp_data_dir.iterdir() if "seekx-rotate" in p.name]
+    leftovers = [p.name for p in tmp_data_dir.iterdir() if "seekx-" in p.name]
     assert leftovers == []
     indexer = get_indexer()
     indexer.enqueue("created", path)
@@ -281,7 +281,7 @@ def test_busy_file_maps_to_409_and_leaves_the_file_intact(tmp_data_dir, monkeypa
         image_ops.rotate_image_file(path, "right")
 
     assert path.read_bytes() == before
-    assert [p.name for p in tmp_data_dir.iterdir() if "seekx-rotate" in p.name] == []
+    assert [p.name for p in tmp_data_dir.iterdir() if "seekx-" in p.name] == []
 
 
 def test_api_rotate_contract(client, tmp_path):

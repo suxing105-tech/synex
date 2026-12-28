@@ -81,6 +81,18 @@ def previews_dir() -> Path:
     return p
 
 
+def crop_undo_dir() -> Path:
+    """原地裁切之前的原件备份：<数据目录>/crop-undo/。
+
+    放在数据目录而不是用户的素材目录里，是两件事：用户的库里不该凭空长出
+    `xxx(1).png` 这种影子文件；而这份备份是给「刚裁完就后悔」用的短期退路，
+    不是版本库（留几份由 repository.CROP_BACKUP_KEEP 管）。
+    """
+    p = data_dir() / "crop-undo"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
 def inbox_dir() -> Path:
     """拖拽导入的固定收件箱目录。
 

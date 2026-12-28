@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import sqlite3
+import time
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -743,7 +744,10 @@ class RenameError(ValueError):
 
 
 class EditError(ValueError):
-    """旋转失败时抛；HTTP 层转 400/404/415。格式与占用类错误见 image_ops。"""
+    """原地编辑（旋转 / 裁切 / 撤销裁切）的校验错；HTTP 层转 400/404/415。
+
+    格式不支持、文件被占用这类不是这里的事，由 image_ops 抛自己的子类。
+    """
 
 
 @serialized
@@ -862,16 +866,8 @@ def _purge_preview_files(image_id: int) -> int:
     return cleaned
 
 
-@serialized
-def rotate_image(image_id: int, direction: str) -> dict:
-    """把图片真的转 90° 写回原文件，并把索引里的宽高/时间/大小对齐。
-
-    与 rename 同一套规矩：自己写盘、自己改表，同时抑制 watchdog 事件
-    （不然它会对同一批内容再上报一次，白跑一遍解析）。
-    找不到行 / 原文件不在 → EditError；格式不支持、文件被占用由 image_ops 抛自己的子类。
-    """
-    if direction not in ("left", "right"):
-        raise EditError("direction 只支持 left / right")
+def _image_row_for_edit(image_id: int, op_word: str):
+    """取「这一张能被原地编辑」的那一行：动盘之前先把行、素材族、原件在不在三件事问完。"""
     conn = get_pool().main()
     row = conn.execute(
         "SELECT id, path, kind FROM images WHERE id = ?", (image_id,)
@@ -879,19 +875,16 @@ def rotate_image(image_id: int, direction: str) -> dict:
     if not row:
         raise EditError("not_found")
     if (row["kind"] or "image") != "image":
-        raise EditError("只有图片可以旋转")
+        raise EditError(f"只有图片可以{op_word}")
     path = Path(row["path"])
     if not path.exists():
         raise EditError("原文件不存在")
+    return row
 
-    from .indexer import suppress_watcher_events
 
-    suppress_watcher_events([path])
-    from .image_ops import rotate_image_file
-
-    rotate_image_file(path, direction)
-    _purge_preview_files(image_id)
-
+def _refresh_after_edit(image_id: int, path: Path) -> dict:
+    """原地编辑写完盘之后，把索引里的宽高 / 大小 / 时间对齐到新文件。"""
+    conn = get_pool().main()
     from .parser import _extract_dimensions
 
     stat = path.stat()
@@ -911,6 +904,118 @@ def rotate_image(image_id: int, direction: str) -> dict:
             )
     updated = conn.execute("SELECT * FROM images WHERE id = ?", (image_id,)).fetchone()
     return _row_to_summary(updated)
+
+
+@serialized
+def rotate_image(image_id: int, direction: str) -> dict:
+    """把图片真的转 90° 写回原文件，并把索引里的宽高/时间/大小对齐。
+
+    与 rename 同一套规矩：自己写盘、自己改表，同时抑制 watchdog 事件
+    （不然它会对同一批内容再上报一次，白跑一遍解析）。
+    找不到行 / 原文件不在 → EditError；格式不支持、文件被占用由 image_ops 抛自己的子类。
+    """
+    if direction not in ("left", "right"):
+        raise EditError("direction 只支持 left / right")
+    row = _image_row_for_edit(image_id, "旋转")
+    path = Path(row["path"])
+
+    from .indexer import suppress_watcher_events
+
+    suppress_watcher_events([path])
+    from .image_ops import rotate_image_file
+
+    rotate_image_file(path, direction)
+    _purge_preview_files(image_id)
+    return _refresh_after_edit(image_id, path)
+
+
+CROP_BACKUP_KEEP = 20
+"""crop-undo 里全局最多留这么多份。裁切会把框外像素真的丢掉，按「用户素材是不可逆资产」
+得留一条退路；但退路不是版本库——20 份够把今天手滑的几次捞回来，又不至于在数据目录里
+堆出一座影子图库。"""
+
+
+def _prune_crop_backups(undo_dir: Path) -> int:
+    """只留最近 CROP_BACKUP_KEEP 份，最旧的那些清掉。返回清掉几份。"""
+    files = [p for p in undo_dir.iterdir() if p.is_file()]
+    files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    removed = 0
+    for stale in files[CROP_BACKUP_KEEP:]:
+        try:
+            stale.unlink()
+        except OSError:
+            pass  # 正被别的进程拿着就留给下次清，别为这个把刚成功的裁切报成失败
+    return removed
+
+
+@serialized
+def crop_image(image_id: int, rect) -> dict:
+    """按 rect 裁一块写回原文件，并把索引里的宽高/时间/大小对齐。
+
+    与旋转同一套规矩：抑制 watchdog、原子替换、清预览缓存、回写尺寸。多出来的一步是
+    **先把当前这份原件留进 crop-undo**——旋转是全像素保留，裁切是真丢像素。
+    备份的名字随结果一起出去，撤销要拿它点名，免得撤销到更早的某一刀上去。
+
+    返回 {"image": 更新后的行, "backup": 那份备份的文件名}。
+    """
+    row = _image_row_for_edit(image_id, "裁切")
+    path = Path(row["path"])
+
+    from .config import crop_undo_dir
+    from .indexer import suppress_watcher_events
+    from .image_ops import crop_image_file
+
+    undo_dir = crop_undo_dir()
+    backup_name = f"{image_id}-{int(time.time() * 1000)}{path.suffix}"
+    suppress_watcher_events([path])
+    crop_image_file(path, rect, backup_to=undo_dir / backup_name)
+    _purge_preview_files(image_id)
+    _prune_crop_backups(undo_dir)
+    return {"image": _refresh_after_edit(image_id, path), "backup": backup_name}
+
+
+@serialized
+def restore_crop(image_id: int, expect_backup: str) -> dict:
+    """把 crop-undo 里这张图最新的那份备份原样写回原文件，撤销那一次裁切。
+
+    只认 expect_backup 点名的那一份，对不上就停手：撤销的必须是「刚刚那一刀」，
+    不然会把用户早就翻页走了的更早一次裁切也一起吞掉。还原完就把备份删掉——
+    它是一次性的退路，不是版本历史。
+    """
+    row = _image_row_for_edit(image_id, "撤销裁切")
+    path = Path(row["path"])
+    if not isinstance(expect_backup, str) or not expect_backup:
+        raise EditError("没说清要撤销哪一次裁切")
+    if Path(expect_backup).name != expect_backup or expect_backup.startswith("."):
+        raise EditError("备份文件名不对")
+
+    from .config import crop_undo_dir
+
+    mine = sorted(
+        (
+            p
+            for p in crop_undo_dir().iterdir()
+            if p.is_file() and p.name.startswith(f"{image_id}-")
+        ),
+        key=lambda p: p.name,
+        reverse=True,
+    )
+    if not mine:
+        raise EditError("没有可撤销的裁切")
+    if mine[0].name != expect_backup:
+        raise EditError("这张图后来又被改过一次，撤销停手")
+
+    from .indexer import suppress_watcher_events
+    from .image_ops import restore_image_file
+
+    suppress_watcher_events([path])
+    restore_image_file(path, mine[0])
+    _purge_preview_files(image_id)
+    try:
+        mine[0].unlink()
+    except OSError:
+        pass
+    return {"image": _refresh_after_edit(image_id, path), "backup": expect_backup}
 
 
 def delete_image_files(image_id: int, *, purge: bool = False) -> dict:

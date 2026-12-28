@@ -1,4 +1,4 @@
-"""图片原地旋转（左右各 90°）+ 元数据原样搬运。
+"""图片原地编辑：旋转 90°、按框裁一块，之后元数据原样搬运。
 
 为什么不能「就一句 Pillow」：实测 Pillow 12.3 存 PNG 时不会把原文件的
 tEXt / iTXt / zTXt 写回去（im.info 里看得见 prompt / workflow，save 之后整条
@@ -23,6 +23,10 @@ ROTATE_DIRECTIONS = ("left", "right")
 
 SUPPORTED_EDIT_EXTS = {".png", ".webp", ".jpg", ".jpeg"}
 """PSD 不在里面：写不回 PSD，只能拒绝，不能偷偷把它变成 PNG。"""
+
+CROP_MIN_EDGE = 8
+"""裁出来最短一边至少这么多像素。再小就是手滑拖出一个点：既不是任何人想要的图，
+下游 ComfyUI 那几条工作流也吃不下，所以宁可在这里停手，别写进库再让人猜哪坏了。"""
 
 
 class ImageOpError(Exception):
@@ -235,45 +239,48 @@ def _save_webp(image, exif_bytes: bytes | None) -> bytes:
 
 # ---------- 入口 ----------
 
-def rotated_bytes(path: Path, direction: str) -> bytes:
-    """把图片转 90°，返回新文件字节。只读原文件，不碰磁盘。"""
-    if direction not in ROTATE_DIRECTIONS:
-        raise ImageOpUnsupported("旋转方向只支持 left / right")
+def _prepare_edit(path: Path, op_word: str) -> tuple[bytes, str, object, object, int]:
+    """读原文件并按 EXIF 摆正，返回 (原文件字节, 扩展名, 原图, 摆正后的图, orientation)。
+
+    「先摆正」是这一层的地基：预览里用户看到的是浏览器按 EXIF 转好的画面，旋转的角度和
+    裁切的框都以那个画面说话。exif_transpose 会顺手把 orientation 标记清掉，所以存回去
+    时不会二次旋转（用例 test_exif_orientation_is_baked_once_not_twice 钉着）。
+    """
     ext = path.suffix.lower()
     if ext == ".psd":
-        raise ImageOpUnsupported("PSD 无法写回，不支持旋转")
+        raise ImageOpUnsupported(f"PSD 无法写回，不支持{op_word}")
     if ext not in SUPPORTED_EDIT_EXTS:
-        raise ImageOpUnsupported(f"{ext or '该'}格式不支持旋转")
+        raise ImageOpUnsupported(f"{ext or '该'}格式不支持{op_word}")
     try:
         from PIL import Image, ImageOps
     except ImportError as e:  # pragma: no cover - sidecar 里一定带 Pillow
-        raise ImageOpDecodeFailed("缺少 Pillow，无法旋转图片") from e
+        raise ImageOpDecodeFailed(f"缺少 Pillow，无法{op_word}图片") from e
     try:
         data = path.read_bytes()
     except PermissionError as e:
-        raise ImageOpBusy(f"原文件正被其它程序占用，请先关闭再旋转（{path.name}）") from e
+        raise ImageOpBusy(f"原文件正被其它程序占用，请先关闭再{op_word}（{path.name}）") from e
     except OSError as e:
         raise ImageOpWriteFailed(f"读取原文件失败：{e.strerror or e}") from e
-
-    # Pillow 的 ROTATE_90 是逆时针，这里按「用户看着画面往哪边转」来命名。
-    op = Image.Transpose.ROTATE_90 if direction == "left" else Image.Transpose.ROTATE_270
     try:
         source = Image.open(io.BytesIO(data))
         source.load()
     except Exception as e:
         # 解压炸弹（超大图）也由 Pillow 在这里主动拒绝，别当成损坏文件
-        raise ImageOpDecodeFailed(f"图片读不出来或过大，未旋转（{type(e).__name__}: {e}）") from e
-
+        raise ImageOpDecodeFailed(f"图片读不出来或过大，未{op_word}（{type(e).__name__}: {e}）") from e
     try:
         orientation = int(source.getexif().get(274) or 1)
     except Exception:
         orientation = 1
-    # 先按 EXIF 摆正：预览里用户看到的就是摆正后的画面，旋转必须以那个方向为基准。
-    # exif_transpose 会把 orientation 标记清掉，所以不会二次旋转。
     oriented = ImageOps.exif_transpose(source) if orientation not in (0, 1) else source
+    return data, ext, source, oriented, orientation
+
+
+def _save_oriented(
+    ext: str, image, data: bytes, source, oriented, orientation: int, op_word: str
+) -> bytes:
+    """把已经处理好的画面按原格式存回去：像素是新的，元数据整段从原文件搬过来。"""
     exif_bytes = oriented.info.get("exif") or source.info.get("exif")
     try:
-        image = oriented.transpose(op)
         if ext == ".png":
             return _save_png(image, data, drop_exif=orientation not in (0, 1))
         if ext == ".webp":
@@ -282,24 +289,85 @@ def rotated_bytes(path: Path, direction: str) -> bytes:
     except ImageOpError:
         raise
     except MemoryError as e:
-        raise ImageOpDecodeFailed("图片太大，内存不够，未旋转") from e
+        raise ImageOpDecodeFailed(f"图片太大，内存不够，未{op_word}") from e
     except Exception as e:
-        raise ImageOpDecodeFailed(f"旋转后保存失败：{type(e).__name__}: {e}") from e
+        raise ImageOpDecodeFailed(f"{op_word}后保存失败：{type(e).__name__}: {e}") from e
 
 
-def _atomic_replace(path: Path, data: bytes) -> None:
+def rotated_bytes(path: Path, direction: str) -> bytes:
+    """把图片转 90°，返回新文件字节。只读原文件，不碰磁盘。"""
+    if direction not in ROTATE_DIRECTIONS:
+        raise ImageOpUnsupported("旋转方向只支持 left / right")
+    data, ext, source, oriented, orientation = _prepare_edit(path, "旋转")
+    from PIL import Image
+
+    # Pillow 的 ROTATE_90 是逆时针，这里按「用户看着画面往哪边转」来命名。
+    op = Image.Transpose.ROTATE_90 if direction == "left" else Image.Transpose.ROTATE_270
+    return _save_oriented(
+        ext, oriented.transpose(op), data, source, oriented, orientation, "旋转"
+    )
+
+
+def _checked_rect(rect) -> tuple[int, int, int, int]:
+    """收 (x, y, w, h)：四个整数、起点不为负、宽高都不小于 CROP_MIN_EDGE。"""
+    if isinstance(rect, dict):
+        raw = tuple(rect.get(k) for k in ("x", "y", "w", "h"))
+    elif isinstance(rect, (list, tuple)):
+        raw = tuple(rect)
+    else:
+        raw = ()  # 一个字典都不是（None、字符串……），下面按「四个数都没给」报同一句
+    if len(raw) != 4:
+        raise ImageOpDecodeFailed("裁切范围要四个数：x / y / 宽 / 高")
+    out: list[int] = []
+    for value in raw:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ImageOpDecodeFailed("裁切范围只能是整数像素")
+        if isinstance(value, float) and not value.is_integer():
+            raise ImageOpDecodeFailed("裁切范围只能是整数像素")
+        out.append(int(value))
+    x, y, w, h = out
+    if x < 0 or y < 0:
+        raise ImageOpDecodeFailed("裁切范围的起点不能是负数")
+    if w < CROP_MIN_EDGE or h < CROP_MIN_EDGE:
+        raise ImageOpDecodeFailed(f"裁切范围太小，宽和高至少 {CROP_MIN_EDGE} 像素")
+    return x, y, w, h
+
+
+def cropped_bytes(path: Path, rect) -> bytes:
+    """按 rect 裁出一块，返回新文件字节。只读原文件，不碰磁盘。
+
+    rect 的口径和旋转的角度是同一个：**用户看到的那一版画面**上的整数像素（已按 EXIF
+    摆正），也就是预览里 <img> 显示出来的那一版。这里再摆正一次，两边才对得上；
+    真按存储像素给，一张 orientation=6 的手机照片会把横的框裁到竖的画面上。
+    """
+    x, y, w, h = _checked_rect(rect)
+    data, ext, source, oriented, orientation = _prepare_edit(path, "裁切")
+    if x + w > oriented.width or y + h > oriented.height:
+        raise ImageOpDecodeFailed(
+            f"裁切范围超出原图（{oriented.width}×{oriented.height}），未裁切"
+        )
+    if (x, y, w, h) == (0, 0, oriented.width, oriented.height):
+        # 整张原样存一遍对 PNG 是白写一次，对 JPEG 更是白掉一次画质（重编码必然损一点），
+        # 所以停手。界面上那颗按钮在这种情况下本来就是灰的，这条只挡绕过界面直接打接口的。
+        raise ImageOpDecodeFailed("框就是整张图，没什么可裁")
+    return _save_oriented(
+        ext, oriented.crop((x, y, x + w, y + h)), data, source, oriented, orientation, "裁切"
+    )
+
+
+def _atomic_replace(path: Path, data: bytes, op_word: str) -> None:
     """同目录临时文件 + os.replace：失败时原文件一个字节都不动。"""
-    tmp = path.with_name(f".{path.stem}.seekx-rotate-{os.getpid()}.tmp")
+    tmp = path.with_name(f".{path.stem}.seekx-edit-{os.getpid()}.tmp")
     try:
         tmp.write_bytes(data)
     except PermissionError as e:
-        raise ImageOpBusy(f"目录不可写，无法旋转（{path.parent}）") from e
+        raise ImageOpBusy(f"目录不可写，无法{op_word}（{path.parent}）") from e
     except OSError as e:
         raise ImageOpWriteFailed(f"写入临时文件失败：{e.strerror or e}") from e
     try:
         os.replace(tmp, path)
     except PermissionError as e:
-        raise ImageOpBusy("文件正被其它程序占用（例如 Photoshop），请先关闭再旋转") from e
+        raise ImageOpBusy(f"文件正被其它程序占用（例如 Photoshop），请先关闭再{op_word}") from e
     except OSError as e:
         raise ImageOpWriteFailed(f"替换原文件失败：{e.strerror or e}") from e
     finally:
@@ -312,4 +380,27 @@ def _atomic_replace(path: Path, data: bytes) -> None:
 
 def rotate_image_file(path: Path, direction: str) -> None:
     """原地旋转一个图片文件（原子替换）。失败抛 ImageOpError 子类。"""
-    _atomic_replace(path, rotated_bytes(path, direction))
+    _atomic_replace(path, rotated_bytes(path, direction), "旋转")
+
+
+def crop_image_file(path: Path, rect, backup_to: Path | None = None) -> None:
+    """原地裁掉一块（原子替换）。失败抛 ImageOpError 子类，原文件保持原样。
+
+    backup_to 给了就先在当前文件那份**还没动**的字节存过去，再替换原文件。
+    顺序是定过的：`cropped_bytes` 把校验和编码全跑完才轮到备份与写盘，所以矩形非法、
+    格式不支持、图太大这些失败一条备份都不会留下，不会攒出一堆「没裁成的原件」。
+    """
+    data = cropped_bytes(path, rect)
+    if backup_to is not None:
+        backup_to.parent.mkdir(parents=True, exist_ok=True)
+        backup_to.write_bytes(path.read_bytes())
+    _atomic_replace(path, data, "裁切")
+
+
+def restore_image_file(path: Path, backup: Path) -> None:
+    """把备份原样写回原文件（原子替换）。撤销裁切用：不重编码、不再产生新备份。"""
+    try:
+        data = backup.read_bytes()
+    except OSError as e:
+        raise ImageOpWriteFailed(f"读备份失败，未撤销（{e.strerror or e}）") from e
+    _atomic_replace(path, data, "撤销")

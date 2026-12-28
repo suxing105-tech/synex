@@ -222,7 +222,7 @@ def test_psd_and_animated_png_and_unknown_ext_are_refused(tmp_data_dir):
     """写不回去的格式一律拒绝，不能偷偷把 PSD 变成 PNG。"""
     psd = tmp_data_dir / "layered.psd"
     psd.write_bytes(b"8BPS\x00\x01" + b"\x00" * 20)
-    with pytest.raises(image_ops.RotateUnsupported):
+    with pytest.raises(image_ops.ImageOpUnsupported):
         image_ops.rotated_bytes(psd, "left")
 
     still = _comfy_png(tmp_data_dir / "still.png")
@@ -235,12 +235,12 @@ def test_psd_and_animated_png_and_unknown_ext_are_refused(tmp_data_dir):
     raw = still.read_bytes()
     cut = 8 + 25  # 签名 + IHDR
     apng.write_bytes(raw[:cut] + chunk(b"acTL", struct.pack(">II", 3, 0)) + raw[cut:])
-    with pytest.raises(image_ops.RotateUnsupported):
+    with pytest.raises(image_ops.ImageOpUnsupported):
         image_ops.rotated_bytes(apng, "left")
 
     other = tmp_data_dir / "note.txt"
     other.write_text("x", encoding="utf-8")
-    with pytest.raises(image_ops.RotateUnsupported):
+    with pytest.raises(image_ops.ImageOpUnsupported):
         image_ops.rotated_bytes(other, "right")
 
 
@@ -248,11 +248,11 @@ def test_rotate_rejects_non_image_rows_and_bad_direction(tmp_data_dir):
     init_pool()
     path = _comfy_png(tmp_data_dir / "kind.png")
     image_id = Indexer()._process_path_sync(path)["id"]
-    with pytest.raises(repository.RotateError):
+    with pytest.raises(repository.EditError):
         repository.rotate_image(image_id, "up")
 
     get_pool().main().execute("UPDATE images SET kind = 'video' WHERE id = ?", (image_id,))
-    with pytest.raises(repository.RotateError):
+    with pytest.raises(repository.EditError):
         repository.rotate_image(image_id, "left")
     with Image.open(path) as im:
         assert im.size == (40, 20), "拒绝之后原文件一个字节都不该动"
@@ -277,7 +277,7 @@ def test_busy_file_maps_to_409_and_leaves_the_file_intact(tmp_data_dir, monkeypa
             return getattr(real_os, name)
 
     monkeypatch.setattr(image_ops, "os", BlockedReplace())
-    with pytest.raises(image_ops.RotateBusy):
+    with pytest.raises(image_ops.ImageOpBusy):
         image_ops.rotate_image_file(path, "right")
 
     assert path.read_bytes() == before

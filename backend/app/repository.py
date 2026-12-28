@@ -742,7 +742,7 @@ class RenameError(ValueError):
     """重命名失败时抛；HTTP 层转 400/404/409。"""
 
 
-class RotateError(ValueError):
+class EditError(ValueError):
     """旋转失败时抛；HTTP 层转 400/404/415。格式与占用类错误见 image_ops。"""
 
 
@@ -868,21 +868,21 @@ def rotate_image(image_id: int, direction: str) -> dict:
 
     与 rename 同一套规矩：自己写盘、自己改表，同时抑制 watchdog 事件
     （不然它会对同一批内容再上报一次，白跑一遍解析）。
-    找不到行 / 原文件不在 → RotateError；格式不支持、文件被占用由 image_ops 抛自己的子类。
+    找不到行 / 原文件不在 → EditError；格式不支持、文件被占用由 image_ops 抛自己的子类。
     """
     if direction not in ("left", "right"):
-        raise RotateError("direction 只支持 left / right")
+        raise EditError("direction 只支持 left / right")
     conn = get_pool().main()
     row = conn.execute(
         "SELECT id, path, kind FROM images WHERE id = ?", (image_id,)
     ).fetchone()
     if not row:
-        raise RotateError("not_found")
+        raise EditError("not_found")
     if (row["kind"] or "image") != "image":
-        raise RotateError("只有图片可以旋转")
+        raise EditError("只有图片可以旋转")
     path = Path(row["path"])
     if not path.exists():
-        raise RotateError("原文件不存在")
+        raise EditError("原文件不存在")
 
     from .indexer import suppress_watcher_events
 

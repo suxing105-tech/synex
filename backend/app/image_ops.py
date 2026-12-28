@@ -21,27 +21,27 @@ from pathlib import Path
 ROTATE_DIRECTIONS = ("left", "right")
 """left = 逆时针 90°，right = 顺时针 90°（以用户看到的画面为基准）。"""
 
-SUPPORTED_ROTATE_EXTS = {".png", ".webp", ".jpg", ".jpeg"}
+SUPPORTED_EDIT_EXTS = {".png", ".webp", ".jpg", ".jpeg"}
 """PSD 不在里面：写不回 PSD，只能拒绝，不能偷偷把它变成 PNG。"""
 
 
-class RotateError(Exception):
+class ImageOpError(Exception):
     """旋转失败基类；HTTP 层按子类映射状态码。"""
 
 
-class RotateUnsupported(RotateError):
+class ImageOpUnsupported(ImageOpError):
     """这个文件转不了（→ 415）。"""
 
 
-class RotateDecodeFailed(RotateError):
+class ImageOpDecodeFailed(ImageOpError):
     """读不出来 / 编码失败 / 图太大（→ 422）。"""
 
 
-class RotateBusy(RotateError):
+class ImageOpBusy(ImageOpError):
     """文件或目录正被别的程序占用（→ 409）。"""
 
 
-class RotateWriteFailed(RotateError):
+class ImageOpWriteFailed(ImageOpError):
     """落盘失败（→ 500）。"""
 
 
@@ -65,7 +65,7 @@ _PNG_REJECT = frozenset({b"acTL", b"fcTL"})
 def _png_chunks(data: bytes) -> list[tuple[bytes, bytes]]:
     """返回 [(chunk 类型, 含长度与 CRC 的整段字节)]，顺序即文件里的顺序。"""
     if not data.startswith(_PNG_SIG):
-        raise RotateDecodeFailed("不是有效的 PNG 文件")
+        raise ImageOpDecodeFailed("不是有效的 PNG 文件")
     out: list[tuple[bytes, bytes]] = []
     i = len(_PNG_SIG)
     while i + 8 <= len(data):
@@ -73,13 +73,13 @@ def _png_chunks(data: bytes) -> list[tuple[bytes, bytes]]:
         ctype = data[i + 4 : i + 8]
         end = i + 12 + length
         if end > len(data):
-            raise RotateDecodeFailed("PNG 文件被截断")
+            raise ImageOpDecodeFailed("PNG 文件被截断")
         out.append((ctype, data[i:end]))
         if ctype == b"IEND":
             break
         i = end
     if not out or out[0][0] != b"IHDR":
-        raise RotateDecodeFailed("PNG 缺少 IHDR")
+        raise ImageOpDecodeFailed("PNG 缺少 IHDR")
     return out
 
 
@@ -87,7 +87,7 @@ def _png_keep_chunks(data: bytes, drop_exif: bool) -> bytes:
     chunks = _png_chunks(data)
     for ctype, _raw in chunks:
         if ctype in _PNG_REJECT:
-            raise RotateUnsupported("动画 PNG（APNG）不支持旋转")
+            raise ImageOpUnsupported("动画 PNG（APNG）不支持旋转")
     keep = bytearray()
     for ctype, raw in chunks:
         if ctype not in _PNG_KEEP:
@@ -118,15 +118,15 @@ def _png_with_chunks(new_data: bytes, keep: bytes) -> bytes:
             tail += raw
         # 其余是 Pillow 重新生成的 ancillary：丢弃，统一用 keep 那一份
     if not tail:
-        raise RotateDecodeFailed("旋转结果缺少图像数据")
+        raise ImageOpDecodeFailed("旋转结果缺少图像数据")
     out += keep + tail
     return bytes(out)
 
 
-def _rotate_png(oriented, op, data: bytes, drop_exif: bool) -> bytes:
+def _save_png(image, data: bytes, drop_exif: bool) -> bytes:
     keep = _png_keep_chunks(data, drop_exif)
     buf = io.BytesIO()
-    oriented.transpose(op).save(buf, format="PNG")
+    image.save(buf, format="PNG")
     return _png_with_chunks(buf.getvalue(), keep)
 
 
@@ -139,7 +139,7 @@ _SOF_MARKERS = (0xC0, 0xC1, 0xC2, 0xC3)
 def _jpeg_segments(data: bytes) -> list[tuple[int, bytes]]:
     """返回 [(marker, 含 marker 与长度的整段)]，走到 SOS 为止。"""
     if not data.startswith(b"\xff\xd8"):
-        raise RotateDecodeFailed("不是有效的 JPEG 文件")
+        raise ImageOpDecodeFailed("不是有效的 JPEG 文件")
     out: list[tuple[int, bytes]] = []
     i = 2
     while i + 4 <= len(data):
@@ -151,7 +151,7 @@ def _jpeg_segments(data: bytes) -> list[tuple[int, bytes]]:
         length = struct.unpack(">H", data[i + 2 : i + 4])[0]
         end = i + 2 + length
         if end > len(data):
-            raise RotateDecodeFailed("JPEG 文件被截断")
+            raise ImageOpDecodeFailed("JPEG 文件被截断")
         out.append((marker, data[i:end]))
         i = end
     return out
@@ -195,7 +195,7 @@ def _jpeg_subsampling(data: bytes) -> int | None:
     return None
 
 
-def _rotate_jpeg(source, oriented, op, data: bytes, exif_bytes: bytes | None) -> bytes:
+def _save_jpeg(source, image, data: bytes, exif_bytes: bytes | None) -> bytes:
     kw: dict = {"optimize": True, "extra": _jpeg_extra(data)}
     # 量化表原样传回去 = 尽量维持原来的压缩强度（quality="keep" 要求存的还是
     # JpegImageFile 本身，transpose 出来的新图不满足，只能显式给 qtables）
@@ -208,7 +208,7 @@ def _rotate_jpeg(source, oriented, op, data: bytes, exif_bytes: bytes | None) ->
     if source.info.get("progressive"):
         kw["progressive"] = True
     for key in ("icc_profile", "dpi", "comment"):
-        value = oriented.info.get(key)
+        value = image.info.get(key)
         if value is None:
             value = source.info.get(key)
         if value is not None:
@@ -216,20 +216,20 @@ def _rotate_jpeg(source, oriented, op, data: bytes, exif_bytes: bytes | None) ->
     if exif_bytes:
         kw["exif"] = exif_bytes
     buf = io.BytesIO()
-    oriented.transpose(op).save(buf, format="JPEG", **kw)
+    image.save(buf, format="JPEG", **kw)
     return buf.getvalue()
 
 
-def _rotate_webp(oriented, op, exif_bytes: bytes | None) -> bytes:
+def _save_webp(image, exif_bytes: bytes | None) -> bytes:
     kw: dict = {"quality": 100, "method": 6}
     if exif_bytes:
         kw["exif"] = exif_bytes
     for key in ("icc_profile", "xmp"):
-        value = oriented.info.get(key)
+        value = image.info.get(key)
         if value:
             kw[key] = value
     buf = io.BytesIO()
-    oriented.transpose(op).save(buf, format="WEBP", **kw)
+    image.save(buf, format="WEBP", **kw)
     return buf.getvalue()
 
 
@@ -238,22 +238,22 @@ def _rotate_webp(oriented, op, exif_bytes: bytes | None) -> bytes:
 def rotated_bytes(path: Path, direction: str) -> bytes:
     """把图片转 90°，返回新文件字节。只读原文件，不碰磁盘。"""
     if direction not in ROTATE_DIRECTIONS:
-        raise RotateUnsupported("旋转方向只支持 left / right")
+        raise ImageOpUnsupported("旋转方向只支持 left / right")
     ext = path.suffix.lower()
     if ext == ".psd":
-        raise RotateUnsupported("PSD 无法写回，不支持旋转")
-    if ext not in SUPPORTED_ROTATE_EXTS:
-        raise RotateUnsupported(f"{ext or '该'}格式不支持旋转")
+        raise ImageOpUnsupported("PSD 无法写回，不支持旋转")
+    if ext not in SUPPORTED_EDIT_EXTS:
+        raise ImageOpUnsupported(f"{ext or '该'}格式不支持旋转")
     try:
         from PIL import Image, ImageOps
     except ImportError as e:  # pragma: no cover - sidecar 里一定带 Pillow
-        raise RotateDecodeFailed("缺少 Pillow，无法旋转图片") from e
+        raise ImageOpDecodeFailed("缺少 Pillow，无法旋转图片") from e
     try:
         data = path.read_bytes()
     except PermissionError as e:
-        raise RotateBusy(f"原文件正被其它程序占用，请先关闭再旋转（{path.name}）") from e
+        raise ImageOpBusy(f"原文件正被其它程序占用，请先关闭再旋转（{path.name}）") from e
     except OSError as e:
-        raise RotateWriteFailed(f"读取原文件失败：{e.strerror or e}") from e
+        raise ImageOpWriteFailed(f"读取原文件失败：{e.strerror or e}") from e
 
     # Pillow 的 ROTATE_90 是逆时针，这里按「用户看着画面往哪边转」来命名。
     op = Image.Transpose.ROTATE_90 if direction == "left" else Image.Transpose.ROTATE_270
@@ -262,7 +262,7 @@ def rotated_bytes(path: Path, direction: str) -> bytes:
         source.load()
     except Exception as e:
         # 解压炸弹（超大图）也由 Pillow 在这里主动拒绝，别当成损坏文件
-        raise RotateDecodeFailed(f"图片读不出来或过大，未旋转（{type(e).__name__}: {e}）") from e
+        raise ImageOpDecodeFailed(f"图片读不出来或过大，未旋转（{type(e).__name__}: {e}）") from e
 
     try:
         orientation = int(source.getexif().get(274) or 1)
@@ -273,17 +273,18 @@ def rotated_bytes(path: Path, direction: str) -> bytes:
     oriented = ImageOps.exif_transpose(source) if orientation not in (0, 1) else source
     exif_bytes = oriented.info.get("exif") or source.info.get("exif")
     try:
+        image = oriented.transpose(op)
         if ext == ".png":
-            return _rotate_png(oriented, op, data, drop_exif=orientation not in (0, 1))
+            return _save_png(image, data, drop_exif=orientation not in (0, 1))
         if ext == ".webp":
-            return _rotate_webp(oriented, op, exif_bytes)
-        return _rotate_jpeg(source, oriented, op, data, exif_bytes)
-    except RotateError:
+            return _save_webp(image, exif_bytes)
+        return _save_jpeg(source, image, data, exif_bytes)
+    except ImageOpError:
         raise
     except MemoryError as e:
-        raise RotateDecodeFailed("图片太大，内存不够，未旋转") from e
+        raise ImageOpDecodeFailed("图片太大，内存不够，未旋转") from e
     except Exception as e:
-        raise RotateDecodeFailed(f"旋转后保存失败：{type(e).__name__}: {e}") from e
+        raise ImageOpDecodeFailed(f"旋转后保存失败：{type(e).__name__}: {e}") from e
 
 
 def _atomic_replace(path: Path, data: bytes) -> None:
@@ -292,15 +293,15 @@ def _atomic_replace(path: Path, data: bytes) -> None:
     try:
         tmp.write_bytes(data)
     except PermissionError as e:
-        raise RotateBusy(f"目录不可写，无法旋转（{path.parent}）") from e
+        raise ImageOpBusy(f"目录不可写，无法旋转（{path.parent}）") from e
     except OSError as e:
-        raise RotateWriteFailed(f"写入临时文件失败：{e.strerror or e}") from e
+        raise ImageOpWriteFailed(f"写入临时文件失败：{e.strerror or e}") from e
     try:
         os.replace(tmp, path)
     except PermissionError as e:
-        raise RotateBusy("文件正被其它程序占用（例如 Photoshop），请先关闭再旋转") from e
+        raise ImageOpBusy("文件正被其它程序占用（例如 Photoshop），请先关闭再旋转") from e
     except OSError as e:
-        raise RotateWriteFailed(f"替换原文件失败：{e.strerror or e}") from e
+        raise ImageOpWriteFailed(f"替换原文件失败：{e.strerror or e}") from e
     finally:
         if tmp.exists():
             try:
@@ -310,5 +311,5 @@ def _atomic_replace(path: Path, data: bytes) -> None:
 
 
 def rotate_image_file(path: Path, direction: str) -> None:
-    """原地旋转一个图片文件（原子替换）。失败抛 RotateError 子类。"""
+    """原地旋转一个图片文件（原子替换）。失败抛 ImageOpError 子类。"""
     _atomic_replace(path, rotated_bytes(path, direction))

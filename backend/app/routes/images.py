@@ -375,7 +375,7 @@ def rotate_image(image_id: int, payload: dict):
         updated = repository.rotate_image(
             image_id, direction if isinstance(direction, str) else ""
         )
-    except repository.RotateError as e:
+    except repository.EditError as e:
         msg = str(e)
         if msg == "not_found":
             raise HTTPException(404, "图片不存在")
@@ -384,13 +384,13 @@ def rotate_image(image_id: int, payload: dict):
         if msg == "只有图片可以旋转":
             raise HTTPException(415, "只有图片可以旋转")
         raise HTTPException(400, msg)
-    except image_ops.RotateBusy as e:
+    except image_ops.ImageOpBusy as e:
         raise HTTPException(409, str(e))
-    except image_ops.RotateUnsupported as e:
+    except image_ops.ImageOpUnsupported as e:
         raise HTTPException(415, str(e))
-    except image_ops.RotateDecodeFailed as e:
+    except image_ops.ImageOpDecodeFailed as e:
         raise HTTPException(422, str(e))
-    except image_ops.RotateWriteFailed as e:
+    except image_ops.ImageOpWriteFailed as e:
         raise HTTPException(500, str(e))
     return updated
 

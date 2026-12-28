@@ -1836,6 +1836,86 @@ export function ratioShape(option: string): RatioShape {
   return { label, ratio: { w, h }, box: { w: Math.max(7, Math.round(w * scale)), h: Math.max(7, Math.round(h * scale)) } };
 }
 
+/**
+ * 「比例」那一格：select、而且至少两个选项认得出宽高比。
+ *
+ * 为什么不看当前值：随包那条图片工作流默认是「原始比例」（跟着参考图走，没参考图出正方形），
+ * 那串字认不出宽高比——照 pickedRatioSlot 那种「当前值得是个比例」的认法，默认状态下一格
+ * 都不是比例，什么也改不动。为什么不看槽位标签：标签是用户在 ComfyUI 里随手可改的（「比例」
+ * 改成「Aspect」就认不出），选项值是节点给的。至少两个才算：只有一档的格子没有得挑。
+ * 选项值自己认不出时看 option_labels（面板上那颗小方框照的就是它）：云端那类工作流的
+ * 选项值是 r_standard 这种内部代号，比例只写在显示名里，那一格仍是比例格。
+ */
+export function isRatioSlot(slot: Pick<CloneSlot, "kind" | "options" | "option_labels">): boolean {
+  if (slot.kind !== "select") return false;
+  const list = slot.options ?? [];
+  return list.filter((option) => optionRatioOf(slot, option) !== null).length >= 2;
+}
+
+/** 一个选项对应哪个宽高比：option_labels 那个显示名也算，面板上那颗小方框就是照它画的。 */
+function optionRatioOf(slot: Pick<CloneSlot, "option_labels">, option: string) {
+  const direct = ratioShape(option).ratio;
+  if (direct) return direct;
+  const label = slot.option_labels?.[option];
+  return label ? ratioShape(label).ratio : null;
+}
+
+/** 把「4:3」「4：3」「4 x 3」这类写法收成一个能直接比字符串的键；认不出比例就给原字。 */
+function ratioKeyOf(text: string): string {
+  return optionLabel(text).replace(/\s+/g, "").replace(/[：:xX×]/g, ":");
+}
+
+export interface RatioOptionPick {
+  /** 那一格的键（节点.输入），调用方直接写进 controls */
+  key: string;
+  /** 要写回去的原值选项，不是界面上显示的那串字：提交给工作流的必须是它自己给过的值 */
+  option: string;
+  /** 改之前这一格是什么，留给撤销；从来没赋过值时是 null */
+  from: string | number | null;
+  /** 本来就在 wanted 那一档上：调用方一个字都不该动 */
+  changed: boolean;
+}
+
+/**
+ * 想要的比例（默认 4:3）在这份工作流里对应哪个原值选项，在哪一格。
+ *
+ * 只在认得出比例的 select 格里找，找不到返回 null——绝不替工作流发明一个它没有的档，
+ * 发明出来的值提交上去等于把参数丢回给后端猜（和 languageOptionFor 同一条口径）。
+ * 分两轮：先认字面对得上的那一档（「4:3」就是「4:3」，带括号的「4:3 (Standard)」也算），
+ * 再认数值相等的（「1024x768」是 4:3 的另一种写法，但那是分辨率口吻，字面没有时才用它兜底）。
+ * 同一格里好几个数值相等就取工作流自己排在前面那个，不自己挑。
+ */
+export function ratioOptionFor(
+  slots: CloneSlot[],
+  values: Record<string, string | number>,
+  wanted = "4:3",
+): RatioOptionPick | null {
+  const target = ratioShape(wanted).ratio;
+  if (!target) return null;
+  const wantedKey = ratioKeyOf(wanted);
+  for (const exact of [true, false]) {
+    for (const slot of slots) {
+      if (!isRatioSlot(slot)) continue;
+      const key = slotKey(slot);
+      for (const option of slot.options ?? []) {
+        const label = slot.option_labels?.[option] ?? option;
+        const ratio = optionRatioOf(slot, option);
+        const sameText = ratioKeyOf(option) === wantedKey || ratioKeyOf(label) === wantedKey;
+        const sameRatio = ratio !== null && ratio.w * target.h === ratio.h * target.w;
+        if (!(exact ? sameText : sameRatio)) continue;
+        const current = values[key];
+        return {
+          key,
+          option,
+          from: current === undefined ? null : current,
+          changed: current !== option,
+        };
+      }
+    }
+  }
+  return null;
+}
+
 /** 数值控件的单位后缀：只有百万像素那种带 MP，别的一律裸数字，不瞎猜单位。 */
 export function numberUnit(slot: CloneSlot): string {
   // 后端认得出的单位才显示（时长带「秒」）；剩下仍只认百万像素那种 MP，不瞎猜。

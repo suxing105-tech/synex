@@ -5155,3 +5155,104 @@ it('只有出图那一族画这颗：视频、音频工作流那句写的是镜�
   expect(back.queryByRole("button", { name: "角色资产" })).toBeTruthy();
 });
 
+// ---------- 角色资产顺带切比例（2026-12-28 苏醒：点了角色资产，生图比例自动到 4:3）----------
+
+/** 比例那一格照随包那条图片工作流的样子：默认「原始比例」，那串字认不出宽高比。 */
+const TPL_RATIO = {
+  ...TPL,
+  id: 41,
+  name: '角色资产比例工作流',
+  slots: TPL.slots.map((slot: any) => slot.input === 'aspect_ratio'
+    ? { ...slot, options: ['原始比例', '1:1', '3:4', '4:3', '16:9'], value: '原始比例' }
+    : slot),
+};
+/** 同一份模板但默认已经在 4:3 那一档上。 */
+const TPL_ON43 = {
+  ...TPL_RATIO,
+  slots: TPL_RATIO.slots.map((slot: any) => slot.input === 'aspect_ratio' ? { ...slot, value: '4:3' } : slot),
+};
+
+/** 那一档在弹层里亮没亮：aria-pressed 就是「当前选中的是这颗」。 */
+const pressedOf = (pop: any, label: string) =>
+  pop.querySelector('[aria-label="' + label + '"]')?.getAttribute('aria-pressed');
+/** 底部胶囊上那行读数：比例切过去以后，这里应当看得见那一档。 */
+const pillText = (screen: any) =>
+  screen.container.querySelector('.cm-params-pill .cm-pill-text')?.textContent ?? '';
+
+const ratioRoutes = (items: unknown[], over: Record<string, unknown> = {}) =>
+  routes({
+    ...baseRoutes(),
+    '/api/clone/templates': { items },
+    '/api/clone/character-asset': { path: ASSET_PATH, text: ASSET_TEXT },
+    ...over,
+  });
+
+it('点角色资产把比例一起切到 4:3：胶囊上看得见、弹层里那一档亮起来、提交的是那一档的原值', async () => {
+  let submitted: any = null;
+  ratioRoutes([TPL_RATIO], {
+    '/api/clone/generate': (init?: RequestInit) => {
+      submitted = JSON.parse(String(init?.body));
+      return { ...EMPTY_CLONE_JOB, active: true, job_id: 'j1', state: 'queued', running: true };
+    },
+  });
+  const screen = await ready();
+  expect(pillText(screen)).toContain('原始比例');
+  await fireEvent.click(assetBtn(screen));
+  await vi.waitFor(() => expect(pillText(screen)).toContain('4:3'));
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('出图比例切到 4:3'))).toBe(true));
+  const pop = await openParams(screen);
+  expect(pressedOf(pop, '4:3')).toBe('true');
+  expect(pressedOf(pop, '原始比例')).toBe('false');
+  // 提交出去的是这份工作流自己给过的那个值，不是界面上显示的那串字
+  await fireEvent.input(screen.getByLabelText('提示词'), { target: { value: '一张正面半身像' } });
+  await fireEvent.click(screen.getByRole('button', { name: '生成' }));
+  await vi.waitFor(() => expect(submitted).toBeTruthy());
+  expect(submitted.controls['13.aspect_ratio']).toBe('4:3');
+});
+
+it('这份工作流没有 4:3 那一档就不动比例，小条也不提比例——不替它发明一档', async () => {
+  assetRoutes();
+  const screen = await ready();
+  expect(pillText(screen)).toContain('1:1');
+  await fireEvent.click(assetBtn(screen));
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已填入角色资产'))).toBe(true));
+  expect(get(toasts).some((item) => item.message.includes('比例'))).toBe(false);
+  expect(pillText(screen)).toContain('1:1');
+});
+
+it('那颗撤销把比例一起退回去：一次点击动的两处，一次撤销全收回', async () => {
+  ratioRoutes([TPL_RATIO]);
+  const screen = await ready();
+  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
+  await fireEvent.input(ta, { target: { value: '我手打的那句' } });
+  await fireEvent.click(assetBtn(screen));
+  await vi.waitFor(() => expect(actionOf('撤销')).toBeTruthy());
+  expect(pillText(screen)).toContain('4:3');
+  actionOf('撤销')!.onClick();
+  await vi.waitFor(() => expect(ta.value).toBe('我手打的那句'));
+  await vi.waitFor(() => expect(pillText(screen)).toContain('原始比例'));
+});
+
+it('那段设定本来就在框里时比例照样切过去，那颗撤销只退比例不动字', async () => {
+  ratioRoutes([TPL_RATIO]);
+  const screen = await ready();
+  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
+  await fireEvent.input(ta, { target: { value: ASSET_TEXT } });
+  await fireEvent.click(assetBtn(screen));
+  await vi.waitFor(() => expect(get(toasts).some(
+    (item) => item.message.includes('已经有这段角色资产') && item.message.includes('出图比例切到 4:3'),
+  )).toBe(true));
+  await vi.waitFor(() => expect(actionOf('撤销')).toBeTruthy());
+  actionOf('撤销')!.onClick();
+  await vi.waitFor(() => expect(pillText(screen)).toContain('原始比例'));
+  expect(ta.value).toBe(ASSET_TEXT);
+});
+
+it('本来就在 4:3 时小条不提比例，那一档也不会被点跑', async () => {
+  ratioRoutes([TPL_ON43]);
+  const screen = await ready();
+  await fireEvent.click(assetBtn(screen));
+  await vi.waitFor(() => expect(get(toasts).some((item) => item.message.includes('已填入角色资产'))).toBe(true));
+  expect(get(toasts).some((item) => item.message.includes('比例'))).toBe(false);
+  expect(pillText(screen)).toContain('4:3');
+});

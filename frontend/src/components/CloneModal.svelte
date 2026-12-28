@@ -35,7 +35,7 @@
     optionGlyph, pickedRatioOption,
     promptGroupValues, modeFromRefCount, modeLabel, numberPresets, numberUnit, presetLabel, switchPair, isBoardSlot,
     primaryPromptGroup, promptGroupHint, promptPlaceholder, promptSlots, promptSourceLabel, secondaryPromptGroups,
-    ratioShape, referenceCells, referenceIssues, resolvePromptSource, shouldOfferWorkflowPrompt, slotKey, slotVisible, visibleRefCells, voiceAvatar, voiceSample, nativeLanguageOverride,
+    ratioOptionFor, ratioShape, referenceCells, referenceIssues, resolvePromptSource, shouldOfferWorkflowPrompt, slotKey, slotVisible, visibleRefCells, voiceAvatar, voiceSample, nativeLanguageOverride,
     firstFreeRefKey, mergeCharacterAsset, mergedRefCells, openRefKinds, REF_DISPLAY_ORDER,
     CLONE_SETTINGS_TAB, cloneOpen, cloneBatches, clearCloneBatches, armCloneBatchAspect, cloneOutputsOf,
     cloudApi, coinsLabel, isCloudTemplate, mentionsTags, supportsRefFamily,
@@ -2088,6 +2088,40 @@
   }
 
   /**
+   * 点「角色资产」顺带切过去的出图比例（2026-12-28 苏醒：点了角色资产，生图比例自动到 4:3）。
+   *
+   * 那句设定写的是正面半身像，出图还停在「原始比例」或 1:1 时，长文等于白写一半——
+   * 所以这两件事一次点完，不再要她记得去参数弹层里再挑一档。
+   */
+  const ASSET_RATIO = "4:3";
+
+  /** 切档位那一次的改动记录，只留给小条上那颗撤销用。 */
+  type AssetRatioUndo = { key: string; from: string | number | null };
+
+  /**
+   * 把比例那一格切到 ASSET_RATIO，改动前那一格的值交回去给撤销。
+   *
+   * 这份工作流没有这一档、或者本来就在这一档 → 返回 null，什么都不动，小条上也不提比例：
+   * 没说出口的那句是「什么都没动」，不是「忘了说」。绝不替工作流发明一个它没给过的档。
+   */
+  function applyAssetRatio(): AssetRatioUndo | null {
+    const hit = ratioOptionFor(selectSlots, controls, ASSET_RATIO);
+    if (!hit || !hit.changed) return null;
+    controls[hit.key] = hit.option;
+    return { key: hit.key, from: hit.from };
+  }
+
+  /**
+   * 撤销那一步里把比例放回去。
+   *
+   * 提示词那颗撤销（框右下角）不管比例：它管的是那一句字，比例是看得见、点一下就换回来的
+   * 参数，两件事各退各的，免得在框里改完字顺手把人的档位也改了。
+   */
+  function undoAssetRatio(undo: AssetRatioUndo) {
+    if (undo.from !== null) controls[undo.key] = undo.from;
+  }
+
+  /**
    * 「角色资产」：把用户在自己盘上维护的那份人物设定填进这句提示词。
    *
    * 一次点击读一次盘（后端不缓存），所以他在记事本里改完文案，回弹窗再点就是新那句。
@@ -2101,16 +2135,32 @@
     try {
       const asset = await cloneApi.characterAsset();
       const next = mergeCharacterAsset(prompt, asset?.text ?? "");
+      // 比例跟着一起切：文案填进去、档位还停在原处，这一趟就只办了一半。
+      const ratio = applyAssetRatio();
+      const note = ratio ? "，出图比例切到 " + ASSET_RATIO : "";
       if (next === null) {
-        pushToast("这句提示词里已经有这段角色资产了", { kind: "info", ttl: 4000 });
+        pushToast("这句提示词里已经有这段角色资产了" + note, {
+          kind: "info",
+          // 只动了比例也给那颗撤销：档位是他没让我改的东西，改了就给退路。
+          ttl: ratio ? 10000 : 4000,
+          actions: ratio ? [{ label: "撤销", onClick: () => undoAssetRatio(ratio) }] : undefined,
+        });
         return;
       }
       await adoptPromptText(next);
-      pushToast("已填入角色资产：" + asset.path, {
+      pushToast("已填入角色资产：" + asset.path + note, {
         kind: "success",
         ttl: 10000,
-        // 和框右下角那几颗同一个撤销：接错了、接重了，点一下回到点之前那一句。
-        actions: [{ label: "撤销", primary: true, onClick: () => undoPrompt() }],
+        // 和框右下角那几颗同一个撤销：接错了、接重了，点一下回到点之前那一句；
+        // 顺带把这一颗改掉的比例一起退回去——一次点击动的两处，一次撤销全收回。
+        actions: [{
+          label: "撤销",
+          primary: true,
+          onClick: () => {
+            undoPrompt();
+            if (ratio) undoAssetRatio(ratio);
+          },
+        }],
       });
     } catch (err) {
       pushToast(errorMessage(err), { kind: "error", ttl: 6000 });

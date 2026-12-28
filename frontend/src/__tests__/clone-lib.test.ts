@@ -7,7 +7,7 @@ import {
   allowsTextMode, controlContextLine, controlSlots, controlSummary, CONTEXT_LINE_LIMIT, defaultControlValues, defaultReferences, formatControlValue, modesFor, sceneTypeOf,
   formatTargetSize, pickedRatioOption, slotVisible, targetPixelSize, visibleControlSlots,
   imageSlots, jobForTemplate, latestReversePrompt, modeFromRefCount, numberPresets, numberUnit, presetLabel,
-  modeLabel, optionGlyph, optionLabel, promptSourceLabel, promptSlots, ratioShape, referenceCells, referenceIssues, visibleRefCells,
+  modeLabel, optionGlyph, optionLabel, promptSourceLabel, promptSlots, isRatioSlot, ratioOptionFor, ratioShape, referenceCells, referenceIssues, visibleRefCells,
   chipLabels, cleanNodeTitle, loraShortName, resolvePromptSource, shouldOfferWorkflowPrompt, slotKey, templateDisplayName,
   applyMention, comparePair, matchMention, mentionAddLabel, mentionChunks, mentionItems, mentionToken,
   elapsedCostLabel, familyCells, formatElapsed, inspectAsTemplate, isAudioOnlyRefs, isAudioTemplate, isImageOnlyRefs, isVideoTemplate,
@@ -1829,5 +1829,73 @@ describe("mergeCharacterAsset：把角色资产并进框里现在这句话", () 
     expect(mergeCharacterAsset("开头\n\n那段设定", "那段设定")).toBeNull();
     expect(mergeCharacterAsset("雨夜的街景", "   \n ")).toBeNull();
     expect(mergeCharacterAsset("", "")).toBeNull();
+  });
+});
+
+describe("ratioOptionFor：想要的比例在这份工作流里对应哪个原值选项", () => {
+  /** 随包那条图片工作流的比例格（qwen-multi-image-edit.json 的 584.比例），默认「原始比例」。 */
+  const ratioSlot: CloneSlot = {
+    kind: "select", node: "584", input: "比例", label: "比例",
+    options: ["原始比例", "1:1", "2:3", "3:2", "3:4", "4:3", "5:7", "9:16", "16:9", "自定义宽高"],
+    value: "原始比例",
+  };
+
+  it("默认停在「原始比例」也认得出这一格——不能只认「当前值已经是比例」那种", () => {
+    const hit = ratioOptionFor([ratioSlot], { "584.比例": "原始比例" });
+    expect(hit).toEqual({ key: "584.比例", option: "4:3", from: "原始比例", changed: true });
+    // 「原始比例」和「自定义宽高」都认不出宽高比，但它们在同一格里，那一格仍是比例格
+    expect(isRatioSlot(ratioSlot)).toBe(true);
+  });
+
+  it("这一格没有 4:3 这一档就给 null——不许替工作流发明一个它没给过的值", () => {
+    const narrow: CloneSlot = { ...ratioSlot, options: ["1:1", "16:9"] };
+    expect(ratioOptionFor([narrow], { "584.比例": "1:1" })).toBeNull();
+    // 只有一档的格子不算比例格（没有得挑），非 select 也不算
+    expect(isRatioSlot({ ...ratioSlot, options: ["4:3"] })).toBe(false);
+    expect(isRatioSlot({ ...ratioSlot, kind: "number" })).toBe(false);
+  });
+
+  it("字面那一档优先；只有分辨率那种写法时才按数值相等兜底", () => {
+    // 「1024x768」排在「4:3」前面，仍要选字面对得上的那一档
+    const mixed: CloneSlot = { ...ratioSlot, options: ["1024x1024", "1024x768", "4:3"] };
+    expect(ratioOptionFor([mixed], {})?.option).toBe("4:3");
+    // 没有「4:3」这串字时，1024x768 就是这份工作流的 4:3
+    const px: CloneSlot = { ...ratioSlot, options: ["1024x1024", "1024x768"] };
+    expect(ratioOptionFor([px], {})?.option).toBe("1024x768");
+    // 3:4 是竖的，不等于 4:3，不能靠「数字一样」认错
+    expect(ratioOptionFor([{ ...ratioSlot, options: ["1024x1024", "768x1024"] }], {})).toBeNull();
+  });
+
+  it("选项值看不出行列比例时认显示名，交回的仍是原值（提交要用它自己给过的那个）", () => {
+    const cloud: CloneSlot = {
+      ...ratioSlot,
+      options: ["r_square", "r_standard"],
+      option_labels: { r_square: "1:1", r_standard: "4:3 (Standard)" },
+    };
+    expect(isRatioSlot(cloud), "显示名认得出宽高比，这一格就是比例格").toBe(true);
+    const hit = ratioOptionFor([cloud], { "584.比例": "r_square" });
+    expect(hit).toEqual({ key: "584.比例", option: "r_standard", from: "r_square", changed: true });
+  });
+
+  it("本来就在 4:3 那一档：changed=false，调用方一个字都不该动", () => {
+    const hit = ratioOptionFor([ratioSlot], { "584.比例": "4:3" });
+    expect(hit?.changed).toBe(false);
+    expect(hit?.option).toBe("4:3");
+    // 从没赋过值时 from 是 null（撤销那一步据此什么都不写回）
+    expect(ratioOptionFor([ratioSlot], {})).toEqual({ key: "584.比例", option: "4:3", from: null, changed: true });
+  });
+
+  it("两格比例时取真有这一档的那一格", () => {
+    const noFourThree: CloneSlot = { ...ratioSlot, node: "13", input: "aspect_ratio", options: ["1:1", "16:9"] };
+    const hit = ratioOptionFor([noFourThree, ratioSlot], { "13.aspect_ratio": "1:1", "584.比例": "原始比例" });
+    expect(hit).toEqual({ key: "584.比例", option: "4:3", from: "原始比例", changed: true });
+  });
+
+  it("冒号、全角冒号、x、× 几种写法都算字面命中；认不出的比例要不起任何一格", () => {
+    for (const text of ["4：3", "4x3", "4 × 3", " 4 : 3 "]) {
+      const slot: CloneSlot = { ...ratioSlot, options: ["1:1", text] };
+      expect(ratioOptionFor([slot], {}, "4:3")?.option, text).toBe(text);
+    }
+    expect(ratioOptionFor([ratioSlot], {}, "四比三")).toBeNull();
   });
 });

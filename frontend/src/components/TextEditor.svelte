@@ -125,7 +125,7 @@
   .markdown-page { max-width:880px; margin:auto; font-size:var(--fs-md); line-height: var(--lh-prose); overflow-wrap:anywhere; }
   .plain-page { max-width:880px; margin:auto; font-size:var(--fs-md); line-height: var(--lh-prose); overflow-wrap:anywhere; }
   .plain-block { margin:0 0 1.1em; white-space:pre-wrap; font:inherit; }
-  .plain-page :global(mark.text-hit), .markdown-page :global(mark.text-hit) { background:rgb(var(--warn-rgb) / 0.2); color:var(--warn); border-radius:var(--r-0); padding:0 var(--sp-05); }
+  .plain-page :global(mark.text-hit), .markdown-page :global(mark.text-hit) { background:rgb(var(--warn-rgb) / 0.2); color: var(--warn-text); border-radius:var(--r-0); padding:0 var(--sp-05); }
   .markdown-block { min-height:15px; cursor:text; outline:none; border-radius:var(--r-1); }
   .markdown-block:focus-visible { box-shadow:0 0 0 1px var(--accent); }
   .empty-reading { color:var(--text-3); }

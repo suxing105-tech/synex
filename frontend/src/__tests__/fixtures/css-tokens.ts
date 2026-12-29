@@ -30,6 +30,7 @@ export const COLOR_TOKEN_NAMES = [
   "accent", "accent-rgb", "accent-strong", "accent-ink", "accent-text", "accent-text-rgb",
   "accent-2", "accent-2-rgb", "danger", "danger-rgb", "success", "success-rgb",
   "warn", "warn-rgb", "info", "info-rgb",
+  "danger-text", "warn-text", "success-text",
   "raise-1", "raise-2", "raise-3", "raise-4", "shade-1", "shade-2",
 ] as const;
 

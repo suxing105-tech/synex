@@ -181,7 +181,7 @@
   label { display: block; font-size: var(--fs-sm); color: var(--text-2); }
   input:not([type=checkbox]), textarea, select { display: block; width: 100%; margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); color: var(--text-1); background: var(--ink-1); border: 1px solid var(--line-strong); border-radius: var(--r-1); }
   button:disabled { opacity: .5; }
-  .model-error { margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--danger); }
+  .model-error { margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--danger-text); }
   .model-notice { margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); }
   @media (max-width: 860px) { .settings-model-body { padding: var(--sp-4); } }
 </style>

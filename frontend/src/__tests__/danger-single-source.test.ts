@@ -76,8 +76,10 @@ describe("破坏性动作的红色只有一个真源 --danger（第三刀 T10）
 
   it("并回来的破坏性红逐条钉住，别再漂回去", () => {
     const at = (rel: string) => styleText(join(srcRoot, rel));
-    expect(at("components/ContextMenu.svelte")).toMatch(/\.danger\s*\{\s*color:\s*var\(--danger\);/);
-    expect(at("components/VideoFrameThumb.svelte")).toMatch(/\.vt-danger\s*\{\s*color:\s*var\(--danger\);/);
+    // 0.2.67 外观那轮起，这一族当文字用的那一档是 --danger-text（由 --danger 派生，浅身收深一档）：
+    // 真源还是同一颗红，只是显字要走读得清那一档，见 __tests__/palette-contrast-pairs.test.ts。
+    expect(at("components/ContextMenu.svelte")).toMatch(/\.danger\s*\{\s*color:\s*var\(--danger-text\);/);
+    expect(at("components/VideoFrameThumb.svelte")).toMatch(/\.vt-danger\s*\{\s*color:\s*var\(--danger-text\);/);
     // Feed 的 .dialog-actions .danger 与 TextReader 的 .text-modal .danger 曾经在
     // 「确认移入回收站」那颗按钮上（2026-11-13 并回 --danger）。2026-11-18 那颗按钮连着
     // 确认框一起撤了（可逆动作不设卡），两条规则跟着退掉，不是被改了名绕开闸。

@@ -1698,7 +1698,7 @@ import { hoverPlay } from "../lib/hover-play";
   .text-dialog label { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-3) 0; }
   .text-dialog input { background: var(--ink-0); border: 1px solid var(--line-strong); border-radius: var(--r-1); color: inherit; padding: var(--sp-2) var(--sp-2); }
   .dialog-muted { color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-read); }
-  .dialog-error { color: var(--warn); font-size: var(--fs-xs); margin-bottom: var(--sp-2); }
+  .dialog-error { color: var(--warn-text); font-size: var(--fs-xs); margin-bottom: var(--sp-2); }
   .dialog-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-4); }
   .dialog-actions button { border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-3); color: var(--text-1); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); cursor: pointer; }
   .dialog-actions button:disabled { opacity: .45; cursor: default; }

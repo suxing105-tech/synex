@@ -243,7 +243,7 @@
     margin-top: 40px;
     font-size: var(--fs-base);
     line-height: var(--lh-read);
-    color: var(--danger);
+    color: var(--danger-text);
     overflow-wrap: anywhere;
   }
   .splash-hint { margin-top: var(--sp-3); font-size: var(--fs-xs); line-height: var(--lh-read); color: var(--text-2); max-width: 380px; }

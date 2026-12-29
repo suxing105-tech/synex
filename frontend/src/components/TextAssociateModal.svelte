@@ -99,8 +99,8 @@
 {/if}
 
 <style>
-  .text-modal-backdrop { position: fixed; inset: var(--desktop-titlebar-height, 0px) 0 0; background: var(--shade-2); z-index: 90; display: flex; align-items: center; justify-content: center; padding: var(--sp-6); color: var(--text-1); }
-  .text-modal { width: 620px; max-width: 96vw; max-height: 90vh; overflow: auto; border: 1px solid var(--line-strong); border-radius: var(--r-3); background: var(--ink-1); padding: var(--sp-6); box-shadow: 0 22px 90px var(--shade-2); font-size: var(--fs-sm); }
+  .text-modal-backdrop { position: fixed; inset: var(--desktop-titlebar-height, 0px) 0 0; background: var(--shade-2); z-index: 90; display: flex; align-items: center; justify-content: center; padding: var(--sp-6); }
+  .text-modal { width: 620px; max-width: 96vw; max-height: 90vh; overflow: auto; border: 1px solid var(--line-strong); border-radius: var(--r-3); background: var(--ink-1); color: var(--text-1); padding: var(--sp-6); box-shadow: 0 22px 90px var(--shade-2); font-size: var(--fs-sm); }
   .text-modal header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-5); }
   .text-modal h2 { font-size: var(--fs-lg); font-weight: 700; }
   .text-modal p { line-height: var(--lh-read); margin: var(--sp-3) 0; color: var(--text-2); }
@@ -110,7 +110,7 @@
   .text-modal button:disabled { opacity: .45; cursor: default; }
   .row { display: flex; gap: var(--sp-2); }
   .preview { margin: var(--sp-4) 0; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-1); background: var(--raise-1); font-size: var(--fs-xs); }
-  .error { color: var(--danger); white-space: pre-wrap; }
+  .error { color: var(--danger-text); white-space: pre-wrap; }
   .modal-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-4); }
   .primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 </style>

@@ -64,5 +64,5 @@ import Icon from "./Icon.svelte";
   button { display: flex; align-items: center; justify-content: center; width: 48px; height: 100%; border: 0; color: var(--text-2); background: transparent; }
   button:hover { background: var(--raise-2); color: var(--text-1); }
   button:focus-visible { outline: none; background: var(--raise-3); box-shadow: inset 0 -2px var(--accent); }
-  .window-close:hover, .window-close:focus-visible { background: var(--accent); color: var(--text-1); }
+  .window-close:hover, .window-close:focus-visible { background: var(--accent); color: var(--accent-ink); }
 </style>

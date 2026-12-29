@@ -96,8 +96,8 @@
 {/if}
 
 <style>
-  .text-modal-backdrop { position: fixed; inset: var(--desktop-titlebar-height, 0px) 0 0; background: var(--shade-2); z-index: 90; display: flex; align-items: center; justify-content: center; padding: var(--sp-6); color: var(--text-1); }
-  .text-modal { width: 540px; max-width: 96vw; max-height: 90vh; overflow: auto; border: 1px solid var(--line-strong); border-radius: var(--r-3); background: var(--ink-1); padding: var(--sp-6); box-shadow: 0 22px 90px var(--shade-2); font-size: var(--fs-sm); }
+  .text-modal-backdrop { position: fixed; inset: var(--desktop-titlebar-height, 0px) 0 0; background: var(--shade-2); z-index: 90; display: flex; align-items: center; justify-content: center; padding: var(--sp-6); }
+  .text-modal { width: 540px; max-width: 96vw; max-height: 90vh; overflow: auto; border: 1px solid var(--line-strong); border-radius: var(--r-3); background: var(--ink-1); color: var(--text-1); padding: var(--sp-6); box-shadow: 0 22px 90px var(--shade-2); font-size: var(--fs-sm); }
   .text-modal header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-5); }
   .text-modal h2 { font-size: var(--fs-lg); font-weight: 700; }
   .text-modal p { line-height: var(--lh-read); margin: var(--sp-3) 0; }

@@ -258,7 +258,7 @@
   .bar-btn:hover { background: var(--raise-4); }
   .seek { flex: 1; accent-color: var(--accent); }
   .time { color: var(--text-2); font-size: var(--fs-xs); font-family: var(--font-condensed); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .sync-badge { font-size: var(--fs-2xs); color: var(--success); background: rgb(var(--success-rgb) / 0.15); border: 1px solid rgb(var(--success-rgb) / 0.33); border-radius: var(--r-pill); padding: var(--sp-05) var(--sp-2); white-space: nowrap; }
+  .sync-badge { font-size: var(--fs-2xs); color: var(--success-text); background: rgb(var(--success-rgb) / 0.15); border: 1px solid rgb(var(--success-rgb) / 0.33); border-radius: var(--r-pill); padding: var(--sp-05) var(--sp-2); white-space: nowrap; }
   .sync-badge.off { color: var(--text-2); background: var(--raise-2); border-color: var(--raise-3); }
   .side-stage { flex: 1; min-height: 0; display: flex; gap: var(--sp-3); }
   .side-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }

@@ -312,9 +312,10 @@
   .ri-item:hover { background: var(--raise-1); color: var(--text-1); }
   .ri-item.is-on { background: var(--ink-3); color: var(--text-1); font-weight: 600; }
   .ri-item-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 抬起面（raise-2）上的小字走 text-2，理由同 .cp-tag。 */
   .ri-tag {
     flex: none; padding: 1px var(--sp-1); border-radius: var(--r-pill); background: var(--raise-2);
-    color: var(--text-3); font-size: var(--fs-2xs); font-style: normal; line-height: var(--lh-label);
+    color: var(--text-2); font-size: var(--fs-2xs); font-style: normal; line-height: var(--lh-label);
   }
   .ri-tag.is-default { background: rgb(var(--accent-rgb) / 16%); color: var(--accent-text); }
 
@@ -356,7 +357,7 @@
     border-color: rgb(var(--accent-rgb) / 45%); background: rgb(var(--accent-rgb) / 18%);
     color: var(--accent-text);
   }
-  .ri-btn.is-danger { color: var(--danger); }
+  .ri-btn.is-danger { color: var(--danger-text); }
   .ri-hint { margin: 0; color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-ui); }
-  .ri-error { margin: 0; color: var(--danger); font-size: var(--fs-xs); line-height: var(--lh-ui); }
+  .ri-error { margin: 0; color: var(--danger-text); font-size: var(--fs-xs); line-height: var(--lh-ui); }
 </style>

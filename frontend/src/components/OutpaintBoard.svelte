@@ -453,5 +453,5 @@
     margin: 0; flex: none; color: var(--text-2); font-size: var(--fs-xs);
     font-variant-numeric: tabular-nums;
   }
-  .ob-foot.is-warn { color: var(--warn); }
+  .ob-foot.is-warn { color: var(--warn-text); }
 </style>

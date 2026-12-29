@@ -173,6 +173,16 @@ const RAISE: Record<PaletteName, number[]> = {
   light: [3, 5, 8, 14],
 };
 
+/**
+ * 「同一族颜色的淡底上写这一族的字」那一档地板，数值是全站 background 写法实测出来的：
+ * accent 那批 chip / 选中标记最深用到 24%（弹窗主按钮 hover），文本阅读器的告警条是 26% 的琥珀底，
+ * 语义色标签一般 16%，danger 那批按钮底只到 14%。
+ * 不看 border-color / box-shadow 里那几档 38~45%：那些地方不显字，把它们当底会把红字一路压成黑色，
+ * 换来的是界面上再没有一颗读得出颜色的强调色文字。
+ * 导出是给 palette-contrast-pairs.test.ts 共用的：闸和引擎必须用同一个数，否则一边算得过、一边算不过。
+ */
+export const TEXT_TINT_FLOOR: Record<string, number> = { accent: 0.24, danger: 0.14, warn: 0.26, success: 0.16 };
+
 /** 文本两档的设计上限：再淡就该看不清了，实际值由对比度往下收。 */
 const TEXT_DESIGN = { normal: [0.35, 0.45], hc: [0.2, 0.3] } as const;
 
@@ -193,15 +203,50 @@ function readableMix(fg: string, bg: string, floor: string, designed: number, ra
   return lo;
 }
 
-/** 强调色当文字/图标用：压在 bg 上不够清楚就往 fg 方向混，最多 60%，再不行退回正文色。 */
-function accentAsText(accent: string, fg: string, bg: string, ratio: number): string {
-  if (contrastRatio(accent, bg) >= ratio) return accent;
-  for (let step = 1; step <= 12; step += 1) {
-    const t = step * 0.05;
-    const mixed = mixColor(accent, fg, t);
-    if (contrastRatio(mixed, bg) >= ratio) return mixed;
+/**
+ * 一个颜色当文字/图标用：压在 floor 上不够清楚就往 fg 方向混，最多 60%，再不行退回正文色。
+ * 名字不再叫 accent：同一把尺子还要管琥珀、品红、绿这三颗语义色，它们在界面上同样是以
+ * 「文字」出现的（状态标签、错误提示、完成徽标），不是只有强调色会被这样用。
+ */
+/** 一档 0.015：往正文色方向收的最小刻度，收满 40 档是 60%。 */
+const TEXT_STEP = 0.015;
+
+function colorAsText(color: string, fg: string, floor: string, ratio: number): string {
+  if (contrastRatio(color, floor) >= ratio) return color;
+  for (let step = 1; step <= 40; step += 1) {
+    if (contrastRatio(mixColor(color, fg, step * TEXT_STEP), floor) < ratio) continue;
+    // 过线之后再多走一档。地板那颗 ink-2 在出厂 CSS 和派生结果里不是同一颗（两条口径差几/255，
+    // 见 appearance-engine 那条「肉眼同一档」），刚好压在 4.5 上的那一档会在那颗差一点的上掉到
+    // 4.49。多一档看不出来，但它保证「配对闸算得过」和「引擎算得过」是同一颗值。
+    return mixColor(color, fg, Math.min(0.6, (step + 1) * TEXT_STEP));
   }
   return fg;
+}
+
+/**
+ * 实心按钮上那行字的颜色：先在 bg / fg 里挑压得住纯色底的一档，再往「更极端」的方向收，
+ * 收到它在常态底和 hover 底上都够 4.5 为止。hover 那档（--accent-strong）比常态底深一档，
+ * 浅色身按常态底算出来的正文色压在它上面只剩 3.6——鼠标一放上去就看不清，而这正是全站
+ * 最主要的按钮。深色身第一次检查就过（t=0），值不变。
+ */
+function readableInkOn(fillA: string, fillB: string, candidate: string, mode: PaletteName): string {
+  if (contrastRatio(candidate, fillA) >= 4.5 && contrastRatio(candidate, fillB) >= 4.5) return candidate;
+  // 往哪边收不看深浅身，看这颗字本身比实心块亮还是暗：比它亮就再往白收、比它暗就再往黑收。
+  // 只有这个方向的对比度是单调上升的；按 mode 挑极端色在深色身会挑错方向（深色身那颗字是墨底，
+  // 往白收是往实心块里钻），只是出厂那身第一次检查就过、走不到这一步，才一直没露出来。
+  const extreme = relativeLuminance(candidate) > relativeLuminance(fillA) ? "#ffffff" : "#000000";
+  const ok = (t: number): boolean =>
+    contrastRatio(mixColor(candidate, extreme, t), fillA) >= 4.5 &&
+    contrastRatio(mixColor(candidate, extreme, t), fillB) >= 4.5;
+  if (!ok(1)) return extreme;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 30; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (ok(mid)) hi = mid;
+    else lo = mid;
+  }
+  return mixColor(candidate, extreme, hi);
 }
 
 /**
@@ -226,9 +271,12 @@ export function deriveTokens(seeds: PaletteSeeds, mode: PaletteName, highContras
   // 强调色当文字用的那一档，地板跟 --text-3 同一口径：对着 ink-2（输入框、卡片页脚那一档抬起面）算，
   // 不是只对着 ink-0。第一版只算 ink-0，默认浅色那身算出 #c84546 —— 压在白底 4.78 看着过线，
   // 压到 ink-2 上只剩 4.22，界面上就是「浅色主题里红字发飘」。深色身 ink-2 有 4.78，一颗不动。
-  const accentText = accentAsText(accent, fg, inks[2], highContrast ? ratio : 4.5);
+  // 地板按「自家淡底压在 ink-2 上」那一档算，不按素面 ink-2：标签、选中标记这类 chip 的底是
+  // rgb(var(--accent-rgb) / 12~22%)，自家色已经把地面拉向强调色本身。只按素面算会给出
+  // 「对着 ink-2 够 4.5、压进自家淡底只剩 3.6」的红字，两身都这样，浅色身更难看了些。
+  const accentText = colorAsText(accent, fg, mixColor(inks[2], accent, TEXT_TINT_FLOOR.accent), highContrast ? ratio : 4.5);
   const accentStrong = mode === "light" ? mixColor(accent, "#000000", 0.12) : mixColor(accent, "#ffffff", 0.2);
-  const accentInk = contrastRatio(accent, bg) > contrastRatio(accent, fg) ? bg : fg;
+  const accentInk = readableInkOn(accent, accentStrong, contrastRatio(accent, bg) > contrastRatio(accent, fg) ? bg : fg, mode);
 
   const put = (name: string, value: string, withChannels = true) => {
     out[`--${name}`] = value;
@@ -253,6 +301,11 @@ export function deriveTokens(seeds: PaletteSeeds, mode: PaletteName, highContras
   put("accent-ink", accentInk, false);
   put("accent-text", accentText);
   for (const [name, value] of Object.entries(SEMANTIC[mode])) put(name, value);
+  // 语义色当文字用的那一档，和 --accent-text 同一把尺子、同一口径的地板（自家 26% 淡底压在 ink-2 上）。
+  // 深色身算出来与种子色同值（那套柔色本来就是给暗底调的，压自家淡底也够线），只有浅色身收深一档。
+  // info 不入这一档：它在两身的素面和自家淡底上都已经够线，多一颗没人用的 token 只是多一处歧义。
+  for (const name of ["danger", "warn", "success"])
+    put(name + "-text", colorAsText(SEMANTIC[mode][name], fg, mixColor(inks[2], SEMANTIC[mode][name], TEXT_TINT_FLOOR[name]), highContrast ? ratio : 4.5), false);
   RAISE[mode].forEach((percent, index) => {
     out[`--raise-${index + 1}`] = (mode === "light" ? "rgb(0 0 0 / " : "rgb(255 255 255 / ") + percent + "%)";
   });

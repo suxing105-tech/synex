@@ -104,7 +104,7 @@
   .update-settings { display: block; }
   .release-notes { max-height: 148px; overflow: auto; font-family: inherit; font-size: var(--fs-xs); line-height: var(--lh-read); color: var(--text-2); white-space: pre-wrap; }
   .download-bar { width: 100%; height: 6px; accent-color: var(--accent); }
-  .update-error { padding: var(--sp-3) var(--sp-5); font-size: var(--fs-sm); color: var(--danger); border-top: 1px solid var(--line-soft); }
+  .update-error { padding: var(--sp-3) var(--sp-5); font-size: var(--fs-sm); color: var(--danger-text); border-top: 1px solid var(--line-soft); }
   .update-confirm { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); font-size: var(--fs-sm); line-height: var(--lh-read); color: var(--text-2); border-top: 1px solid var(--line-soft); }
   .update-confirm-actions { display: flex; gap: var(--sp-3); flex-wrap: wrap; }
 </style>

@@ -333,7 +333,7 @@
   .prompt-copy { height:350px; min-height:56px; max-height:40vh; overflow:auto; resize:vertical; padding:var(--sp-2); border:1px solid var(--line); border-radius:var(--r-1); color:var(--text-1); text-align:justify; text-justify:inter-ideograph; }
   button:disabled { opacity: .5; cursor: default; }
   /* 删除是不可逆的，按钮与二次确认都要压成红色，别和"选择版本"混在一起 */
-  button.danger { color: var(--danger); border-color: rgb(var(--danger-rgb) / 45%); background: rgb(var(--danger-rgb) / 8%); }
+  button.danger { color: var(--danger-text); border-color: rgb(var(--danger-rgb) / 45%); background: rgb(var(--danger-rgb) / 8%); }
   /* 历史版本这一列只是"当前在看哪一版"，不该靠底色喊：全局 .fill-interactions button[aria-pressed="true"]
      会把选中项整颗刷成品牌红底黑字，所以选中态改走 aria-current，底色保持普通按钮底，
      只用字重区分、不描边不铺色（2026-11-15 苏醒：统一不要描边，白字即可）。 */

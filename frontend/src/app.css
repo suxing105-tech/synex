@@ -122,18 +122,28 @@
   --accent: #f24e4e;
   --accent-strong: #ff7070;     /* 红底按钮 hover */
   --accent-ink: #0e0e10;        /* 红底上的字，永远用墨底不用白字 */
-  /* accent-text：强调色当文字/图标描边用那一档。深色下朱红压在墨底上本身就有 5.4:1，
-     所以它等于 accent；亮色下同一个红压在白底上只有 3.5:1，不过 WCAG AA，必须往正文色方向压暗
-     （默认预设的浅色那一身算出来是 #bd4345）。两档合成一档的话，亮色主题里所有红字都会看不清。
-          地板按 --text-3 同一口径算：对着 ink-2（输入框、卡片页脚那一档抬起面）够 4.5，不是只对着 ink-0。
+  /* accent-text：强调色当文字/图标描边用那一档。亮色下朱红压在白底上只有 3.5:1，不过 WCAG AA，
+     必须往正文色方向压暗；深色下压墨底本来就有 5.4:1，但界面上红字绝大多数是压在自家淡底上的
+     chip（rgb(var(--accent-rgb) / 12~24%)），自家色已经把地面拉向红，按素面算会给出 3.6 的红字。
+     所以地板取「24% 自家淡底压在 ink-2 上」那一档（24% 是界面上最深那颗带字的淡底）：两身各算一次，
+     深色 #f37879、浅色 #963b3d，
+     素面和自家淡底上都够 4.5。两档合成一档的话，浅色主题里所有红字都会看不清。
      底是纯色面（bg）时才用它；压在 accent 实心块上用 --accent-ink。 */
-  --accent-text: #f24e4e;
-  --accent-text-rgb: 242 78 78;
+  --accent-text: #f37879;
+  --accent-text-rgb: 243 120 121;
   --accent-2: #f472b6;
   --danger: #fb7185;
   --success: #34d399;
   --warn: #fbbf24;
   --info: #93c5fd;
+  /* 语义色当文字用那一档（0.2.67 外观功能）：和 --accent-text 同一把尺子，地板按各族自己那批淡底的
+     最深一档算（accent 24%、warn / success 16%、danger 14%，见 lib/appearance.ts 的 TEXT_TINT_FLOOR）。
+     深色身三颗算出来都与种子色同值——那套柔色本来就是给暗底调的，压自家淡底也够 4.5——这里
+     写死是为了出厂深色那一身不靠 JS 补内联变量；浅色身收深一档，由 gen-light-palette.mjs 生成。
+     info 不入这一档：它在两身的素面和自家淡底上都够线，加一颗没人用的 token 只是多一处歧义。 */
+  --danger-text: #fb7185;
+  --warn-text: #fbbf24;
+  --success-text: #34d399;
   --accent-rgb: 242 78 78;
   --accent-2-rgb: 244 114 182;
   --danger-rgb: 251 113 133;
@@ -277,9 +287,9 @@
   --accent: #f24e4e;
   --accent-rgb: 242 78 78;
   --accent-strong: #d54545;
-  --accent-ink: #1f2328;
-  --accent-text: #bd4345;
-  --accent-text-rgb: 189 67 69;
+  --accent-ink: #080a0b;
+  --accent-text: #963b3d;
+  --accent-text-rgb: 150 59 61;
   --accent-2: #d6409f;
   --accent-2-rgb: 214 64 159;
   --danger: #cf222e;
@@ -290,6 +300,9 @@
   --warn-rgb: 154 103 0;
   --info: #0550ae;
   --info-rgb: 5 80 174;
+  --danger-text: #b5222d;
+  --warn-text: #71510d;
+  --success-text: #1b6d34;
   --raise-1: rgb(0 0 0 / 3%);
   --raise-2: rgb(0 0 0 / 5%);
   --raise-3: rgb(0 0 0 / 8%);
@@ -746,9 +759,11 @@ html[data-font="custom"] {
 .fill-interactions button[aria-pressed="true"],
 .fill-interactions button.bg-accent {
   background-color: var(--accent);
-  color: var(--ink-0);
+  color: var(--accent-ink);
 }
 
+/* 实心红底上的字一律走 --accent-ink：那颗是按「压在常态红和 hover 那档更深的红上都够 4.5」算的。
+   写 --ink-0 在浅色身就是白字压红底（3.5:1），hover 更差。 */
 /* 关键操作：品牌色实心按钮走 700。只给实心按钮，不给 aria-pressed 的选中态——那是状态
    不是动作，选中一下就变粗会让按钮宽度跳一下。 */
 .fill-interactions button.bg-accent {
@@ -760,7 +775,7 @@ html[data-font="custom"] {
 .fill-interactions button.bg-accent:enabled:hover,
 .fill-interactions button.bg-accent:enabled:focus-visible {
   background-color: var(--accent-strong);
-  color: var(--ink-0);
+  color: var(--accent-ink);
 }
 
 .fill-interactions button:focus-visible {
@@ -811,7 +826,7 @@ html[data-font="custom"] {
 .fill-interactions button.settings-return:enabled:hover,
 .fill-interactions button.settings-return:enabled:focus-visible {
   background-color: var(--accent);
-  color: var(--ink-0);
+  color: var(--accent-ink);
 }
 
 /* ── 设置页版式：卡片 + 行 ──────────────────────────────────────────────
@@ -1184,14 +1199,16 @@ html[data-font="custom"] {
 }
 
 .viewer-icon-btn[aria-pressed="true"] {
+  /* 选中态是品牌红实心块：字色走 --accent-ink（那颗按「压在常态底和 hover 底上都够 4.5」算），
+     写 --ink-0 在浅色身就是白字压红底，只有 3.5:1。 */
   background-color: var(--accent);
-  color: var(--ink-0);
+  color: var(--accent-ink);
 }
 
 .viewer-icon-btn[aria-pressed="true"]:enabled:hover,
 .viewer-icon-btn[aria-pressed="true"]:enabled:focus-visible {
   background-color: var(--accent-strong);
-  color: var(--ink-0);
+  color: var(--accent-ink);
 }
 
 /* 图标按钮没有字可以划线：共享交互的焦点口径是「底色 + 下划线」，
@@ -1239,7 +1256,7 @@ html[data-font="custom"] {
    --danger 压在 ink-2 上是 6.2:1，比原来那颗 red-200 还高一档。 */
 .dock-btn.is-danger {
   border-color: rgb(var(--danger-rgb) / 45%);
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 /* 右栏标题只有一套语言（2026-11-15 苏醒定稿：右栏统一一种标题长相，以工作台那一套为准）。

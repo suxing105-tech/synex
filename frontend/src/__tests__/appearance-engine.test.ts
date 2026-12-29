@@ -115,8 +115,22 @@ describe("派生出来的每一套都要读得清", () => {
     expect(contrastRatio(accentText, entry.tokens["--ink-2"]), "强调色文字压在抬起面上").toBeGreaterThanOrEqual(ratio);
     const onBg = contrastRatio(entry.accent, entry.bg);
     const onFg = contrastRatio(entry.accent, entry.fg);
-    expect(contrastRatio(entry.accent, accentInk), "accent 实心块上的字").toBeCloseTo(Math.max(onBg, onFg), 6);
-    expect(Math.max(onBg, onFg), "两档字色都不够清楚，这颗强调色不能用作实心底").toBeGreaterThanOrEqual(3);
+    // 实心按钮上的字不再直接取「两档底里更清楚的那一颗」：浅色身那颗纯白压 hover 那档只剩 3.5，
+    // 鼠标一放上去就看不清。现在先按底色挑一边起手，再往更极端的方向收到两档底都够线为止。
+    // 这里不跟着高对比抬到 7：那颗字压的是全站最亮的实心块，纯黑压出厂红只有 5.64，抬到 7
+    // 等于逼按钮放弃品牌红，不是把字调清楚能解决的事。
+    expect(contrastRatio(entry.accent, accentInk), "常态实心底上的字").toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(entry.tokens["--accent-strong"], accentInk), "hover 那档底上的字").toBeGreaterThanOrEqual(4.5);
+    expect(Math.max(onBg, onFg), "两档底都不够清楚，这颗强调色不能用作实心底").toBeGreaterThanOrEqual(3);
+    // 收的方向只能离实心块更远，不许往块里钻：往回走意味着这颗字在实心块上更糊，
+    // 只是那两条 4.5 恰好没抓住它。（起手那颗 = 两档底里更清楚的哪一档）
+    const baseInk = onBg > onFg ? entry.bg : entry.fg;
+    const gap = (c: string) => relativeLuminance(c) - relativeLuminance(entry.accent);
+    expect(
+      Math.sign(gap(accentInk)) === Math.sign(gap(baseInk)) || gap(accentInk) === 0,
+      "实心块上的字跑到了实心块另一侧",
+    ).toBe(true);
+    expect(Math.abs(gap(accentInk)), "实心块上的字比起手那颗更贴近实心块").toBeGreaterThanOrEqual(Math.abs(gap(baseInk)));
   });
 
   it.each(cases)("$label：墨阶从底色往上单调走，分隔线比最强那道还弱", (entry) => {
@@ -154,7 +168,10 @@ describe("深浅两身的差异是方向性的", () => {
   it("同一个红：深色那身直接当文字用，亮色那身必须压暗", () => {
     const dark = deriveTokens(defaultDarkSeeds, "dark", false);
     const light = deriveTokens(defaultPreset.palettes.light, "light", false);
-    expect(dark["--accent-text"]).toBe(dark["--accent"]);
+    // 两身的红字都不再等于 accent：地板是「自家淡底压在 ink-2 上」，深色身也要往正文色收一档
+    // 才能在 rgb(var(--accent-rgb)/22%) 的选中标记上够 4.5（原来等于 accent，压进淡底只剩 3.6）。
+    expect(dark["--accent-text"]).not.toBe(dark["--accent"]);
+    expect(contrastRatio(dark["--accent-text"], dark["--accent"])).toBeLessThan(4.5);
     expect(light["--accent-text"]).not.toBe(light["--accent"]);
     expect(relativeLuminance(light["--accent-text"])).toBeLessThan(relativeLuminance(light["--accent"]));
   });

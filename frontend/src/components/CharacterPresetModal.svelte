@@ -458,9 +458,10 @@
   .cp-item.is-on { background: var(--ink-3); color: var(--text-1); }
   .cp-item-name { font-size: var(--fs-sm); line-height: var(--lh-label); }
   .cp-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+  /* 抬起面上的第二行小字走 text-2：chip 自己那层抬起（raise-2）已经把地面抬高，text-3 压上去掉到 4.3。 */
   .cp-tag {
     padding: 1px var(--sp-2); border-radius: var(--r-pill); background: var(--raise-2);
-    color: var(--text-3); font-size: var(--fs-2xs); font-style: normal; line-height: var(--lh-label);
+    color: var(--text-2); font-size: var(--fs-2xs); font-style: normal; line-height: var(--lh-label);
   }
   .cp-tag.is-default { background: rgb(var(--accent-rgb) / 16%); color: var(--accent-text); }
 
@@ -518,9 +519,9 @@
     border-color: rgb(var(--accent-rgb) / 45%); background: rgb(var(--accent-rgb) / 18%);
     color: var(--accent-text);
   }
-  .cp-btn.is-danger { color: var(--danger); }
+  .cp-btn.is-danger { color: var(--danger-text); }
 
-  .cp-error { margin: 0; color: var(--danger); font-size: var(--fs-xs); line-height: var(--lh-ui); }
+  .cp-error { margin: 0; color: var(--danger-text); font-size: var(--fs-xs); line-height: var(--lh-ui); }
   .cp-hint { margin: 0; color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-ui); }
   .cp-foot { margin: 0; color: var(--text-3); font-size: var(--fs-2xs); line-height: var(--lh-ui); word-break: break-all; }
 </style>

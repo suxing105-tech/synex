@@ -446,16 +446,16 @@
   .api-card:disabled { opacity: .55; cursor: default; }
   .api-card-body { display: grid; gap: var(--sp-05); min-width: 0; }
   .api-card-name { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .api-card-state { font-size: var(--fs-xs); color: var(--warn); }
-  .api-card-set { color: var(--success); }
+  .api-card-state { font-size: var(--fs-xs); color: var(--warn-text); }
+  .api-card-set { color: var(--success-text); }
   .api-key-section { display: grid; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
   .api-key-title { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text-1); }
   .api-key-desc { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-read); color: var(--text-3); }
   .api-legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .api-provider-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-3); }
   .api-provider-name { font-size: var(--fs-base); font-weight: 600; color: var(--text-1); }
-  .api-provider-badge { padding: var(--sp-05) var(--sp-2); border-radius: var(--r-pill); font-size: var(--fs-xs); color: var(--warn); background: rgb(var(--warn-rgb) / 12%); }
-  .api-provider-set { color: var(--success); background: rgb(var(--success-rgb) / 12%); }
+  .api-provider-badge { padding: var(--sp-05) var(--sp-2); border-radius: var(--r-pill); font-size: var(--fs-xs); color: var(--warn-text); background: rgb(var(--warn-rgb) / 12%); }
+  .api-provider-set { color: var(--success-text); background: rgb(var(--success-rgb) / 12%); }
   .api-provider-actions { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; flex-wrap: wrap; }
   .api-help { margin-bottom: var(--sp-1); font-size: var(--fs-xs); color: var(--text-2); }
   .api-help summary { cursor: pointer; color: var(--info); }
@@ -470,7 +470,7 @@
   input:not([type=checkbox]) { display: block; width: 100%; margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); color: var(--text-1); background: var(--ink-1); border: 1px solid var(--line-strong); border-radius: var(--r-1); }
   button:disabled { opacity: .5; }
   .model-confirm { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); flex-wrap: wrap; }
-  .model-error { margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--danger); }
+  .model-error { margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--danger-text); }
   .model-notice { margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); }
   @media (max-width: 860px) { .settings-model-body { padding: var(--sp-4); } }
   /* Key 那一格不能是 type=password：Chrome 把它当登录密码，先问你要不要存，下次再自动填一串点进来，

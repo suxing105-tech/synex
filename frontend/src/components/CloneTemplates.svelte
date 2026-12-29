@@ -531,7 +531,7 @@
   .clone-tpl-tag { padding: 1px var(--sp-2); border-radius: var(--r-pill); background: rgb(var(--accent-rgb) / 0.18); color: var(--accent-text); font-size: var(--fs-2xs); }
   .clone-tpl-tag-builtin { background: rgb(var(--info-rgb) / 16%); color: var(--info); }
   .clone-tpl-kind { padding: 1px var(--sp-2); border-radius: var(--r-pill); background: rgb(var(--info-rgb) / 16%); color: var(--info); font-size: var(--fs-2xs); }
-  .clone-tpl-kind.is-video { background: rgb(var(--warn-rgb) / 16%); color: var(--warn); }
+  .clone-tpl-kind.is-video { background: rgb(var(--warn-rgb) / 16%); color: var(--warn-text); }
   .clone-tpl-kind.is-audio { background: rgb(var(--info-rgb) / 16%); color: var(--info); }
   .clone-tpl-kind-set { padding: var(--sp-05) var(--sp-2); font-size: var(--fs-xs); }
   .clone-tpl-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
@@ -577,5 +577,5 @@
   .clone-confirm-title { font-size: var(--fs-sm); font-weight: 500; color: var(--text-1); }
   /* 面板已经缩进一档，这里再 padding-left 就是缩两档；preflight 清掉了 ul 的 list-style，
      本来也没有项目符号要让位。 */
-  .clone-warnings { margin: var(--sp-2) 0 0; color: var(--warn); font-size: var(--fs-xs); }
+  .clone-warnings { margin: var(--sp-2) 0 0; color: var(--warn-text); font-size: var(--fs-xs); }
 </style>

@@ -709,7 +709,7 @@
   .vp-label { font-size: var(--fs-2xs); color: var(--text-2); flex: none; white-space: nowrap; }
   .vp-version { font-size: var(--fs-2xs); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-1); }
   .vp-version[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); }
-  .vp-danger { color: var(--danger); border-color: rgb(var(--danger-rgb) / 45%); background: rgb(var(--danger-rgb) / 8%); }
+  .vp-danger { color: var(--danger-text); border-color: rgb(var(--danger-rgb) / 45%); background: rgb(var(--danger-rgb) / 8%); }
   .vp-button {
     font-size: var(--fs-2xs); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-2);
   }
@@ -732,7 +732,7 @@
      所以它的填充必须等于按钮自己的底色（跟着主题走）。填在标签上的是 SVG 呈现属性，
      那儿不认 var()，只能挂 class 写在 style 里。 */
   .vp-translate-cut { fill: var(--ink-2); }
-  .vp-warn { color: var(--warn); border-color: rgb(var(--warn-rgb) / 0.48); }
+  .vp-warn { color: var(--warn-text); border-color: rgb(var(--warn-rgb) / 0.48); }
   /* H3 模式说明：一个问号 + 悬停浮层，四种模式各一行，不再占一整块正文 */
   .vp-help { position: relative; display: inline-flex; flex: none; }
   .vp-help-button {
@@ -757,7 +757,7 @@
   .vp-frames-summary { font-size: var(--fs-2xs); color: var(--text-2); cursor: pointer; user-select: none; }
   .vp-ref { display: flex; flex-direction: column; gap: var(--sp-1); }
   .vp-ref-label {
-    font-size: var(--fs-2xs); padding: 1px var(--sp-2); border-radius: var(--r-0); color: var(--warn);
+    font-size: var(--fs-2xs); padding: 1px var(--sp-2); border-radius: var(--r-0); color: var(--warn-text);
     background: rgb(var(--warn-rgb) / 0.12); border: 1px solid rgb(var(--warn-rgb) / 0.3); width: fit-content;
   }
   /* 生成中的反馈：转圈 + 走秒 + 进度条 + 骨架线。一次模型调用没有可上报的百分比，

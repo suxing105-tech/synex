@@ -534,6 +534,6 @@
     margin: 0;
     font-size: var(--fs-xs);
     line-height: var(--lh-read);
-    color: var(--danger);
+    color: var(--danger-text);
   }
 </style>

@@ -854,7 +854,7 @@
     color: var(--text-2); font-size: var(--fs-xs);
   }
   .me-count { margin-left: auto; color: var(--text-2); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
-  .me-count.is-none { color: var(--warn); }
+  .me-count.is-none { color: var(--warn-text); }
   .me-hint { margin: 0; color: var(--text-2); font-size: var(--fs-xs); }
   .me-legend {
     margin: 0 auto; color: var(--text-2); font-size: var(--fs-xs);
@@ -867,7 +867,7 @@
   }
   .me-swatch:hover { border-color: var(--text-3); }
   .me-swatch.is-on { border: 2px solid var(--accent); }
-  .me-pending { color: var(--warn); font-size: var(--fs-xs); }
+  .me-pending { color: var(--warn-text); font-size: var(--fs-xs); }
   .me-bar-note { margin: 0 0 0 auto; color: var(--text-2); font-size: var(--fs-xs); }
 
   .me-view {

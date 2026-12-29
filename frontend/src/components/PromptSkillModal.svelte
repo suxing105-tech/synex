@@ -619,9 +619,10 @@
   .psk-item.is-on { background: var(--ink-3); color: var(--text-1); }
   .psk-item-name { font-size: var(--fs-sm); }
   .psk-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+  /* 抬起面（raise-2）上的小字走 text-2，理由同 .cp-tag：第三档灰压在抬起一档的底上不够 4.5。 */
   .psk-tag {
     padding: 1px var(--sp-2); border-radius: var(--r-pill); background: var(--raise-2);
-    color: var(--text-3); font-size: var(--fs-2xs); font-style: normal;
+    color: var(--text-2); font-size: var(--fs-2xs); font-style: normal;
   }
   .psk-tag.is-default { background: rgb(var(--accent-rgb) / 16%); color: var(--accent-text); }
   /* 新建与导入是同一级动作：一行摆两颗、各占一半、文字居中。竖排两行等于把清单往下挤掉一条，
@@ -671,14 +672,14 @@
   }
   .psk-side-actions .psk-btn.is-lead:hover:not(:disabled) { background: rgb(var(--accent-rgb) / 24%); }
   .psk-btn.is-primary:hover:not(:disabled) { background: var(--accent-strong); }
-  .psk-btn.is-danger { color: var(--danger); }
+  .psk-btn.is-danger { color: var(--danger-text); }
   .psk-btn.is-danger.is-armed { border-color: var(--danger); background: rgb(var(--danger-rgb) / 14%); }
 
   .psk.is-dropping {
     border-color: var(--accent);
     box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 45%), 0 22px 90px var(--shade-2);
   }
-  .psk-error { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
+  .psk-error { margin: 0; color: var(--danger-text); font-size: var(--fs-sm); }
   .psk-clash {
     display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
     gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line-strong);

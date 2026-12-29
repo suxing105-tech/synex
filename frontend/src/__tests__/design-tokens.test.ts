@@ -10,7 +10,7 @@ import {
   tokenValue,
   type PaletteTheme,
 } from "./fixtures/css-tokens";
-import { defaultLightSeeds, deriveTokens } from "../lib/appearance";
+import { defaultDarkSeeds, defaultLightSeeds, deriveTokens } from "../lib/appearance";
 
 /**
  * 设计 token 门禁（方案 3 第一批 2026-11-06；0.2.67 外观功能改成两身调色板）。
@@ -98,8 +98,8 @@ const THEME_INVARIANT: Array<{ file: string; value: string; count: number; why: 
   { file: "components/VideoCompare.svelte", value: "#aaa", count: 1, why: "B 同一颗胶囊（接缝正中）的描边，和它的黑底一起留在浅侧" },
   { file: "components/MediaPickerModal.svelte", value: "#fff", count: 3, why: "B 选片弹窗里浮在音频封面上的播放键：底下垫着 rgba(0,0,0,.34) 的黑胶片，盘、描边、符号三处两身都得是白；SVG 呈现属性不认 var()，只能写在 style 里由这条钉住" },
   { file: "components/CloneModal.svelte", value: "#0c0c0e", count: 4, why: "A/B 等待台台阶条上那两条缝：状态卡是压在图上的深色玻璃，缝就是这张卡自己的底色。换成 ink-0 会在浅色身变成红条上开两道白缝" },
-  { file: "components/CloneModal.svelte", value: "#f4f4f5", count: 4, why: "B 压在图上玻璃卡与缩略位玻璃上的读出：等待台那行状态、提示牌、以及缩略位上换图/删除那两颗的字。底板两身都是深色玻璃，字跟着主题变深就一起没了" },
-  { file: "components/CloneModal.svelte", value: "#9d9da4", count: 1, why: "B 同上那一组里弱一档的读出：等待台的已用时" },
+  { file: "components/CloneModal.svelte", value: "#f4f4f5", count: 5, why: "B 压在图上玻璃卡与缩略位玻璃上的读出：等待台那行状态、提示牌、缩略位上换图/删除那两颗的字，以及蒙版编辑器右上角那颗回看胶囊。底板两身都是深色玻璃，字跟着主题变深就一起没了" },
+  { file: "components/CloneModal.svelte", value: "#9d9da4", count: 2, why: "B 同上那一组里弱一档的读出：等待台的已用时，以及蒙版编辑器那颗禁用态胶囊（禁用只需要比可用弱一档，不需要跟着主题翻面）" },
   { file: "components/CloneModal.svelte", value: "#6f6f78", count: 1, why: "B 同一组里最弱那一档：还没走到的台阶。深色玻璃上它只剩「还没轮到」这一层意思，换成 text-3 在浅色身会被读成已走过" },
   { file: "components/CloneModal.svelte", value: "#8f8f97", count: 1, why: "B 同一组：已经走过的台阶，比未走到的亮一档、比当前那格暗一档，三档关系必须留在同一套白字里" },
   { file: "components/CloneModal.svelte", value: "#f8a29a", count: 1, why: "B 同一组：正在走的那一格用的是品牌红提亮。底下是深色玻璃不是界面底，换成 accent-text（浅色身那颗是深红）就压在黑底上没了" },
@@ -249,6 +249,17 @@ describe("颜色 token 只有一份名单", () => {
     expect(Object.keys(derived).sort()).toEqual([...COLOR_TOKEN_NAMES].map((name) => "--" + name).sort());
     for (const [name, value] of Object.entries(derived)) {
       expect(tokenValue(name.slice(2), "light"), `${name} 与派生结果不一致，重跑 scripts/gen-light-palette.mjs`).toBe(value);
+    }
+  });
+
+  it("深色身那几颗「只由公式来」的颜色，出厂值就是派生值（零容差）", () => {
+    // 深色身整体是历史上手调出来的，派生结果和它只要求「肉眼同一档」（见 appearance-engine 那条）。
+    // 但这几颗不一样：它们不是调出来的颜色，是对比度公式的输出，手抄一份进 CSS 就是静默脱节——
+    // 出厂那帧显示 A，用户动过任何一颗种子之后运行期内联变量盖上来变成 B，画面当场跳一档。
+    // 2026-12-29 这轮就是手写 --danger-text 少收了一档，压自家淡底只剩 4.01，被配对闸按住。
+    const derived = deriveTokens(defaultDarkSeeds, "dark", false);
+    for (const name of ["accent-text", "accent-ink", "danger-text", "warn-text", "success-text"]) {
+      expect(tokenValue(name, "dark"), "--" + name + " 的出厂值不再是派生值，重算并同步 app.css 顶部那一块").toBe(derived["--" + name]);
     }
   });
 

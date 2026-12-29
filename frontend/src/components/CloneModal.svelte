@@ -3512,7 +3512,7 @@
   .cm-close { flex: none; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--r-1); color: var(--text-3); background: transparent; }
   .cm-close:hover { color: var(--text-1); background: var(--raise-3); }
 
-  .cm-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-4); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); color: var(--warn); background: rgb(var(--warn-rgb) / 0.16); border: 1px solid rgb(var(--warn-rgb) / 0.3); border-radius: var(--r-2); }
+  .cm-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-4); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); color: var(--warn-text); background: rgb(var(--warn-rgb) / 0.16); border: 1px solid rgb(var(--warn-rgb) / 0.3); border-radius: var(--r-2); }
 
   /* 左右两栏（2026-11-10 苏醒照旧图：「改回类似之前的这种版式」）：展示图在左、输入卡在右，
      两栏都从顶上开始（align-items: start）。旧图的读法是左图顶到弹窗上沿一路长到底、右列从上往下排；
@@ -3757,7 +3757,7 @@
   .cm-tile:focus-within .cm-tile-x { opacity: 1; }
   .cm-tile-pick:hover .cm-tile-swap,
   .cm-tile-x:hover { background: rgba(38, 38, 42, 0.95); }
-  .cm-tile-x:hover { color: var(--danger); }
+  .cm-tile-x:hover { color: var(--danger-text); }
   /* 编号摆在格子下面（横排之后照片不再互相压着，下沿是空的，读得清了）。提示词里写的是 @图片1，
      编号必须一眼对得上是谁，所以这一行不省。 */
   .cm-ref-caption {
@@ -4079,8 +4079,8 @@
   .cm-api-model .cm-wf-tag { margin-top: 1px; }
   /* 行末三态：中性说的是「当前」，黄的是差一步配置，红的才是「没验过」。
      别把三态刷成同一个红——那等于把「还没验」和「还没配」说成一件事。 */
-  .cm-wf-tag-warn { color: var(--warn); background: rgb(var(--warn-rgb) / 16%); }
-  .cm-wf-tag-ok { color: var(--success); background: rgb(var(--success-rgb) / 16%); }
+  .cm-wf-tag-warn { color: var(--warn-text); background: rgb(var(--warn-rgb) / 16%); }
+  .cm-wf-tag-ok { color: var(--success-text); background: rgb(var(--success-rgb) / 16%); }
   .cm-wf-tag-cur { color: var(--text-1); background: var(--raise-3); }
   /* 弹层顶部那两屏：像同一颗胶囊里的两段，选中那段提亮，不额外占一行标题 */
   .cm-pop-tabs { display: flex; gap: var(--sp-1); padding: var(--sp-05); margin-bottom: var(--sp-05); background: var(--raise-1); border-radius: var(--r-2); }
@@ -4102,7 +4102,7 @@
   /* 族徽定宽并钉在名字前面：宽度一致 + 位置固定，两行工作流的名称才在同一条竖线上。 */
   .cm-wf-kind { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 1px 0; font-size: var(--fs-2xs); color: var(--info); background: rgb(var(--info-rgb) / 14%); border-radius: var(--r-pill); }
   .cm-wf-lead { flex: none; display: flex; align-items: center; justify-content: center; width: 34px; }
-  .cm-wf-kind-video { color: var(--warn); background: rgb(var(--warn-rgb) / 16%); }
+  .cm-wf-kind-video { color: var(--warn-text); background: rgb(var(--warn-rgb) / 16%); }
   .cm-wf-kind-audio { color: var(--info); background: rgb(var(--info-rgb) / 16%); }
   /* 一行一条工作流：整行就是一颗胶囊，名字和那颗 X 在同一个亮面上，不再像并排的两个控件 */
   .cm-wf-row { display: flex; align-items: center; gap: var(--sp-05); padding-right: var(--sp-1); border-radius: var(--r-2); transition: background-color 120ms ease; }
@@ -4238,8 +4238,8 @@
     .cm-go.is-busy .cm-go-shine, .cm-go.is-busy .cm-go-dot { animation: none; }
     .cm-go { transition: none; }
   }
-  .cm-error { margin: 0; font-size: var(--fs-xs); color: var(--danger); }
-  .cm-status { margin: 0; font-size: var(--fs-xs); color: var(--success); }
+  .cm-error { margin: 0; font-size: var(--fs-xs); color: var(--danger-text); }
+  .cm-status { margin: 0; font-size: var(--fs-xs); color: var(--success-text); }
 /* 状态与报错单独占操作行下面一行：生成前后那颗按钮一动不动。 */
 .cm-foot-note { margin: var(--sp-2) 0 0; }
   /* 卡底那排「本次产出」缩略图连同这几条样式一起撤了：刚出来的那一份现在直接摆在顶上那一格，
@@ -4300,11 +4300,11 @@
   .cm-mask-corner {
     position: absolute; z-index: 1; display: inline-flex; align-items: center; gap: var(--sp-1);
     min-height: var(--ctl-sm); padding: 0 var(--sp-3); border: 0; border-radius: var(--r-pill);
-    font-size: var(--fs-xs); color: var(--text-1); background: rgb(14 14 16 / 78%);
+    font-size: var(--fs-xs); color: #f4f4f5; background: rgb(14 14 16 / 78%);
     cursor: pointer; transition: background-color 140ms ease;
   }
   .cm-mask-corner:hover { background: rgb(14 14 16 / 94%); }
-  .cm-mask-corner:disabled { color: var(--text-2); background: rgb(14 14 16 / 62%); cursor: not-allowed; }
+  .cm-mask-corner:disabled { color: #9d9da4; background: rgb(14 14 16 / 62%); cursor: not-allowed; }
   .cm-mask-corner.is-enter { left: 8px; top: 8px; }
   .cm-mask-corner.is-top-right { right: 8px; top: 8px; }
   .cm-mask-corner.is-bottom-right { right: 8px; bottom: 8px; }

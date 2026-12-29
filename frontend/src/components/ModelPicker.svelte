@@ -226,8 +226,8 @@
   .mp-on { background: var(--ink-4); }
   .mp-pname, .mp-mname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mp-tag { flex: none; font-size: var(--fs-2xs); padding: 1px var(--sp-1); border-radius: var(--r-0); background: var(--ink-3); color: var(--text-2); }
-  .mp-rec { color: var(--success); border: 1px solid rgb(var(--success-rgb) / 0.4); }
+  .mp-rec { color: var(--success-text); border: 1px solid rgb(var(--success-rgb) / 0.4); }
   .mp-empty { font-size: var(--fs-2xs); line-height: var(--lh-ui); color: var(--text-2); padding: var(--sp-2); margin: 0; }
-  .mp-goto { display: block; width: calc(100% - 8px); margin: var(--sp-1); padding: var(--sp-1) var(--sp-2); font-size: var(--fs-2xs); color: var(--warn); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-2); }
-  .mp-error { font-size: var(--fs-2xs); color: var(--danger); padding: var(--sp-1) var(--sp-2); margin: 0; }
+  .mp-goto { display: block; width: calc(100% - 8px); margin: var(--sp-1); padding: var(--sp-1) var(--sp-2); font-size: var(--fs-2xs); color: var(--warn-text); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-2); }
+  .mp-error { font-size: var(--fs-2xs); color: var(--danger-text); padding: var(--sp-1) var(--sp-2); margin: 0; }
 </style>

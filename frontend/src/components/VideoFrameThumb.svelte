@@ -78,7 +78,7 @@
   }
   .vt-caption { display: flex; flex-direction: column; gap: 3px; }
   .vt-meta { font-size: var(--fs-2xs); color: var(--text-2); }
-  .vt-danger { color: var(--danger); }
+  .vt-danger { color: var(--danger-text); }
   .vt-actions { display: flex; gap: var(--sp-1); flex-wrap: wrap; }
   .vt-button {
     font-size: var(--fs-2xs); padding: 3px var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-2);

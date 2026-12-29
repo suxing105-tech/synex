@@ -322,7 +322,7 @@
 
 <style>
   .mp-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.5); -webkit-backdrop-filter: blur(20px) saturate(110%); backdrop-filter: blur(20px) saturate(110%); display: flex; align-items: center; justify-content: center; padding: var(--sp-4); }
-  .mp-panel { width: min(1160px, 100%); max-height: 84vh; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-3); background: rgba(20 20 23 / 88%); -webkit-backdrop-filter: blur(34px); backdrop-filter: blur(34px); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6); color: var(--text-1); }
+  .mp-panel { width: min(1160px, 100%); max-height: 84vh; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5); border: 1px solid var(--line); border-radius: var(--r-3); background: rgb(var(--ink-rgb-1) / 88%); -webkit-backdrop-filter: blur(34px); backdrop-filter: blur(34px); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6); color: var(--text-1); }
   /* 标题 + 三族 tab + 搜索 + 列数滑块挤在一行：窄窗口里宁可整块换行，也别把「图片」掰成竖排两个字。 */
   .mp-head { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
   .mp-head h3 { margin: 0; font-size: var(--fs-md); font-weight: 600; }
@@ -338,10 +338,10 @@
   .mp-slider { -webkit-appearance: none; appearance: none; width: 72px; height: 4px; border-radius: var(--r-0); outline: none; cursor: pointer;
     background: linear-gradient(to right,
       var(--accent) 0%, var(--accent) calc((var(--value) - 2) * 100% / 6),
-      rgb(50 50 55) calc((var(--value) - 2) * 100% / 6), rgb(50 50 55) 100%); }
-  .mp-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: var(--r-circle); background: var(--accent); border: 2px solid rgb(24 24 27); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgb(var(--accent-rgb) / 0.4); cursor: grab; }
-  .mp-slider::-moz-range-thumb { width: 14px; height: 14px; border-radius: var(--r-circle); background: var(--accent); border: 2px solid rgb(24 24 27); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgb(var(--accent-rgb) / 0.4); cursor: grab; }
-  .mp-slider::-moz-range-track { height: 4px; border-radius: var(--r-0); background: rgb(50 50 55); }
+      var(--ink-5) calc((var(--value) - 2) * 100% / 6), var(--ink-5) 100%); }
+  .mp-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: var(--r-circle); background: var(--accent); border: 2px solid var(--ink-1); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgb(var(--accent-rgb) / 0.4); cursor: grab; }
+  .mp-slider::-moz-range-thumb { width: 14px; height: 14px; border-radius: var(--r-circle); background: var(--accent); border: 2px solid var(--ink-1); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgb(var(--accent-rgb) / 0.4); cursor: grab; }
+  .mp-slider::-moz-range-track { height: 4px; border-radius: var(--r-0); background: var(--ink-5); }
   .mp-search:focus { border-color: var(--line-strong); outline: none; }
   /* 音频卡的页脚排成一行：文件名占满余下宽度（该省略号还是省略号），角标钉在最右，
      两者共用这条 26px 行的中线。全局 .media-card-footer 是 column，这里换成 row。 */

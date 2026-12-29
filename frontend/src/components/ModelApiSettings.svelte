@@ -454,8 +454,8 @@
   .api-legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .api-provider-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-3); }
   .api-provider-name { font-size: var(--fs-base); font-weight: 600; color: var(--text-1); }
-  .api-provider-badge { padding: var(--sp-05) var(--sp-2); border-radius: var(--r-pill); font-size: var(--fs-xs); color: var(--warn); background: rgb(251 191 36 / 12%); }
-  .api-provider-set { color: var(--success); background: rgb(74 222 128 / 12%); }
+  .api-provider-badge { padding: var(--sp-05) var(--sp-2); border-radius: var(--r-pill); font-size: var(--fs-xs); color: var(--warn); background: rgb(var(--warn-rgb) / 12%); }
+  .api-provider-set { color: var(--success); background: rgb(var(--success-rgb) / 12%); }
   .api-provider-actions { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; flex-wrap: wrap; }
   .api-help { margin-bottom: var(--sp-1); font-size: var(--fs-xs); color: var(--text-2); }
   .api-help summary { cursor: pointer; color: var(--info); }

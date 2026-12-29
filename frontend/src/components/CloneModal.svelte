@@ -3957,7 +3957,7 @@
      不占布局、不接点击（pointer-events:none），弹层与按钮都不受影响。 */
   .cm-dock::before {
     content: ""; position: absolute; left: 0; right: 0; top: -14px; height: 14px;
-    background: linear-gradient(180deg, rgb(19 19 22 / 0) 0%, var(--ink-1) 100%);
+    background: linear-gradient(180deg, rgb(var(--ink-rgb-1) / 0) 0%, var(--ink-1) 100%);
     pointer-events: none;
   }
   .cm-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; }
@@ -4063,7 +4063,7 @@
      同一行高才有同一条中线。原来是 7+26+7=40，比模型行高出 6，再叠上标签行顶下来的 18.75，两列怎么都对不齐。 */
   .cm-api-vendor { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--ctl-md); padding: 3px var(--sp-2); text-align: left; color: var(--text-1); background: transparent; border-radius: var(--r-2); cursor: pointer; }
   .cm-api-vendor:hover, .cm-api-vendor[aria-current="true"] { color: var(--text-1); background: var(--raise-2); }
-  .cm-api-vendor-mark { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-1); color: var(--info); background: rgb(59 130 246 / 14%); }
+  .cm-api-vendor-mark { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-1); color: var(--info); background: rgb(var(--info-rgb) / 14%); }
   .cm-api-vendor-name { flex: 1; min-width: 0; font-size: var(--fs-sm); }
   .cm-api-vendor-arrow { flex: none; display: inline-flex; color: var(--text-3); }
   /* 左下角那一格：族徽 + 当前那条的名字 + 挂在哪一家。顶边一条线把它和上面的清单分开。 */
@@ -4079,8 +4079,8 @@
   .cm-api-model .cm-wf-tag { margin-top: 1px; }
   /* 行末三态：中性说的是「当前」，黄的是差一步配置，红的才是「没验过」。
      别把三态刷成同一个红——那等于把「还没验」和「还没配」说成一件事。 */
-  .cm-wf-tag-warn { color: var(--warn); background: rgb(245 158 11 / 16%); }
-  .cm-wf-tag-ok { color: var(--success); background: rgb(34 197 94 / 16%); }
+  .cm-wf-tag-warn { color: var(--warn); background: rgb(var(--warn-rgb) / 16%); }
+  .cm-wf-tag-ok { color: var(--success); background: rgb(var(--success-rgb) / 16%); }
   .cm-wf-tag-cur { color: var(--text-1); background: var(--raise-3); }
   /* 弹层顶部那两屏：像同一颗胶囊里的两段，选中那段提亮，不额外占一行标题 */
   .cm-pop-tabs { display: flex; gap: var(--sp-1); padding: var(--sp-05); margin-bottom: var(--sp-05); background: var(--raise-1); border-radius: var(--r-2); }
@@ -4100,10 +4100,10 @@
   .cm-wf-tag { flex: none; padding: 1px var(--sp-2); font-size: var(--fs-2xs); color: var(--accent-text); background: rgb(var(--accent-rgb) / 0.16); border-radius: var(--r-pill); }
   /* 图片和视频的工作流排在同一份清单里，出片还是出图得一眼分得开（颜色之外还有字，不靠颜色独担信息）。 */
   /* 族徽定宽并钉在名字前面：宽度一致 + 位置固定，两行工作流的名称才在同一条竖线上。 */
-  .cm-wf-kind { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 1px 0; font-size: var(--fs-2xs); color: var(--info); background: rgb(59 130 246 / 14%); border-radius: var(--r-pill); }
+  .cm-wf-kind { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 1px 0; font-size: var(--fs-2xs); color: var(--info); background: rgb(var(--info-rgb) / 14%); border-radius: var(--r-pill); }
   .cm-wf-lead { flex: none; display: flex; align-items: center; justify-content: center; width: 34px; }
-  .cm-wf-kind-video { color: var(--warn); background: rgb(245 158 11 / 16%); }
-  .cm-wf-kind-audio { color: var(--info); background: rgb(139 92 246 / 16%); }
+  .cm-wf-kind-video { color: var(--warn); background: rgb(var(--warn-rgb) / 16%); }
+  .cm-wf-kind-audio { color: var(--info); background: rgb(var(--info-rgb) / 16%); }
   /* 一行一条工作流：整行就是一颗胶囊，名字和那颗 X 在同一个亮面上，不再像并排的两个控件 */
   .cm-wf-row { display: flex; align-items: center; gap: var(--sp-05); padding-right: var(--sp-1); border-radius: var(--r-2); transition: background-color 120ms ease; }
   .cm-wf-row:hover { background: var(--raise-2); }

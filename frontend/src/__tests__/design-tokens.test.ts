@@ -387,3 +387,65 @@ describe("白与黑这两个关键字只许压在图片上", () => {
     }
   });
 });
+
+/**
+ * 非黑非白的 rgb() / rgba() 字面量：写下一个具体色相，就等于宣布它不跟主题翻面。
+ *
+ * 为什么 hex 闸管不到它：HEX 只认 # 开头那串，而 rgb(12 12 14 / 62%) 这种现代写法
+ * 一次都不碰它。0.2.67 外观这轮把裸 hex 扫到 0 之后，深色玻璃全换成了这种写法，
+ * 浅色身照样是深色底 —— 选片弹窗那块面板(rgba(20 20 23 / 88%))配 text-1 的深色字，
+ * 在白底那一身里就是一块「深色字写在深色玻璃上」。这类 bug 只有这道闸拦得住。
+ *
+ * 纯黑纯白(三通道同值且是 0 或 255)不算：那是阴影、遮罩、白叠加，本来就设计成两身同值，
+ * 各自由 --shade-* / --raise-* 与白叠加名单管着，这里不重复登记。
+ */
+const RGB_LITERAL = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)[^)]*\)/g;
+
+const RGB_LITERAL_ALLOWED: Array<{ file: string; count: number; why: string }> = [
+  { file: "components/CloneModal.svelte", count: 11, why: "B 再次创作弹窗里压在成图与参考图上的深色玻璃：等待台的径向暗角和台阶卡、成图正中那颗播放键与右下角提示、参考格右上角那颗叉、放大参考图底部的说明条、蒙版画布四角的工具钮。底下全是图片像素，跟着主题翻面就会在浅图上糊成一片" },
+  { file: "components/Feed.svelte", count: 1, why: "B 音频进度钮外那圈暖色辉光：纯装饰，垫在波形上；钮本身的颜色走 --text-1，只有这圈光晕钉死暖色" },
+  { file: "components/MaskEditor.svelte", count: 1, why: "A 画布像素：蒙版画布未涂区的底色是直接画进 canvas 的像素值，不是界面色" },
+];
+
+function rgbLiteralHits(): string[] {
+  const hits: string[] = [];
+  for (const file of collectSourceFiles(srcRoot)) {
+    if (DEFINITION_FILES.has(file)) continue;
+    const src = stripComments(readFileSync(file, "utf8"));
+    for (const match of src.matchAll(RGB_LITERAL)) {
+      const [r, g, b] = [Number(match[1]), Number(match[2]), Number(match[3])];
+      if (r === g && g === b && (r === 0 || r === 255)) continue;
+      hits.push(file.slice(srcRoot.length + 1).replace(/\\/g, "/"));
+    }
+  }
+  return hits;
+}
+
+describe("非黑非白的 rgb() 字面量只许压在图片上", () => {
+  it("每一处都在名单里，处数一处处对得上", () => {
+    const seen = new Map<string, number>();
+    for (const file of rgbLiteralHits()) seen.set(file, (seen.get(file) || 0) + 1);
+    const allowed = new Map(RGB_LITERAL_ALLOWED.map((e) => [e.file, e.count]));
+    const problems: string[] = [];
+    for (const [file, n] of seen) {
+      const want = allowed.get(file);
+      if (want === undefined) {
+        problems.push(file + "：写了 " + n + " 个非黑非白的 rgb() 字面量，名单里没有它（跟主题的颜色一律写 rgb(var(--x-rgb) / n)）");
+      } else if (want !== n) {
+        problems.push(file + "：名单钉的是 " + want + " 处，现在有 " + n + " 处");
+      }
+    }
+    for (const [file, want] of allowed) {
+      if (!seen.has(file)) problems.push(file + "：名单里还钉着 " + want + " 处，代码里已经一处都不剩了，把条目删掉");
+    }
+    expect(problems, "rgb() 字面量名单与代码分叉：\n" + problems.join("\n")).toEqual([]);
+  });
+
+  it("名单里每一条都得写清它压在什么上面", () => {
+    for (const e of RGB_LITERAL_ALLOWED) {
+      expect(/^[AB] /.test(e.why), e.file + " 那条没标类别（A 画布像素 / B 压在图片上）").toBe(true);
+      expect(e.why.length, e.file + " 那条太短，说不清为什么两身同值").toBeGreaterThan(24);
+    }
+  });
+
+});

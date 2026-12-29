@@ -128,7 +128,7 @@ import Icon from "./Icon.svelte";
     padding: var(--sp-5) var(--sp-6) var(--sp-6);
     border-radius: var(--r-3);
     border: 1px solid var(--line);
-    background: rgba(19, 19, 22, 0.88);
+    background: rgb(var(--ink-rgb-1) / 0.88);
     -webkit-backdrop-filter: blur(36px);
     backdrop-filter: blur(36px);
     box-shadow: 0 32px 90px rgba(0, 0, 0, 0.62);

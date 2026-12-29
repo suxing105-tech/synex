@@ -720,7 +720,7 @@ import Icon from "./Icon.svelte";
   .about-qr { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); width: 190px; padding: var(--sp-3); border-radius: var(--r-2); background: var(--ink-0); font-size: var(--fs-xs); line-height: var(--lh-ui); color: var(--text-2); }
   .about-qr img { width: 168px; height: auto; border-radius: var(--r-1); background: var(--text-1); }
   .about-contacts .settings-hint { flex: 1 1 220px; }
-  .about-zoom { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-4); padding: var(--sp-8); background: rgba(8, 8, 10, .88); }
+  .about-zoom { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-4); padding: var(--sp-8); background: rgb(var(--ink-rgb-0) / 0.88); }
   .about-zoom-figure { display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); margin: 0; }
   .about-zoom img { max-width: min(90vw, 440px); max-height: 62%; border-radius: var(--r-2); background: var(--text-1); }
   .about-zoom figcaption { font-size: var(--fs-sm); color: var(--text-2); }

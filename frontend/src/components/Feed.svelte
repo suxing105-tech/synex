@@ -1680,7 +1680,7 @@ import { hoverPlay } from "../lib/hover-play";
   .text-card.is-selected::after {
     box-shadow: inset 0 0 0 1px var(--thumb-ring);
   }
-  .text-tool { border: 1px solid rgb(58 58 65); background: var(--ink-2); color: var(--text-1); margin-left: var(--sp-2); }
+  .text-tool { border: 1px solid var(--line-strong); background: var(--ink-2); color: var(--text-1); margin-left: var(--sp-2); }
   /* 搜索没结果 / 文件夹本来就空的空态。颜色一律走 token（这几条是 2026-11-11 无障碍那轮加的，
      别跟着旁边那套老 hex 走）；按钮 min-height 用 --ctl-sm，24×24 是 WCAG 2.2 的下限。 */
   .empty-search { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-7) var(--sp-3); color: var(--text-2); font-size: var(--fs-sm); }
@@ -1689,7 +1689,7 @@ import { hoverPlay } from "../lib/hover-play";
   .empty-search button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .empty-search small { color: var(--text-3); }
   .empty-text-actions { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-7) var(--sp-3); color: var(--text-2); font-size: var(--fs-sm); }
-  .empty-text-actions button { border: 1px solid rgb(58 58 65); border-radius: var(--r-1); background: var(--ink-2); color: var(--text-1); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); cursor: pointer; margin: 0 var(--sp-1); }
+  .empty-text-actions button { border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-2); color: var(--text-1); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); cursor: pointer; margin: 0 var(--sp-1); }
   .empty-text-actions button.primary { background: rgb(var(--accent-rgb) / 0.46); border-color: var(--accent); }
   .empty-text-actions small { color: var(--text-3); }
   .text-dialog-backdrop { position: fixed; inset: var(--desktop-titlebar-height, 0px) 0 0; background: var(--shade-2); z-index: 90; display: flex; align-items: center; justify-content: center; padding: var(--sp-6); }

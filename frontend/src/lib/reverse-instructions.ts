@@ -7,7 +7,7 @@ import type { ReverseSettings } from "./reverse-prompts";
  * 反推指令库：反推面板那一排胶囊背后的条目。
  *
  * 为什么不再是设置页里那一条「反推指令」：苏醒要的是「随时换一种反推思路」——只看风格、
- * 忠实还原、还是拿它另起一张。以前每换一次都要回设置页把整段话重打一遍，改完还得记得改回来；
+ * 图片还原、还是拿它另起一张。以前每换一次都要回设置页把整段话重打一遍，改完还得记得改回来；
  * 现在面板上点一颗就换，全局只剩「上次用的是哪一条」这一件事要记。
  *
  * 三套内置（style_only / faithful / creative）的正文真源在后端 reverse_instructions.py，
@@ -35,7 +35,7 @@ export const INSTRUCTION_TEXT_MAX = 12000;
 
 /** 面板上那三颗胶囊的固定顺序（后端建库也是这个顺序，但 id 会随删建变化，顺序不能跟着跳）。 */
 export const BUILTIN_ORDER = ["style_only", "faithful", "creative"];
-/** 记住的那条被删了、或者库里什么都没记住时的落点：忠实还原＝升级前那条单一指令的接班人。 */
+/** 记住的那条被删了、或者库里什么都没记住时的落点：图片还原＝升级前那条单一指令的接班人。 */
 export const FALLBACK_BUILTIN = "faithful";
 
 export const reverseInstructions = writable<ReverseInstruction[]>([]);
@@ -97,7 +97,7 @@ export function customInstructions(list: readonly ReverseInstruction[]): Reverse
 }
 
 /**
- * 面板该用哪一条：记住的那颗还在就用它，不在就落「忠实还原」，再不行落清单第一条。
+ * 面板该用哪一条：记住的那颗还在就用它，不在就落「图片还原」，再不行落清单第一条。
  * 落点算在一处：面板和后端 resolve() 的口径一致（后端是 faithful → 第一条）。
  */
 export function resolveInstruction(list: readonly ReverseInstruction[], remembered: number | null): ReverseInstruction | null {

@@ -81,7 +81,7 @@
    * 它是全局偏好、不是这张图的属性：切图片、重开程序都跟着上次那颗走（苏醒要的是
    * 「随时换一套反推思路」，不是「每换一张图都要重新挑一遍」）。两处各存一份的话就会
    * 出现「在管理弹窗里换了在用那颗，这一排胶囊还亮着旧的」那种两套话。
-   * 落点口径和后端 resolve() 一致：指针那条 → 忠实还原 → 清单第一条。
+   * 落点口径和后端 resolve() 一致：指针那条 → 图片还原 → 清单第一条。
    */
   const chosenInstruction = $derived(resolveInstruction(instructionList, $reverseInstructionDefaultId));
   const instructionId = $derived(chosenInstruction?.id ?? null);
@@ -228,15 +228,9 @@
   {#if error || job?.error}<p class="text-xs text-danger" role="alert">{error || job?.error}</p>{/if}
   {#if current}
     {#if current.image_changed}<p class="text-xs text-amber-400">图片内容已变化或文件不可用，此版本对应此前图片。</p>{/if}
-    <!-- 溯源那一行：结果摆在眼前时得知道它是用哪套指令跑的，否则切一颗胶囊、看到的还是上一套的成品。
-         升级前那批版本库里确实没记，这里就实话实说，不编一个名字。 -->
-    {#if current.instruction_name}
-      <!-- 写法说明：{#if} 必须在 <p> 外面。写在 <p> 里面时编译器给这一段生成的挂载点不对，
-           界面上是一行空字（编译产物里那个 <p> 一直是空的），测出来才看得见。 -->
-      <p class="section-subtitle">这一版由「{current.instruction_name}」反推 · {current.model_name}</p>
-    {:else}
-      <p class="section-subtitle">这一版是旧记录，没记下用了哪条指令 · {current.model_name}</p>
-    {/if}
+    <!-- 溯源那一行删了（2026-12-29 苏醒：这句不用展现）。删它不丢信息：在用哪一条这件事由上面那排
+         胶囊的选中态说一次就够；要翻某一版是谁跑的，展开「历史版本」，每行都写着「时间 · 用哪条指令 ·
+         模型生成还是手动编辑」，升级前那批没记下的还是老实写「未记指令」，不编名字。 -->
     {#if editing}
       <label class="text-xs">中文<textarea aria-label="编辑中文提示词" rows="6" bind:value={editZh}></textarea></label>
       <label class="text-xs">English<textarea aria-label="编辑英文提示词" rows="6" bind:value={editEn}></textarea></label>
@@ -314,12 +308,21 @@
   .language-label.language-active:enabled:hover,
   .language-label.language-active:enabled:focus-visible { background:var(--accent-strong); color:var(--accent-ink); }
   /* 反推方式那排胶囊：和上面两颗语种是同一套长相——未选中压一档控件底（--ink-3），
-     选中那颗的品牌红实心由全局 .fill-interactions button[aria-pressed="true"] 给，这里不重复一遍。
-     一排放不下就换行（自建的第 4、第 5 条也在这排里），间距走档位，不新挑数。 */
+     在用那一颗整颗品牌红。一排放不下就换行（自建的第 4、第 5 条也在这排里），间距走档位，不新挑数。 */
   .instruction-pick { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-1); }
   .instruction-pick button.mode-pill { display:inline-flex; align-items:center; gap:var(--sp-05); color:var(--text-2); background:var(--ink-3); border-color:transparent; }
   .instruction-pick button.mode-pill:enabled:hover,
   .instruction-pick button.mode-pill:enabled:focus-visible { background:var(--ink-4); color:var(--text-1); }
+  /* 选中态要在本文件里自己写一遍，不能只写 aria-pressed 属性、把上色交给全局那条
+     .fill-interactions button[aria-pressed="true"]：Svelte 给本文件的规则逐段加哈希类，编译出来是
+     .instruction-pick.svelte-x button.mode-pill:where(.svelte-x)，特异度 (0,3,1)，稳压全局那条 (0,2,1)。
+     上一版就是这么写的，结果三颗胶囊永远铺着未选中的 --ink-3，选中那一颗根本不亮——属性设对了、
+     样式表里却没有人赢，这类「设了状态没上色」的坑不看编译出的 CSS 看不见（2026-12-29 苏醒：选中哪个哪个高亮）。
+     hover / focus 两条同理要跟着重写一遍：不写，鼠标一移上去选中色立刻被未选中态的 hover 顶掉。
+     红底上的字走 --accent-ink，与上面语种那颗同一档。 */
+  .instruction-pick button.mode-pill[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); }
+  .instruction-pick button.mode-pill[aria-pressed="true"]:enabled:hover,
+  .instruction-pick button.mode-pill[aria-pressed="true"]:enabled:focus-visible { background:var(--accent-strong); color:var(--accent-ink); }
   .icon-button { display:inline-flex; align-items:center; gap:var(--sp-1); }
   .icon-button span { font-size:var(--fs-2xs); }
   .reverse-prompt-content { min-width:0; }

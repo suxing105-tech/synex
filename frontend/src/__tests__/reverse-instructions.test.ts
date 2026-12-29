@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { compile } from "svelte/compiler";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/svelte";
 import { get } from "svelte/store";
@@ -44,8 +46,8 @@ const keyOf = (entry: unknown[]) => ((entry[1] as RequestInit | undefined)?.meth
 const callsOf = (key: string) => http.mock.calls.filter((entry) => keyOf(entry) === key);
 /** 内置那三颗的出厂口径照 BUILTINS 抄：三件事必须还是三件事，名字也不能在这儿改口。 */
 const BUILTIN_SPECS: Record<string, { name: string; note: string; text: string }> = {
-  style_only: { name: "只要风格", note: "只学画面怎么拍的", text: "只写风格，不要写画面里有什么" },
-  faithful: { name: "忠实还原", note: "原图有什么写什么", text: "按原图一样一样写清楚" },
+  style_only: { name: "图片风格", note: "只学画面怎么拍的", text: "只写风格，不要写画面里有什么" },
+  faithful: { name: "图片还原", note: "原图有什么写什么", text: "按原图一样一样写清楚" },
   creative: { name: "创意新生", note: "拿它另起一张", text: "同类型但换一个场景" },
 };
 function fail(status: number, detail: string): never {
@@ -66,8 +68,8 @@ function shape(row: Row): Row {
 }
 function seed() {
   rows = [
-    { id: 1, name: "只要风格", note: "只学画面怎么拍的", instruction: "只写风格，不要写画面里有什么", builtin_key: "style_only", is_builtin: true, is_default: false, default_name: "只要风格", default_note: "只学画面怎么拍的", default_instruction: "只写风格，不要写画面里有什么", created_at: "2026-12-28T01:00:00Z" },
-    { id: 2, name: "忠实还原", note: "原图有什么写什么", instruction: "按原图一样一样写清楚", builtin_key: "faithful", is_builtin: true, is_default: false, default_name: "忠实还原", default_note: "原图有什么写什么", default_instruction: "按原图一样一样写清楚", created_at: "2026-12-28T01:00:00Z" },
+    { id: 1, name: "图片风格", note: "只学画面怎么拍的", instruction: "只写风格，不要写画面里有什么", builtin_key: "style_only", is_builtin: true, is_default: false, default_name: "图片风格", default_note: "只学画面怎么拍的", default_instruction: "只写风格，不要写画面里有什么", created_at: "2026-12-28T01:00:00Z" },
+    { id: 2, name: "图片还原", note: "原图有什么写什么", instruction: "按原图一样一样写清楚", builtin_key: "faithful", is_builtin: true, is_default: false, default_name: "图片还原", default_note: "原图有什么写什么", default_instruction: "按原图一样一样写清楚", created_at: "2026-12-28T01:00:00Z" },
     { id: 3, name: "创意新生", note: "拿它另起一张", instruction: "同类型但换一个场景", builtin_key: "creative", is_builtin: true, is_default: false, default_name: "创意新生", default_note: "拿它另起一张", default_instruction: "同类型但换一个场景", created_at: "2026-12-28T01:00:00Z" },
     { id: 4, name: "线稿专用", note: "只画黑白线稿", instruction: "只写线稿与笔触", builtin_key: null, is_builtin: false, is_default: false, default_name: null, default_note: null, default_instruction: null, created_at: "2026-12-28T01:00:00Z" },
   ];
@@ -167,7 +169,7 @@ const baseRecord = (extra: Partial<ReverseRecord> = {}): ReverseRecord => ({
   id: 10, image_id: 1, prompt_zh: "红色花朵", prompt_en: "red flower", raw_text: "",
   status: "complete", source: "generated", parent_id: null, model_name: "测试视觉", model: "vision",
   instruction: "", fingerprint: "abc", created_at: "2026-09-17T01:00:00Z",
-  instruction_id: 1, instruction_name: "只要风格", ...extra,
+  instruction_id: 1, instruction_name: "图片风格", ...extra,
 });
 
 /** 面板那一排胶囊（含最后那颗「更多」）。 */
@@ -190,11 +192,15 @@ const needRow = (scope: HTMLElement, name: string): HTMLButtonElement => {
 const menuLabels = (scope: HTMLElement) =>
   [...scope.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map((b) => b.querySelector("span")?.textContent ?? "");
 /**
- * 溯源那一行的文本。不能拿 getByText 去匹：这一行是「这一版由「」反推 · 模型名」四段拼出来的，
- * testing-library 取的是「直属文本节点」并用空格拼接，拼出来中间全是空格，匹不上。
+ * 结果区里那些 section-subtitle 行的文本。2026-12-29 起反推面板不该再有一行（溯源那句删了），
+ * 所以它测的是「这里必须是空的」；留着 helper 而不是删断言，是因为只有取到全部行才能证明
+ * 「一句都没剩」——换成 getByText 查一句具体的话，换个说法写出来的那一行就漏过去了。
  */
 const subtitleLines = (scope: HTMLElement) =>
   [...scope.querySelectorAll<HTMLElement>(".section-subtitle")].map((n) => (n.textContent ?? "").replace(/\s+/g, " ").trim());
+/** 历史列表那几行的文字拼在一起：整块看比逐行取省事，也不会把「列表没展开」读成「断言没对上」。 */
+const historyText = (scope: HTMLElement) =>
+  [...scope.querySelectorAll<HTMLButtonElement>(".version-item")].map((b) => b.textContent?.trim() ?? "").join("|");
 const byLabel = (scope: HTMLElement, label: string) => scope.querySelector<HTMLElement>('[aria-label="' + label + '"]');
 const input = (scope: HTMLElement, label: string) => byLabel(scope, label) as HTMLInputElement;
 const area = (scope: HTMLElement, label: string) => byLabel(scope, label) as HTMLTextAreaElement;
@@ -212,11 +218,11 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe("反推面板上那一排指令胶囊", () => {
   it("内置三套按固定顺序摆着，记住的那一颗是亮的", async () => {
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只要风格", "忠实还原", "创意新生", "更多"]));
-    expect(pillOf(panel.container, "忠实还原").getAttribute("aria-pressed")).toBe("true");
-    expect(pillOf(panel.container, "只要风格").getAttribute("aria-pressed")).not.toBe("true");
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "图片还原", "创意新生", "更多"]));
+    expect(pillOf(panel.container, "图片还原").getAttribute("aria-pressed")).toBe("true");
+    expect(pillOf(panel.container, "图片风格").getAttribute("aria-pressed")).not.toBe("true");
     // 悬停能看见这套是干什么的：胶囊上只有名字，说明必须有个地方读得到
-    expect(pillOf(panel.container, "忠实还原").getAttribute("title")).toBe("原图有什么写什么");
+    expect(pillOf(panel.container, "图片还原").getAttribute("title")).toBe("原图有什么写什么");
     // 自己建的那条不占胶囊位，收在「更多」里
     expect(pillNames(panel.container)).not.toContain("线稿专用");
   });
@@ -224,10 +230,10 @@ describe("反推面板上那一排指令胶囊", () => {
   it("点一颗胶囊就换一套，写回服务端的只有「用哪一条」这一根指针", async () => {
     const panel = render(ReversePromptPanel, { imageId: 1 });
     await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
-    await fireEvent.click(pillOf(panel.container, "只要风格"));
+    await fireEvent.click(pillOf(panel.container, "图片风格"));
     await waitFor(() => expect(callsOf("PUT " + SETTINGS).length).toBe(1));
     expect(bodyOf(callsOf("PUT " + SETTINGS)[0][1])).toEqual({ default_instruction_id: 1 });
-    expect(pillOf(panel.container, "只要风格").getAttribute("aria-pressed")).toBe("true");
+    expect(pillOf(panel.container, "图片风格").getAttribute("aria-pressed")).toBe("true");
     expect(get(reverseInstructionDefaultId)).toBe(1);
   });
 
@@ -241,8 +247,9 @@ describe("反推面板上那一排指令胶囊", () => {
     await fireEvent.click(go);
     await waitFor(() => expect(callsOf(GENERATE).length).toBe(1));
     expect(bodyOf(callsOf(GENERATE)[0][1])).toMatchObject({ model_config_id: 1, model: "vision", instruction_id: 3 });
-    // 结果那一屏要写清这一版是谁跑出来的：不然切了胶囊还看见上一套的成品
-    await waitFor(() => expect(subtitleLines(panel.container).some(t => t.includes("这一版由「创意新生」反推"))).toBe(true));
+    // 结果那一屏不再补一句「这一版是谁跑的」（2026-12-29 苏醒：这句不用展现）：
+    // 在用的是哪一条，那一排胶囊亮着哪颗就已经说清了
+    await waitFor(() => expect(subtitleLines(panel.container)).toEqual([]));
   });
 
   it("自己建的那条在「更多」里，正在用的那一条在菜单里是亮的", async () => {
@@ -262,7 +269,7 @@ describe("反推面板上那一排指令胶囊", () => {
   it("一条自建都没有时，「更多」里也还剩管理那颗入口", async () => {
     rows = rows.filter((row) => row.is_builtin);
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只要风格", "忠实还原", "创意新生", "更多"]));
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "图片还原", "创意新生", "更多"]));
     await fireEvent.click(panel.getByLabelText("更多反推指令"));
     await waitFor(() => expect(menuLabels(panel.container)).toEqual(["管理反推指令…"]));
     expect(panel.container.querySelector('[role="separator"]')).toBeNull();
@@ -276,12 +283,24 @@ describe("反推面板上那一排指令胶囊", () => {
     await waitFor(() => expect(pillsIn(panel.container).every((b) => b.hasAttribute("disabled"))).toBe(true));
   });
 
-  it("旧记录没记下指令时实话实说，不编一个名字", async () => {
+  it("老记录也一样不写那句溯源，正文照读；「未记指令」只在历史列表里说", async () => {
     records = [baseRecord({ instruction_id: null, instruction_name: undefined })];
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(subtitleLines(panel.container).some(t => t.includes("这一版是旧记录，没记下用了哪条指令"))).toBe(true));
-    // 落点仍然能用：老记录不影响现在这一排胶囊，指针照旧落在忠实还原上
+    await waitFor(() => expect(panel.getByText("红色花朵")).toBeTruthy());
+    expect(subtitleLines(panel.container)).toEqual([]);
+    // 落点仍然能用：老记录不影响现在这一排胶囊，指针照旧落在图片还原上
     await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await fireEvent.click(panel.getByText("历史版本（1）"));
+    await waitFor(() => expect(historyText(panel.container)).toContain("未记指令"));
+  });
+
+  it("删掉那句溯源没把信息删丢：某一版是谁跑的，历史列表那一行还写着", async () => {
+    records = [baseRecord({ instruction_name: "创意新生", instruction_id: 3 })];
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(panel.getByText("红色花朵")).toBeTruthy());
+    expect(subtitleLines(panel.container)).toEqual([]);
+    await fireEvent.click(panel.getByText("历史版本（1）"));
+    await waitFor(() => expect(historyText(panel.container)).toContain("创意新生"));
   });
 
   it("历史列表每一行都带上当时用的那条指令", async () => {
@@ -305,8 +324,8 @@ describe("反推面板上那一排指令胶囊", () => {
     // 正用的那条没了、指针还停在旧 id 上：面板要自己找到落点，把指针修好，并说一声
     rows = rows.filter((row) => row.builtin_key !== "faithful");
     reverseInstructions.set(withDefault());
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只要风格", "创意新生", "更多"]));
-    expect(pillOf(panel.container, "只要风格").getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "创意新生", "更多"]));
+    expect(pillOf(panel.container, "图片风格").getAttribute("aria-pressed")).toBe("true");
     await waitFor(() => expect(get(toasts).some((t) => t.message.includes("已经不在清单里"))).toBe(true));
     // 指针要跟着修好：不写回去，下一张图还会再回落一次、再敲一遍
     await waitFor(() => expect(get(reverseInstructionDefaultId)).toBe(1));
@@ -318,14 +337,14 @@ describe("反推面板上那一排指令胶囊", () => {
     await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
     rows = rows.map((row) => (row.builtin_key === "style_only" ? { ...row, name: "只看味道" } : row));
     reverseInstructions.set(withDefault());
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "忠实还原", "创意新生", "更多"]));
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "图片还原", "创意新生", "更多"]));
   });
 });
 
 describe("反推指令库管理弹窗", () => {
   it("打开时落在正在用的那一条上，内置那颗只有恢复出厂没有删除", async () => {
     const modal = render(ReverseInstructionModal, { open: true, onClose: () => {} });
-    await waitFor(() => expect(input(modal.container, "指令名字").value).toBe("忠实还原"));
+    await waitFor(() => expect(input(modal.container, "指令名字").value).toBe("图片还原"));
     expect(modal.getByText("在用")).toBeTruthy();
     expect(modal.getByText("恢复出厂")).toBeTruthy();
     expect(modal.queryByText("删除这条")).toBeNull();
@@ -345,7 +364,7 @@ describe("反推指令库管理弹窗", () => {
 
   it("新建只是一格草稿：不点「建这一条」，库里就没有它", async () => {
     const modal = render(ReverseInstructionModal, { open: true, onClose: () => {} });
-    await waitFor(() => expect(rowButton(modal.container, "忠实还原")).toBeTruthy());
+    await waitFor(() => expect(rowButton(modal.container, "图片还原")).toBeTruthy());
     await fireEvent.click(modal.getByText("新建指令"));
     expect(input(modal.container, "指令名字").value).toBe("");
     const lead = modal.getByText("建这一条") as HTMLButtonElement;
@@ -358,7 +377,7 @@ describe("反推指令库管理弹窗", () => {
 
   it("两条同名时说不清为什么按不动，就把原因摆在弹窗里", async () => {
     const modal = render(ReverseInstructionModal, { open: true, onClose: () => {} });
-    await waitFor(() => expect(input(modal.container, "指令名字").value).toBe("忠实还原"));
+    await waitFor(() => expect(input(modal.container, "指令名字").value).toBe("图片还原"));
     const name = input(modal.container, "指令名字");
     name.value = "创意新生";
     await fireEvent.input(name);
@@ -372,22 +391,22 @@ describe("反推指令库管理弹窗", () => {
     await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
     await fireEvent.click(panel.getByLabelText("更多反推指令"));
     await fireEvent.click(panel.getByText("管理反推指令…"));
-    await waitFor(() => expect(rowButton(panel.container, "只要风格")).toBeTruthy());
-    await fireEvent.click(needRow(panel.container, "只要风格"));
-    expect(input(panel.container, "指令名字").value).toBe("只要风格");
+    await waitFor(() => expect(rowButton(panel.container, "图片风格")).toBeTruthy());
+    await fireEvent.click(needRow(panel.container, "图片风格"));
+    expect(input(panel.container, "指令名字").value).toBe("图片风格");
     const name = input(panel.container, "指令名字");
     name.value = "只看味道";
     await fireEvent.input(name);
     await fireEvent.click(panel.getByText("保存修改"));
     await waitFor(() => expect(callsOf("PATCH " + LIST + "/1").length).toBe(1));
     expect(bodyOf(callsOf("PATCH " + LIST + "/1")[0][1])).toMatchObject({ name: "只看味道" });
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "忠实还原", "创意新生", "更多"]));
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "图片还原", "创意新生", "更多"]));
   });
 
   it("把内置那套改坏了就点恢复出厂：名字、说明、正文一起回来", async () => {
     const modal = render(ReverseInstructionModal, { open: true, onClose: () => {} });
-    await waitFor(() => expect(rowButton(modal.container, "只要风格")).toBeTruthy());
-    await fireEvent.click(needRow(modal.container, "只要风格"));
+    await waitFor(() => expect(rowButton(modal.container, "图片风格")).toBeTruthy());
+    await fireEvent.click(needRow(modal.container, "图片风格"));
     const text = area(modal.container, "指令正文");
     text.value = "改成一段不像话的话";
     await fireEvent.input(text);
@@ -401,7 +420,7 @@ describe("反推指令库管理弹窗", () => {
     expect(rows.find((row) => row.id === 1)?.instruction).toBe(BUILTIN_SPECS.style_only.text);
   });
 
-  it("删自己建的那条要按两次，删完把在用交给忠实还原", async () => {
+  it("删自己建的那条要按两次，删完把在用交给图片还原", async () => {
     defaultId = 4;
     const modal = render(ReverseInstructionModal, { open: true, onClose: () => {} });
     await waitFor(() => expect(rowButton(modal.container, "线稿专用")).toBeTruthy());
@@ -413,7 +432,7 @@ describe("反推指令库管理弹窗", () => {
     await waitFor(() => expect(callsOf("DELETE " + LIST + "/4").length).toBe(1));
     await waitFor(() => expect(rowButton(modal.container, "线稿专用")).toBeNull());
     expect(defaultId).toBe(2);
-    expect(input(modal.container, "指令名字").value).toBe("忠实还原");
+    expect(input(modal.container, "指令名字").value).toBe("图片还原");
     expect(get(reverseInstructionDefaultId)).toBe(2);
     expect(get(reverseInstructions).map((row) => row.id)).toEqual([1, 2, 3]);
   });
@@ -438,7 +457,7 @@ describe("反推指令库管理弹窗", () => {
     await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
     await fireEvent.click(panel.getByLabelText("更多反推指令"));
     await fireEvent.click(panel.getByText("管理反推指令…"));
-    await waitFor(() => expect(rowButton(panel.container, "忠实还原")).toBeTruthy());
+    await waitFor(() => expect(rowButton(panel.container, "图片还原")).toBeTruthy());
     await fireEvent.click(panel.getByText("新建指令"));
     const name = input(panel.container, "指令名字");
     name.value = "只画夜景";
@@ -459,12 +478,100 @@ describe("反推指令库管理弹窗", () => {
 
   it("Esc 关掉这一屏，库里一个字都没动", async () => {
     const modal = render(ReverseInstructionModal, { open: true, onClose: () => {} });
-    await waitFor(() => expect(rowButton(modal.container, "忠实还原")).toBeTruthy());
+    await waitFor(() => expect(rowButton(modal.container, "图片还原")).toBeTruthy());
     const text = area(modal.container, "指令正文");
     text.value = "随手改了一半没保存";
     await fireEvent.input(text);
     await fireEvent.keyDown(window, { key: "Escape" });
     expect(callsOf("PATCH " + LIST + "/2").length).toBe(0);
     expect(rows.find((row) => row.id === 2)?.instruction).toBe(BUILTIN_SPECS.faithful.text);
+  });
+});
+
+describe("那一排胶囊的选中态要真的上色", () => {
+  /**
+   * 2026-12-29：面板一直给在用的那颗胶囊设着 aria-pressed，界面上一颗都不亮。原因是上色交给了
+   * app.css 的 .fill-interactions button[aria-pressed="true"]，而本文件那条未选中底色编译成
+   * .instruction-pick.svelte-x button.mode-pill:where(.svelte-x)（特异度 301）压住了它（201）——
+   * DOM 对、属性对、样式表里却没人赢。这种坑测 DOM 测不出来，只能拿编译出的 CSS 算一遍特异度：
+   * 下面把「谁在给这颗胶囊铺底色」全捞出来（本文件 + 全局两处），按状态算出赢的那一条。
+   */
+  const compiled = compile(readFileSync("src/components/ReversePromptPanel.svelte", "utf8"),
+    { filename: "ReversePromptPanel.svelte", generate: "client" }).css?.code ?? "";
+  const appCss = readFileSync("src/app.css", "utf8");
+
+  /** 特异度 (a,b,c) 压成一个整数。只覆盖本项目写得出来的形式，:where() 按定义不贡献（哈希类挂在里面）。 */
+  function specificity(selector: string): number {
+    let s = selector.replace(/:where\([^()]*\)/g, " ");
+    let a = 0, b = 0, c = 0;
+    const take = (re: RegExp, hit: () => void) => { s = s.replace(re, () => { hit(); return " "; }); };
+    take(/#[\w-]+/g, () => a++);
+    take(/::[\w-]+/g, () => c++);
+    take(/\[[^\]]+\]/g, () => b++);
+    take(/:[\w-]+(?:\([^()]*\))?/g, () => b++);   // 伪类（伪元素上面已摘掉）
+    take(/\.[\w-]+/g, () => b++);
+    take(/(?:^|[\s>+~,])\s*[a-zA-Z][\w-]*/g, () => c++);
+    return a * 10000 + b * 100 + c;
+  }
+  /** 这颗胶囊能不能被这条选择器匹到：本文件那几条认 class；全局那几条只认「button 之后不带别的 class」的。 */
+  const paintsPill = (s: string) => {
+    if (s.includes(":disabled") || s.includes(":has(") || s.includes(":is(")) return false;
+    return s.includes(".mode-pill")
+      || /^\.fill-interactions(?![\w-])\s+button(?![\w.])[^,]*$/.test(s);
+  };
+  /** 平铺 CSS 里给这颗胶囊铺底色的每一条：选择器、底色值、特异度。注释先整段摘掉，
+   *  剩下的按「选择器 { 声明 }」一条条扫——选择器那段不许含花括号，所以一条也不会串到邻居家。 */
+  function paints(css: string): { selector: string; background: string; spec: number }[] {
+    const found: { selector: string; background: string; spec: number }[] = [];
+    const flat = css.replace(/\/\*[\s\S]*?\*\//g, " ");
+    for (const match of flat.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const group = (match[1] ?? "").trim();
+      const decls = match[2] ?? "";
+      if (!group || group.startsWith("@")) continue;
+      const bg = /(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/.exec(decls)?.[1]?.trim();
+      if (!bg) continue;
+      for (const one of group.split(",").map((s) => s.trim())) {
+        if (paintsPill(one)) found.push({ selector: one, background: bg, spec: specificity(one) });
+      }
+    }
+    return found;
+  }
+  const isPressed = (s: string) => /\[aria-pressed\s*=\s*"?true"?/.test(s);
+  const isHover = (s: string) => /:hover|:focus-visible/.test(s);
+  /** 某个状态下生效的那些条里特异度最高的，就是界面真正画出来的那一条；并列即判失败（谁赢变成看文件顺序）。 */
+  function winner(state: { pressed: boolean; hover: boolean }) {
+    const pool = [...paints(compiled), ...paints(appCss)]
+      .filter((p) => state.pressed || !isPressed(p.selector))
+      .filter((p) => state.hover || !isHover(p.selector));
+    expect(pool.length).toBeGreaterThan(0);
+    const best = Math.max(...pool.map((p) => p.spec));
+    const winning = pool.filter((p) => p.spec === best);
+    // 同一条规则的选择器组里，:hover 与 :focus-visible 特异度天生相同、声明也相同，那不算两个赢家；
+    // 只有赢家之间颜色不一样才是真问题（谁画到屏幕上变成看文件顺序）。
+    const colors = [...new Set(winning.map((p) => p.background))];
+    expect(colors.length, "最高特异度上并列着几种底色：" + winning.map((p) => p.selector + "=" + p.background).join(" / ")).toBe(1);
+    return winning[0];
+  }
+
+  it("选中且不悬停：赢的是面板自己那条品牌红，不是未选中的控件底", () => {
+    const w = winner({ pressed: true, hover: false });
+    expect({ winner: w.selector, background: w.background })
+      .toEqual({ winner: expect.stringContaining(".mode-pill"), background: "var(--accent)" });
+  });
+  it("选中又悬停：还在红这一族，不被未选中态的 hover 顶回灰色", () => {
+    const w = winner({ pressed: true, hover: true });
+    expect({ winner: w.selector, background: w.background })
+      .toEqual({ winner: expect.stringContaining(".mode-pill"), background: "var(--accent-strong)" });
+  });
+  it("没选中的那两颗必须是灰底：整排都红等于没有选中", () => {
+    expect(winner({ pressed: false, hover: false }).background).toBe("var(--ink-3)");
+    expect(winner({ pressed: false, hover: true }).background).toBe("var(--ink-4)");
+  });
+  it("选中态写在面板自己手里，不靠全局那条（它打不赢本文件的未选中底色）", () => {
+    const globalPressed = paints(appCss).find((p) => isPressed(p.selector) && !isHover(p.selector));
+    const scopedPressed = paints(compiled).find((p) => isPressed(p.selector) && !isHover(p.selector));
+    expect(globalPressed).toBeTruthy();
+    expect(scopedPressed, "面板里没写胶囊的选中态底色").toBeTruthy();
+    expect(scopedPressed!.spec).toBeGreaterThan(globalPressed!.spec);
   });
 });

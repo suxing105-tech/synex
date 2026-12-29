@@ -57,9 +57,9 @@ def remembered(client):
 def test_new_db_gets_three_builtins_in_a_fixed_order(client):
     rows = items(client)
     assert [row["builtin_key"] for row in rows] == ["style_only", "faithful", "creative"]
-    assert [row["name"] for row in rows] == ["只要风格", "忠实还原", "创意新生"]
+    assert [row["name"] for row in rows] == ["图片风格", "图片还原", "创意新生"]
     assert all(row["is_builtin"] and row["default_instruction"] for row in rows)
-    # 默认那颗是「忠实还原」：升级前那条单一指令干的正是这件事，别一升级就把人的习惯换了
+    # 默认那颗是「图片还原」：升级前那条单一指令干的正是这件事，别一升级就把人的习惯换了
     assert remembered(client) == builtin(client, "faithful")["id"]
     assert [row["is_default"] for row in rows] == [False, True, False]
 
@@ -92,6 +92,46 @@ def test_builtins_survive_reinit_and_keep_user_edits(client, init_db):
     again = builtin(client, "style_only")
     assert again["name"] == "只要画风" and again["instruction"] == "只写笔触和色彩"
     assert len(items(client)) == 3   # 重复初始化不重复插
+
+
+def test_renamed_builtins_also_rename_in_an_old_library(client, init_db):
+    """出厂名字改口了，第一轮就建好库的那些也得跟着换，不能等人重装。
+
+    为什么单独测：三行内置是第一次建库时种下去的，seed_builtins 见它已经存在就不动（名字听用户的）。
+    所以只改 BUILTINS 常量，老库的胶囊上还写着旧名字，而「恢复默认」用的是新出厂名——
+    不同步改口，界面上一颗写着旧名、点一下恢复默认又跳出新名，两头对不上。
+    """
+    conn = init_db.main()
+    conn.execute("UPDATE reverse_prompt_instructions SET name='只要风格' WHERE builtin_key='style_only'")
+    conn.execute("UPDATE reverse_prompt_instructions SET name='忠实还原' WHERE builtin_key='faithful'")
+    service.initialize(conn)
+    assert builtin(client, "style_only")["name"] == "图片风格"
+    assert builtin(client, "faithful")["name"] == "图片还原"
+    # 指针认的是 id：改口不该把「上次用的是哪一条」带跑
+    assert remembered(client) == builtin(client, "faithful")["id"]
+
+
+def test_renamed_builtins_leave_a_user_chosen_name_alone(client, init_db):
+    """名字被用户改过就不是出厂名了，再重启也不许动——这是 sync_builtin_names 唯一的判据。"""
+    conn = init_db.main()
+    mine = builtin(client, "style_only")
+    conn.execute("UPDATE reverse_prompt_instructions SET name='我习惯叫它风格卡' WHERE id=?", (mine["id"],))
+    service.initialize(conn)
+    assert builtin(client, "style_only")["name"] == "我习惯叫它风格卡"
+
+
+def test_renamed_builtins_step_aside_when_the_name_is_taken(client, init_db):
+    """新名字被他自建的那条占着：这一次不改口，更不能撞唯一索引把建库炸掉。"""
+    conn = init_db.main()
+    conn.execute("UPDATE reverse_prompt_instructions SET name='只要风格' WHERE builtin_key='style_only'")
+    conn.execute("INSERT INTO reverse_prompt_instructions(name,note,instruction,builtin_key) "
+                 "VALUES('图片风格','','正文占位',NULL)")
+    service.initialize(conn)   # 撞名不抛、不抢
+    assert builtin(client, "style_only")["name"] == "只要风格"
+    assert next(row for row in items(client) if row["name"] == "图片风格")["is_builtin"] is False
+    # 一条撞名不连累另一条：faithful 该改口的照改
+    assert builtin(client, "faithful")["name"] == "图片还原"
+    assert client.get("/api/reverse-prompt-instructions").status_code == 200
 
 
 def test_restore_default_puts_the_factory_text_back(client):
@@ -131,8 +171,8 @@ def test_duplicate_names_are_refused(client):
     created = client.post("/api/reverse-prompt-instructions", json={"name": "同一条", "instruction": "正文"}).json()
     again = client.post("/api/reverse-prompt-instructions", json={"name": "同一条", "instruction": "别的正文"})
     assert again.status_code == 409 and "换一个名字" in again.json()["detail"]
-    # 撞内置的名字也一样拒：胶囊上出现两颗「忠实还原」就是让人猜点哪颗
-    assert client.patch(f"/api/reverse-prompt-instructions/{created['id']}", json={"name": "忠实还原"}).status_code == 409
+    # 撞内置的名字也一样拒：胶囊上出现两颗「图片还原」就是让人猜点哪颗
+    assert client.patch(f"/api/reverse-prompt-instructions/{created['id']}", json={"name": "图片还原"}).status_code == 409
     # 改自己不算撞自己
     assert client.patch(f"/api/reverse-prompt-instructions/{created['id']}", json={"name": "改成这个"}).json()["name"] == "改成这个"
 
@@ -205,13 +245,13 @@ def test_generation_uses_the_picked_instruction(client, image_id, init_db, monke
     style = builtin(client, "style_only")
     got = client.post(url, json={"instruction_id": style["id"]}).json()
     assert seen[-1] == service.BUILTINS["style_only"]["instruction"]
-    assert (got["instruction_id"], got["instruction_name"]) == (style["id"], "只要风格")
+    assert (got["instruction_id"], got["instruction_name"]) == (style["id"], "图片风格")
     assert got["instruction"].startswith(service.BUILTINS["style_only"]["instruction"])
     assert reverse_service.OUTPUT_RULE in got["instruction"]
-    # 不带 instruction_id：用面板记住的那条（这里还是出厂的忠实还原）
+    # 不带 instruction_id：用面板记住的那条（这里还是出厂的图片还原）
     client.post(url, json={})
     assert seen[-1] == service.BUILTINS["faithful"]["instruction"]
-    assert client.get(url).json()["items"][0]["instruction_name"] == "忠实还原"
+    assert client.get(url).json()["items"][0]["instruction_name"] == "图片还原"
     assert client.post(url, json={"instruction_id": 9999}).status_code == 404
 
 

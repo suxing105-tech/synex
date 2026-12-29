@@ -36,9 +36,17 @@ BUILTIN_ORDER = (STYLE_ONLY, FAITHFUL, CREATIVE)
 LEGACY_ITEM_NAME = "我的旧指令"
 LEGACY_ITEM_NOTE = "从旧版单一指令迁入"
 
+# 内置出厂名字换过的，旧名登记在这里（只登记「出厂那一版用过什么」，用户自己起的名字不算）。
+# 三行内置是第一次建库时种下去的，之后 seed_builtins 见它已经存在就不动（名字听用户的），
+# 所以只改 BUILTINS 这个常量，老库的胶囊上还写着旧名字，等于只有重装才换新的。
+FACTORY_NAME_ALIASES: dict[str, tuple[str, ...]] = {
+    STYLE_ONLY: ("只要风格",),
+    FAITHFUL: ("忠实还原",),
+}
+
 BUILTINS: dict[str, dict[str, str]] = {
     STYLE_ONLY: {
-        "name": "只要风格",
+        "name": "图片风格",
         "note": "只提风格，不提画的是什么。产出接在自己的主体后面就能用。",
         "instruction": (
             "你是画面风格分析员。只看这张图，把里面「可以搬到别的画面上重用的风格」写成一段能直接拿去生成新图的风格提示词。\n"
@@ -52,7 +60,7 @@ BUILTINS: dict[str, dict[str, str]] = {
         ),
     },
     FAITHFUL: {
-        "name": "忠实还原",
+        "name": "图片还原",
         "note": "逐项照着原图写，尽量能重画回同一张。",
         "instruction": (
             "你的任务是写一份尽可能把这张原图重画回来的生成提示词，忠实优先，宁可写满，不要发挥。\n"
@@ -101,6 +109,7 @@ def initialize(conn) -> None:
     conn.executescript(SCHEMA)
     _add_default_pointer(conn)
     seed_builtins(conn)
+    sync_builtin_names(conn)
     migrate_single_instruction(conn)
     ensure_default(conn)
 
@@ -123,6 +132,30 @@ def seed_builtins(conn) -> None:
         )
 
 
+def sync_builtin_names(conn) -> None:
+    """内置的出厂名字改口了，把还挂着出厂旧名的那几行跟着改口；用户自己改过名的一律不动。
+
+    只看「库里这一行是不是还等于旧出厂名」：是，说明这个名字没人动过，跟着出厂走；不是，那两个字
+    是用户自己写的，谁也不能替他改。认领靠 builtin_key，面板、管理弹窗、「恢复默认」都跟名字无关，
+    所以改口不会把谁的选择带跑。
+    改口前先看新名字有没有被别的条目占着（自建的那条正好叫这个名就会撞唯一索引）：占着就这一次
+    不改，不抢用户起的名字，更不能让建库在这一步炸掉。
+    """
+    for key in BUILTIN_ORDER:
+        wanted = BUILTINS[key]["name"]
+        for old in FACTORY_NAME_ALIASES.get(key, ()):
+            if old == wanted:
+                continue
+            taken = conn.execute(
+                "SELECT 1 FROM reverse_prompt_instructions "
+                "WHERE name=? AND (builtin_key IS NULL OR builtin_key<>?)",
+                (wanted, key)).fetchone()
+            if taken is not None:
+                continue
+            conn.execute("UPDATE reverse_prompt_instructions SET name=? WHERE builtin_key=? AND name=?",
+                         (wanted, key, old))
+
+
 def migrate_single_instruction(conn) -> None:
     """把旧那条单一指令安置成一条自建指令——只搬「被人改过」的那一种。
 
@@ -139,7 +172,7 @@ def migrate_single_instruction(conn) -> None:
     from .reverse_prompts import DEFAULT_INSTRUCTION, LEGACY_DEFAULT_INSTRUCTION
 
     if legacy in {DEFAULT_INSTRUCTION.strip(), LEGACY_DEFAULT_INSTRUCTION.strip()}:
-        return  # 出厂文案，出厂文案「忠实还原」已经覆盖了这件事，不搬家
+        return  # 出厂文案，出厂文案「图片还原」已经覆盖了这件事，不搬家
     exists = conn.execute("SELECT 1 FROM reverse_prompt_instructions WHERE builtin_key IS NULL LIMIT 1").fetchone()
     if exists:
         return  # 已经迁过一次（或者用户自己建过），不越俎代庖
@@ -150,7 +183,7 @@ def migrate_single_instruction(conn) -> None:
 
 
 def ensure_default(conn) -> None:
-    """保证 default_instruction_id 指着一条真的存在的指令；指不到就按「忠实还原 → 第一条」补。"""
+    """保证 default_instruction_id 指着一条真的存在的指令；指不到就按「图片还原 → 第一条」补。"""
     row = conn.execute("SELECT default_instruction_id FROM reverse_prompt_settings WHERE id=1").fetchone()
     current = row["default_instruction_id"] if row is not None else None
     if current is not None and conn.execute("SELECT 1 FROM reverse_prompt_instructions WHERE id=?",

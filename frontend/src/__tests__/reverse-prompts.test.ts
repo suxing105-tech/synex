@@ -26,11 +26,11 @@ const cloudPreset = {
 const settings = { default_model_id: 1, default_instruction_id: 2 };
 /**
  * 面板上那一排反推指令胶囊读的就是这份假数据：id 写死，断言才写得出「开始反推」的第 4 个参数。
- * is_default 落在「忠实还原」上——它就是升级前那唯一一条指令的接班人。
+ * is_default 落在「图片还原」上——它就是升级前那唯一一条指令的接班人。
  */
 const instructionRows = [
-  { id: 1, name: "只要风格", note: "只看画面怎么拍的", instruction: "只写风格", builtin_key: "style_only", is_builtin: true, is_default: false, default_name: "只要风格", default_note: "只看画面怎么拍的", default_instruction: "只写风格", created_at: "2026-12-28T01:00:00Z" },
-  { id: 2, name: "忠实还原", note: "照着原图一样一样写", instruction: "忠实还原原图", builtin_key: "faithful", is_builtin: true, is_default: true, default_name: "忠实还原", default_note: "照着原图一样一样写", default_instruction: "忠实还原原图", created_at: "2026-12-28T01:00:00Z" },
+  { id: 1, name: "图片风格", note: "只看画面怎么拍的", instruction: "只写风格", builtin_key: "style_only", is_builtin: true, is_default: false, default_name: "图片风格", default_note: "只看画面怎么拍的", default_instruction: "只写风格", created_at: "2026-12-28T01:00:00Z" },
+  { id: 2, name: "图片还原", note: "照着原图一样一样写", instruction: "图片还原原图", builtin_key: "faithful", is_builtin: true, is_default: true, default_name: "图片还原", default_note: "照着原图一样一样写", default_instruction: "图片还原原图", created_at: "2026-12-28T01:00:00Z" },
   { id: 3, name: "创意新生", note: "拿它另起一张", instruction: "另起一张同类型的", builtin_key: "creative", is_builtin: true, is_default: false, default_name: "创意新生", default_note: "拿它另起一张", default_instruction: "另起一张同类型的", created_at: "2026-12-28T01:00:00Z" },
 ];
 /** 模型下拉右列当前显示的那几个名字。 */

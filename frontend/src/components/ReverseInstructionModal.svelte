@@ -159,7 +159,7 @@
     const label = item.name;
     await run(async () => {
       const result = await reverseInstructionApi.remove(item.id);
-      // 后端在删掉「上次用的那条」时把落点交给了忠实还原，这边跟着回读一次，不自己猜
+      // 后端在删掉「上次用的那条」时把落点交给了图片还原，这边跟着回读一次，不自己猜
       const list = await loadReverseInstructions(true);
       const next = list.find(row => row.id === result.default_id) ?? list[0] ?? null;
       reverseInstructionDefaultId.set(next?.id ?? null);

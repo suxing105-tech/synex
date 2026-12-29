@@ -614,7 +614,7 @@ async def request_model(config, key, content, instruction, output_rule=OUTPUT_RU
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     if isinstance(content, str):
         # 这一句要中性：它以前写死成「请反推这张图片的中英双语生图提示词」，
-        # 而指令库里的「只要风格」「创意新生」要的不是「反推这张图」，两句会互相拽。
+        # 而指令库里的「图片风格」「创意新生」要的不是「反推这张图」，两句会互相拽。
         # 到底做什么、返回什么形状，全在 system 那条（指令正文 + OUTPUT_RULE）里说。
         content = [{"type": "text", "text": "请按系统指令观察这张图片，并按要求输出。"},
                    {"type": "image_url", "image_url": {"url": content}}]

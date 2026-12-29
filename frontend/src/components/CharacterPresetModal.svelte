@@ -310,7 +310,7 @@
       <header class="cp-head">
         <div class="cp-heading">
           <h2>预设提示词</h2>
-          <p class="cp-sub">点「预设提示词」会开一屏清单，挑一条整句填进提示词框；清单里亮着的那一条，就是这里打了「默认」标记的那一条。</p>
+          <p class="cp-sub">点那颗钮开一屏清单，挑一条整句填进提示词框，钮上跟着写下挑中的那一条的名字；清单里亮着的那一条，就是这里打了「默认」标记的那一条。</p>
         </div>
         <button class="cp-x" aria-label="关闭" onclick={onClose}><Icon name="x" size={16} /></button>
       </header>

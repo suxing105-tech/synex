@@ -2146,6 +2146,38 @@
   }
 
   /**
+   * 清单里每条正文「去掉首尾空白」的那一份，只在清单本身变了时重算。
+   * 正文最长 2MB，比对挂在每次按键上现 trim 一遍不值。
+   */
+  const assetTextKeys = $derived($characterPresets
+    .map((item) => ({ name: item.name, text: item.text.trim() }))
+    .filter((item) => item.text));
+
+  /**
+   * 框里这一句正好是清单里某一条时的那一条（2026-12-28 苏醒：「我希望选完之后，预设提示词这
+   * 几个字跟着变。比如我选了人物三视图，『预设提示词』5个字会变成『人物三视图』」）。
+   *
+   * 认的是框里那句字，不是「上一次点了哪条」那份记忆——框里的字才是「现在用的是哪条」的真源。
+   * 三条因此自己就对了，不用另养一份状态去对齐：
+   * ① 撤销把那句退回去，钮上的字跟着退回「预设提示词」；
+   * ② 换一张图重开弹窗，框里就是某条正文时用那条的名字，是手打的就说「预设提示词」；
+   * ③ 在框里改过字，那句已经不是清单里的任何一条，就不冒充某一条——还挂着名字会让人以为
+   *    再点一次「替换」是白点，而实际上那一下会把他改的字整句冲掉。
+   * 清单是点开菜单才懒拉的：没拉到手时认不出来，那就先写「预设提示词」——不为认一个名字替
+   * 百分之九十九不点这颗钮的人多打一条请求（那条懒加载的规矩钉在「悬停标题」那条用例上）。
+   * 比的是去掉首尾空白的正文：填进框里的正是这一份（clone.ts 的 replaceCharacterAsset）。
+   * 两条撞同一段正文时取清单里靠前的那条。
+   */
+  const assetApplied = $derived.by(() => {
+    const now = prompt.trim();
+    if (!now) return null;
+    return assetTextKeys.find((item) => item.text === now) ?? null;
+  });
+
+  /** 那颗钮上写的那几个字：框里是清单里某条正文就报那条的名字，否则还是「预设提示词」。 */
+  const assetLabel = $derived(assetApplied ? assetApplied.name : "预设提示词");
+
+  /**
    * 下拉菜单上那几行：清单里的预设 + 「管理预设…」。
    *
    * 亮着的那一条＝打了「默认」标记的那一条。口径同技能菜单：在菜单里挑了哪条，下次打开
@@ -2206,15 +2238,20 @@
       });
   }
 
-  /** 那颗钮的悬停提示：清单里有几条、默认是哪一条，都说在 pointer 上。 */
+  /** 那颗钮的悬停提示：框里现在是哪一条、清单里有几条、默认是哪一条，都说在 pointer 上。 */
   const assetTitle = $derived.by(() => {
     if (promptLocked) return promptLockNote;
     const list = $characterPresets;
     // 清单是点开菜单才懒拉的：没拉到手就不许编一个条数出来。
     if (!list.length) return "挑一条预设提示词填进提示词框\n（还没有预设，菜单里可以先建一条）";
     const marked = presetToInsert(list, $characterPresetDefaultId);
-    return "挑一条预设提示词填进提示词框（共 " + list.length + " 条）\n（默认是「"
-      + (marked ? marked.name : "还没有") + "」；菜单末尾可以新建、修改、管理）";
+    const tail = "共 " + list.length + " 条，默认是「" + (marked ? marked.name : "还没有") + "」";
+    // 钮上写的已经是某条的名字了，第一句就先说清「框里现在是这一条」，别让人再猜这名字是什么意思。
+    if (assetApplied) {
+      return "框里现在是「" + assetApplied.name + "」这一条预设\n点一下换一条（" + tail
+        + "）；菜单末尾可以新建、修改、管理";
+    }
+    return "挑一条预设提示词填进提示词框（" + tail + "）\n菜单末尾可以新建、修改、管理";
   });
 
   /**
@@ -2818,7 +2855,8 @@
                           aria-haspopup="menu" aria-expanded={assetMenu}
                           title={assetTitle}
                           onclick={openAssetMenu}
-                          oncontextmenu={openAssetMenu}>预设提示词<Icon name="chevron-down" size={12} /></button>
+                          oncontextmenu={openAssetMenu}><span class="cm-asset-name">{assetLabel}</span><Icon
+                             name="chevron-down" size={12} /></button>
                       {/if}
                     </div>
                     <div class="cm-prompt-wrap" class:has-tools={skillKind !== null || offerWorkflowPrompt} class:is-locked={promptLocked}>
@@ -3669,6 +3707,10 @@
   /* 读盘那一下要看得见在等：字保持亮着，光标换成忙，不再响应点击（disabled 会掉焦点）。 */
   .cm-asset[aria-busy="true"] { color: var(--accent-strong); cursor: progress; }
   .cm-asset:disabled { opacity: .4; cursor: default; }
+  /* 钮上现在写的是挑中那条的名字，名字最长 40 字、由人自己起：超出就截断，全名在 title 上给。
+     这一格是 flex 项（默认被 blockify），overflow + text-overflow 因此生效；max-width 用 em，
+     跟着字号一起缩放，不是间距尺度。 */
+  .cm-asset-name { min-width: 0; max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* 参考是一排缩略图（2026-11-10 改回横排）：每格 = 一张照片 + 摆在格子下面的编号，装不下整排换行。
      --z 由行内顺着给（后挂的压在前面那张上头），整排关在 z-index:0 这一层：格子悬停抬起时也会互相压，
      但再也出不去这层；卡底那条与它上面的弹层是 3 层，永远盖得住这一排。 */

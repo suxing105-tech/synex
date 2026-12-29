@@ -5065,7 +5065,15 @@ const PRESET_B = {
   text: '同一人物，纯背面全身一张，从头顶到双脚完整入镜。',
 };
 const ASSET_TEXT = PRESET_A.text;
-const assetBtn = (screen: any) => screen.getByRole('button', { name: '预设提示词' }) as HTMLButtonElement;
+/**
+ * 那颗钮。它的名字现在会跟着变成挑中那条预设的名字（苏醒 2026-12-28：「选完之后，预设提示词
+ * 这几个字跟着变」），所以「名字＝预设提示词」不再是一个稳定的找法，按它自己的 class 找。
+ */
+const assetBtn = (screen: any) => {
+  const el = screen.container.querySelector('.cm-asset');
+  if (!el) throw new Error('这一屏没画出「预设提示词」那颗钮');
+  return el as HTMLButtonElement;
+};
 /** 清单画齐了没：末尾那颗「管理预设…」永远在最后一行，拿它当信号。 */
 const assetMenu = async (screen: any) => screen.findByRole('menuitem', { name: '管理预设…' });
 /** 这颗钮现在只有一种用法：点开清单，挑一条。 */
@@ -5073,6 +5081,9 @@ const pickPreset = async (screen: any, name: string) => {
   await fireEvent.click(assetBtn(screen));
   await screen.findByRole('menuitem', { name });
   await fireEvent.click(screen.getByRole('menuitem', { name }));
+  // 挑一条是异步的：正文写进框、小条报出来，最后才清 busy。等它清了再走下一步——
+  // 那颗钮在 busy 期间点下去是直接 return 的（菜单根本不开），不等就等于下一枪打空。
+  await vi.waitFor(() => expect(assetBtn(screen).getAttribute('aria-busy')).toBe('false'));
 };
 
 /** 预设库的假后端。默认两条、默认是第一条——照 app/character_presets.py 的形状给。 */
@@ -5305,6 +5316,88 @@ it('一条预设都没有时清单里只有「去建一条」，点它把管理�
   expect((screen.getByLabelText('提示词') as HTMLTextAreaElement).value).toBe('');
 });
 
+it('钮上的字跟着变成挑中那条的名字：选完一条就不该还写「预设提示词」', async () => {
+  // 苏醒 2026-12-28 原话：「我希望选完之后，预设提示词这几个字跟着变。比如我选了人物三视图，
+  // 『预设提示词』5个字会变成『人物三视图』」。之前不管挑了谁这颗都写同一句，挑完得回头翻菜单
+  // 才知道刚才用的是哪一条。
+  presetRoutes();
+  const screen = await ready();
+  expect(assetBtn(screen).textContent?.trim()).toBe('预设提示词');
+  await pickPreset(screen, '纯背面');
+  await vi.waitFor(() => expect(assetBtn(screen).textContent?.trim()).toBe('纯背面'));
+  // 换一条也跟着换，不是「只认第一次挑的那条」
+  await pickPreset(screen, '三宫格设定');
+  await vi.waitFor(() => expect(assetBtn(screen).textContent?.trim()).toBe('三宫格设定'));
+  // 撤销退回到手打那句（这里是空框），钮上的字跟着退——认的是框里的字，不用另写一份代码对齐
+  actionOf('撤销')!.onClick();
+  await vi.waitFor(() => expect((screen.getByLabelText('提示词') as HTMLTextAreaElement).value).toBe(''));
+  await tick();
+  expect(assetBtn(screen).textContent?.trim()).toBe('预设提示词');
+});
+
+it('在框里改过字就不再挂着那条的名字：那句已经不是库里那一条了', async () => {
+  // 还挂着名字会让人以为再点一次「替换」是白点，而那一下实际会把他刚改的字整句冲掉。
+  presetRoutes();
+  const screen = await ready();
+  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
+  await pickPreset(screen, '纯背面');
+  await vi.waitFor(() => expect(assetBtn(screen).textContent?.trim()).toBe('纯背面'));
+  await fireEvent.input(ta, { target: { value: ta.value + '\n\n再补一句：背景换成纯灰。' } });
+  await tick();
+  expect(assetBtn(screen).textContent?.trim()).toBe('预设提示词');
+});
+
+it('手打的一句、或者框里空着：都写「预设提示词」，不许猜一条', async () => {
+  presetRoutes();
+  const screen = await ready();
+  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
+  expect(assetBtn(screen).textContent?.trim()).toBe('预设提示词');
+  await fireEvent.input(ta, { target: { value: '我要一张雨夜的街景' } });
+  await tick();
+  expect(assetBtn(screen).textContent?.trim()).toBe('预设提示词');
+});
+
+it('清单已经在手时，框里那段本来就是某条正文也认得出来（没点过那颗钮也算）', async () => {
+  // 认的是框里的字，不是「这一轮点过没有」。清单没拉到手之前认不出来是故意的：
+  // 不许为了认名字替百分之九十九不点这颗的人多打一条请求（钉在「悬停标题」那条）。
+  presetRoutes();
+  const screen = await ready();
+  await fireEvent.click(assetBtn(screen));
+  await assetMenu(screen);
+  await fireEvent.keyDown(window, { key: 'Escape' });
+  await tick();
+  const ta = screen.getByLabelText('提示词') as HTMLTextAreaElement;
+  await fireEvent.input(ta, { target: { value: PRESET_B.text } });
+  await tick();
+  expect(assetBtn(screen).textContent?.trim()).toBe('纯背面');
+  // 首尾多几个空行算同一条：填进框里的正是去掉首尾空白的正文
+  await fireEvent.input(ta, { target: { value: '\n\n' + PRESET_B.text + '\n' } });
+  await tick();
+  expect(assetBtn(screen).textContent?.trim()).toBe('纯背面');
+});
+
+it('名字写在钮自己的 span 上：样式挂得着，超长也不会把那一行撑破', async () => {
+  // AGENTS.md §3.1：给 <Icon> 这类组件套样式，类要挂在自己的 span 上——挂在组件标签上会被
+  // css-unused-selector 判成没用到，那条规则编译时静默消失。名字最长 40 字，必须能截断。
+  presetRoutes();
+  const screen = await ready();
+  const name = assetBtn(screen).querySelector('.cm-asset-name');
+  expect(name?.tagName).toBe('SPAN');
+  expect(name?.textContent).toBe('预设提示词');
+  // 箭头在那颗 span 外面：截断的是名字，不是把箭头一起裁掉
+  expect(assetBtn(screen).querySelector('svg')).toBeTruthy();
+});
+
+it('写着某条名字时，悬停标题第一句说的是「框里现在是这一条」', async () => {
+  presetRoutes();
+  const screen = await ready();
+  await pickPreset(screen, '纯背面');
+  await vi.waitFor(() => expect(assetBtn(screen).title).toContain('框里现在是「纯背面」'));
+  // 「共几条、默认是哪条」不因为换了措辞就掉：那颗还是得说清清单里有几条
+  expect(assetBtn(screen).title).toContain('共 2 条');
+  expect(assetBtn(screen).title).toContain('默认是「纯背面」');
+});
+
 it('悬停标题：清单没拉到手之前不许报具体条数，拉过之后说清默认是哪一条', async () => {
   presetRoutes();
   const screen = await ready();
@@ -5340,11 +5433,11 @@ it('只有出图那一族画这颗：视频、音频工作流那句写的是镜�
   const video = { ...TPL, media_kind: 'video', soundtracks: 0, reference_cells: [] };
   presetRoutes({ '/api/clone/templates': { items: [video] } });
   const screen = await ready();
-  expect(screen.queryByRole('button', { name: '预设提示词' })).toBeNull();
+  expect(screen.container.querySelector('.cm-asset')).toBeNull();
   // 同一份模板换回出图，这颗就回来：画不画只看这一族出什么，不看别的
   presetRoutes();
   const back = await ready();
-  expect(back.queryByRole('button', { name: '预设提示词' })).toBeTruthy();
+  expect(back.container.querySelector('.cm-asset')).toBeTruthy();
 });
 
 it('清单点「管理预设…」开管理弹窗，编辑器落在默认那条上', async () => {

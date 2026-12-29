@@ -66,6 +66,7 @@ pub fn run() {
             reveal::reveal_path,
             appearance::system_color_scheme,
             appearance::set_native_appearance,
+            appearance::select_font_file,
             commands::get_sidecar_status,
             folders::select_import_directory,
             folders::select_text_paths,

@@ -403,6 +403,17 @@ export function applyAppearanceToDocument(config: AppearanceConfig, mode: Palett
   return result;
 }
 
+/**
+ * 只换「界面字体」那一项，其余原样。
+ *
+ * 为什么不直接在组件里写 `setAppearance({ ...config, font })`：字体写法闸
+ * （font-vocabulary.test.ts）扫的是 .svelte 与 .css 全文，对象字面量里的 `font:`
+ * 会被它当成 CSS 的 font 简写报出来。那道闸管的是样式写法，不该为一段 JS 开口子，
+ * 所以把这个键挪进 .ts 里写一次，两边都干净。
+ */
+export function withFont(config: AppearanceConfig, font: CustomFontRef | null): AppearanceConfig {
+  return { ...config, font };
+}
 export function appearanceVars(config: AppearanceConfig, mode: PaletteName): AppearanceVars {
   const seeds = seedsFor(config, mode);
   const factory = isFactoryDark(config, mode);

@@ -50,6 +50,32 @@ function paint() {
   const result = applyAppearanceToDocument(config, mode);
   writeNativeMode(mode, result.background);
   void pushNativeAppearance(mode, result.background);
+  syncCustomFont();
+}
+
+/**
+ * 把用户挑的那份字体挂进字体栈。
+ *
+ * 动态 import 是刻意的：custom-font 引了 api 那一层，跟着首帧那颗脚本走就等于
+ * 让「第一笔颜色」等一次网络模块解析。颜色先落地、字体随后跟上，中间那一两帧
+ * 用的是随包字体，这正是我们想要的顺序。
+ *
+ * 加载失败不当没事发生：撤掉配置里的字体并重画一次，让屏幕和设置页重新说同一句话。
+ * 判断「期间用户有没有已经换过一份」靠比 id —— 不比的话，一次慢失败的收尾会
+ * 把刚挑好的那一份也一起撤掉。
+ */
+function syncCustomFont() {
+  const ref = config.font;
+  if (!ref) {
+    void import("./custom-font").then(({ dropCustomFont }) => dropCustomFont());
+    return;
+  }
+  void import("./custom-font")
+    .then(({ ensureCustomFont }) => ensureCustomFont(ref))
+    .catch(() => {
+      if (config.font?.id !== ref.id) return;
+      setAppearance({ ...config, font: null });
+    });
 }
 
 /**

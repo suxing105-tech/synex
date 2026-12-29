@@ -22,6 +22,15 @@ import type {
   TagInfo,
 } from "./types";
 
+export interface AppearanceFont {
+  id: string;
+  label: string;
+  /** 后端按文件头认出来的格式名（"TrueType" / "WOFF2" …），不是用户写的那个后缀。 */
+  format: string;
+  /** 字节数，字符串是为了不让它在中途被当数字四舍五入。 */
+  size: string;
+  url: string;
+}
 export async function http<T>(path: string, init?: RequestInit): Promise<T> {
   // FormData 时让浏览器自动设置 multipart 边界，绝不能手动覆盖 Content-Type。
   const isFormData = typeof FormData !== "undefined" && init?.body instanceof FormData;
@@ -361,5 +370,26 @@ export const comfyuiApi = {
       `/api/integrations/comfyui/open_workflow/${id}`,
       { method: "POST" },
     );
+  },
+};
+export const appearanceApi = {
+  /**
+   * 把用户挑的那份字体收进数据目录。传的是原生文件框给的本机路径，读文件与验内容在后端。
+   * 失败时抛的 Error 上带着后端那句人话（detail），设置页直接显示它——
+   * 「.ttc 不支持」这种话只有后端说得准，前端不该自己编一份。
+   */
+  installFont(path: string): Promise<AppearanceFont> {
+    return http<AppearanceFont>("/api/appearance/font", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    });
+  },
+  /** 恢复内置字体时把他挑的那份一起删掉，别留成数据目录里没人引用的几十 MB。 */
+  deleteFont(id: string): Promise<{ ok: boolean; removed: boolean }> {
+    return http<{ ok: boolean; removed: boolean }>(`/api/appearance/font/${id}`, { method: "DELETE" });
+  },
+  /** 给 FontFace 用的绝对地址。它不走 fetch，所以拿不到 http() 那层 backendUrl 拼接。 */
+  fontUrl(id: string): string {
+    return backendUrl(`/api/appearance/font/${id}`);
   },
 };

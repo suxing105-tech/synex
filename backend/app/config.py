@@ -128,6 +128,19 @@ def skills_dir() -> Path:
     return p
 
 
+def appearance_font_dir() -> Path:
+    """用户自己挑的界面字体：<数据目录>/appearance/fonts/<内容哈希>.<后缀>。
+
+    为什么不存用户原来那个路径：那份文件是他挑的，不是他承诺给我们保管的。
+    挪走、改名、重装之后，界面会因为一个加载不出来的字体静静退回默认栈，
+    而设置页上还写着「已启用 xxx」——这种「设置说开了、屏幕上没有」最难自己发现。
+    存一份进数据目录，代价是几 MB，换掉的是这一整类问题。
+    """
+    p = data_dir() / "appearance" / "fonts"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
 def logs_dir() -> Path:
     p = data_dir() / "logs"
     p.mkdir(parents=True, exist_ok=True)

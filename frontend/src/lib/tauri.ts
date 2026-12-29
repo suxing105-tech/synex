@@ -50,6 +50,17 @@ export async function selectWorkflowJsonPath(): Promise<string | null> {
   return (window as any).__TAURI__.core.invoke("select_workflow_json");
 }
 
+/**
+ * 「选择界面字体」那一个入口：挑一份 ttf / otf / woff / woff2，取消返回 null。
+ *
+ * 同样只回路径。挑完之后交给后端 POST /api/appearance/font：认文件头、限量、
+ * 收进数据目录都在那边，这里再多判断一次后缀只会长出第二份名单。
+ */
+export async function selectFontFilePath(): Promise<string | null> {
+  if (!isTauri()) throw new Error("原生文件选择仅在桌面版提供");
+  return (window as any).__TAURI__.core.invoke("select_font_file");
+}
+
 export async function selectTextPaths(directory: boolean): Promise<string[]> {
   if (!isTauri()) throw new Error('文件选择仅在桌面版提供，请输入本地路径');
   return (window as any).__TAURI__.core.invoke('select_text_paths', { directory });

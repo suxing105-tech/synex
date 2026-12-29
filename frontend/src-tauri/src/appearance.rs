@@ -21,6 +21,7 @@ use std::sync::Mutex;
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Theme, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
 
 /// 出厂深色底。tauri.conf.json 的 backgroundColor 与 app.css 的 --ink-0 是同一个值，
 /// 三处同值由 desktop-branding.test.ts / boot-shell.test.ts 钉着，这里只做兜底默认。
@@ -256,6 +257,43 @@ pub fn set_native_appearance(app: AppHandle, mode: String, background: String) -
         }
     }
     Ok(())
+}
+
+/// 「选择界面字体」那颗原生文件框。只回路径，不在这儿读文件。
+///
+/// 后缀筛子写在这儿，但**不是**一道闸：原生框里输入 `*.*` 就能选到任何文件，
+/// 而真正认内容的是后端（看文件头，不看后缀）。这里不再抄一份名单去判断，
+/// 否则两份名单一定会在某一轮开始互相不同意，那时候用户看到的是「前端放行了、后端说不要」。
+#[tauri::command]
+pub async fn select_font_file(window: WebviewWindow) -> Result<Option<String>, String> {
+    if window.label() != "main" {
+        return Err("请从主窗口选择字体文件".to_string());
+    }
+    let dialog = window
+        .app_handle()
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("选择界面字体（.ttf / .otf / .woff / .woff2）");
+    let (send, receive) = tokio::sync::oneshot::channel();
+    dialog
+        .add_filter("字体", &["ttf", "otf", "woff", "woff2"])
+        .pick_files(move |files| {
+            // 只取第一颗：界面只有一份自定义字体，多选没有「用哪一个」的好答案
+            let _ = send.send(files.and_then(|list| list.into_iter().next()));
+        });
+    let picked = receive
+        .await
+        .map_err(|_| "文件选择窗口未返回结果，请重试")?;
+    picked
+        .map(|file| {
+            file.into_path()
+                .map_err(|_| "请选择本地路径".to_string())?
+                .into_os_string()
+                .into_string()
+                .map_err(|_| "无法识别路径".to_string())
+        })
+        .transpose()
 }
 
 #[cfg(test)]

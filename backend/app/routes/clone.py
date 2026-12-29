@@ -343,6 +343,17 @@ class PresetDefaultInput(BaseModel):
     preset_id: int | None = None
 
 
+class PresetPickInput(BaseModel):
+    """他从文件选择框里挑的那一份：name 是文件名，data 是文件内容的 base64。
+
+    这里不收路径。上限与说法都不在 pydantic 设（口径同 PresetInput），交给
+    character_presets.import_stem / import_body 说人话。
+    """
+
+    name: str = ""
+    data: str = ""
+
+
 @router.get("/character-presets")
 def read_character_presets() -> dict:
     """预设清单 + 现在哪一条是默认 + 「从文件导入」认的那份文件路径。"""
@@ -364,10 +375,22 @@ def set_character_preset_default(payload: PresetDefaultInput) -> dict:
 def import_character_preset_file() -> dict:
     """把登记的那份 txt 重新导成一条预设。
 
-    路径不接前端给的：那等于开一个「读本机任意文件」的口子，而这里只有一个该读的文件
-    （口径同上一版那条 /character-asset）。导进来是一条新预设，不动库里原有的那几条。
+    管理弹窗那颗「从文件导入」现在走下面那条 /import-text（他自己在文件框里挑一份），
+    这一条留给「登记的那份文件」这件事本身——第一次启动的播种用的就是它。路径不接前端给的：
+    那等于开一个「读本机任意文件」的口子（口径同上一版那条 /character-asset）。导进来是一条
+    新预设，不动库里原有的那几条。
     """
     return character_presets.import_default_file()
+
+
+@router.post("/character-presets/import-text")
+def import_character_preset_text(payload: PresetPickInput) -> dict:
+    """把挑中的那份 txt/md 导成一条预设。
+
+    内容是界面读好交上来的字节（base64），后端不开「按路径读文件」这个口子；编码怎么试、
+    名字怎么起、多大算不像一段提示词，全在 character_presets 那一侧。
+    """
+    return character_presets.import_picked_file(payload.name, payload.data)
 
 
 @router.patch("/character-presets/{preset_id}")

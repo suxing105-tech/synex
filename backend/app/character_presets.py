@@ -20,6 +20,7 @@
 """
 from __future__ import annotations
 
+import base64
 import logging
 import re
 from pathlib import Path
@@ -27,6 +28,7 @@ from pathlib import Path
 from fastapi import HTTPException
 
 from . import character_asset, db
+from .skill_packages import read_text_bytes
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +36,15 @@ MAX_NAME = 40
 # 一份人物设定的正常体量是一两千字。这一条只管「大到不像一段提示词」，不管模型读得完：
 # 真超长到装不下，出图那一次会当场报错，比在编辑框里少半篇好查（口径同 prompt_skills）。
 MAX_TEXT = 200_000
+
+# 「从文件导入」接哪些扩展名。前端 accept 写的是同一串（lib/character-presets.ts
+# 的 PRESET_IMPORT_ACCEPT），加一档要两处一起改。
+IMPORT_SUFFIXES = (".txt", ".md", ".markdown")
+# 一份设定文件的保险丝：直接沿用 character_asset 那个数，两处在防同一件事
+# （挑错了文件——日志、整本书），没必要各写一个值。
+MAX_IMPORT_BYTES = character_asset.MAX_ASSET_BYTES
+# 文件名收拾干净之后什么都不剩时起的名（不可能有内容叫「.txt」，但死按钮比兜底名难查）
+IMPORT_FALLBACK_NAME = "导入的预设"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS character_presets (
@@ -282,6 +293,24 @@ def set_default(preset_id: int | None) -> dict:
     return {"default_id": default_id(conn)}
 
 
+def _insert_imported(conn, name: str, body: str) -> dict:
+    """把「从文件导进来的一条」落库：source='file'、排在最后、清单空时它就是默认。
+
+    两条导入的路（登记的那份 / 他刚挑的那份）共用这一颗，免得其中一条悄悄少了 seeded
+    记号或默认值。长度上限在这儿过 clean_text，两条路因此共用同一套说法。
+    """
+    sort = conn.execute("SELECT COALESCE(MAX(sort),0)+10 FROM character_presets").fetchone()[0]
+    with db.transaction() as tx:
+        created = tx.execute(
+            "INSERT INTO character_presets(name,text,sort,source) VALUES(?,?,?,'file')",
+            (name, clean_text(body), sort),
+        ).lastrowid
+    _mark_seeded(conn)
+    if default_id(conn) is None:
+        set_default(int(created))
+    return get_preset(int(created))
+
+
 def _import_file(conn, path: str | Path | None) -> dict:
     """读那份 txt 成一条预设。名字取文件名，正文走 character_asset 那一套编码试探。
 
@@ -290,22 +319,16 @@ def _import_file(conn, path: str | Path | None) -> dict:
     """
     target, text = character_asset.load_character_asset(path)
     stem = (Path(target.name).stem.strip() or "角色资产")[:MAX_NAME]
-    name = _free_name(conn, stem)
-    body = clean_text(text)
-    sort = conn.execute("SELECT COALESCE(MAX(sort),0)+10 FROM character_presets").fetchone()[0]
-    with db.transaction() as tx:
-        created = tx.execute(
-            "INSERT INTO character_presets(name,text,sort,source) VALUES(?,?,?,'file')",
-            (name, body, sort),
-        ).lastrowid
-    _mark_seeded(conn)
-    if default_id(conn) is None:
-        set_default(int(created))
-    return get_preset(int(created))
+    return _insert_imported(conn, _free_name(conn, stem), text)
 
 
 def import_default_file() -> dict:
-    """管理弹窗上那颗「从文件重新导入」。路径不接前端给的：那等于开一个读本机任意文件的口子。"""
+    """重新导入登记在案的那份文件。路径不接前端给的：那等于开一个读本机任意文件的口子。
+
+    管理弹窗那颗钮已经不直接读这一份了（2026-12-28 苏醒：「从文件导入，能不能直接在本地找
+    txt 或 md 文件」→ 走 import_picked_file）。这条还留着是因为第一次启动的播种走的就是
+    同一颗 _import_file，接口和它一起留，别让「登记的那份文件」这件事只剩一半说法。
+    """
     conn = db.get_pool().main()
     try:
         item = _import_file(conn, None)
@@ -316,3 +339,55 @@ def import_default_file() -> dict:
     except OSError as exc:
         raise HTTPException(404, f"读不到角色资产文件：{file_path()}（{exc.strerror or exc}）") from exc
     return {"imported": item, "path": file_path()}
+
+
+def import_stem(value) -> str:
+    """从他挑的那个文件名里起预设名：只认最后一段，扩展名不在名单里就顶回去。
+
+    目录一概不信（那份文件在哪个盘跟我们无关，名字里带着路径也只取尾巴）。扩展名要在门口
+    拦一刀：文件选择框里「所有文件」那一档挡不住挑错文件的手。
+    """
+    raw = str(value or "").replace("\\", "/").split("/")[-1].strip()
+    if Path(raw).suffix.lower() not in IMPORT_SUFFIXES:
+        raise HTTPException(422, "只能导入 .txt 或 .md 文件")
+    return Path(raw).stem.strip() or IMPORT_FALLBACK_NAME
+
+
+def import_body(data) -> str:
+    """把界面读上来的 base64 解成正文。编码试探沿用 read_text_bytes 那三试。
+
+    为什么不让前端 file.text() 直接给一句字符串：记事本存的 .txt 可能是 GBK，而那一句
+    只认 UTF-8，一句下去就是一堆问号。utf-8-sig / gbk / big5 那三试在技能包那边早就有
+    测试钉着，这儿复用，不再造第二套（口径同 character_asset 的 docstring）。
+    """
+    packed = str(data or "").strip()
+    if packed.startswith("data:"):
+        # 有人是从 data URL 上撕下来的，前缀先去掉再说
+        packed = packed.split(",", 1)[-1]
+    try:
+        raw = base64.b64decode(packed, validate=True)
+    except ValueError as exc:
+        raise HTTPException(422, "文件内容没读对，重新挑一次文件") from exc
+    if not raw:
+        raise HTTPException(422, "这份文件是空的")
+    if len(raw) > MAX_IMPORT_BYTES:
+        raise HTTPException(
+            422, f"这份文件太大（{len(raw) // 1024} KB），不像是一段能填进提示词的设定"
+        )
+    body = character_asset.normalize_newlines(read_text_bytes(raw)).strip()
+    if not body:
+        raise HTTPException(422, "这份文件里没有文字")
+    return body
+
+
+def import_picked_file(filename, data) -> dict:
+    """他在文件选择框里挑的那份 txt/md → 一条新预设。
+
+    和 import_default_file 的分别只在「内容从哪儿来」：那一条读我们自己登记的路径，这一条
+    收界面读上来的字节。这里不收路径——那等于开一个读本机任意文件的口子（口径同 import-file
+    的注释），而文件选择框里他挑了哪一份，只有界面知道。
+    """
+    conn = db.get_pool().main()
+    stem = import_stem(filename)[:MAX_NAME]
+    item = _insert_imported(conn, _free_name(conn, stem), import_body(data))
+    return {"imported": item, "name": item["name"]}

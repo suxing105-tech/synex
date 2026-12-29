@@ -34,7 +34,7 @@ let db = {
   default_id: null as number | null,
   file_path: "",
 };
-/** 非空 = 那份登记在案的文件此刻读不出来，值就是要回给用户的那串路径。 */
+/** 非空 = 后端当场拒掉这一份文件，值就是回给用户的那句中文（照真源的 422 detail 写）。 */
 let failImport = "";
 /** 非空 = 建这一条时后端当场拒掉（模拟另一个窗口刚建了同名的一条）。 */
 let clashOnCreate = "";
@@ -87,18 +87,29 @@ function backend() {
       db.default_id = want === null ? nextDefault() : want;
       return { default_id: db.default_id };
     }
-    if (method === "POST " + LIST + "/import-file") {
-      if (failImport) fail(404, "读不到角色资产文件：" + failImport);
-      if (!db.file_path) fail(404, "后端还没说该导入哪份文件");
+    if (method === "POST " + LIST + "/import-text") {
+      // 照 app/character_presets.import_stem / import_body / _free_name 抄一遍：
+      // 交来的是文件名 + 内容 base64，路径不认，同名顺号，正文去空
+      const fileName = String(bodyOf(init).name ?? "");
+      const parts = fileName.replace(/\\/g, "/").split("/");
+      const base = parts[parts.length - 1] ?? "";
+      if (!/\.(txt|md|markdown)$/i.test(base)) fail(422, "只能导入 .txt 或 .md 文件");
+      if (failImport) fail(422, failImport);
+      const body = Buffer.from(String(bodyOf(init).data ?? ""), "base64")
+        .toString("utf8").replace(/\r\n?/g, "\n").trim();
+      if (!body) fail(422, "这份文件里没有文字");
+      let stem = base.replace(/\.[^.]*$/, "");
+      let name = stem;
+      for (let at = 2; db.items.some((item) => item.name === name); at += 1) name = stem + "（" + at + "）";
       const id = Math.max(0, ...db.items.map((item) => item.id)) + 1;
       const item: CharacterPreset = {
-        id, name: "人物参考图（正面）", text: "从文件读出来的那一段正文", ratio: "4:3", source: "file",
+        id, name, text: body, ratio: "4:3", source: "file",
         sort: Math.max(0, ...db.items.map((entry) => entry.sort)) + 10,
         created_at: "", updated_at: "",
       };
       db.items.push(item);
       if (db.default_id === null) db.default_id = id;
-      return { imported: { ...item }, path: db.file_path };
+      return { imported: { ...item }, name };
     }
     if (method.startsWith("PATCH " + LIST + "/") || method.startsWith("DELETE " + LIST + "/")) {
       const id = idOf(path);
@@ -152,6 +163,15 @@ async function ready() {
 const nameBox = (screen: any) => screen.getByLabelText("预设名字") as HTMLInputElement;
 const textBox = (screen: any) => screen.getByLabelText("预设正文") as HTMLTextAreaElement;
 const leadBox = (screen: any, label: string) => screen.getByRole("button", { name: label }) as HTMLButtonElement;
+const importBtn = (screen: any) => screen.getByRole("button", { name: "从文件导入" }) as HTMLButtonElement;
+const fileBox = (screen: any) => document.querySelector("input.cp-file") as HTMLInputElement;
+const txtFile = (name: string, text: string) => new File([text], name, { type: "text/plain" });
+/** 挑文件：把 File 塞进那颗隐藏框再触发 change，走的是他选完文件之后的同一条路。 */
+async function pickFiles(screen: any, files: File[]) {
+  const input = fileBox(screen);
+  Object.defineProperty(input, "files", { value: files, configurable: true });
+  await fireEvent.change(input);
+}
 
 beforeEach(() => {
   http.mockReset();
@@ -385,69 +405,142 @@ describe("删除要两步", () => {
 });
 
 describe("从文件导入", () => {
-  it("导入是新增一条并选中它；路径由后端登记，前端一个字都不传", async () => {
+  it("挑一份 txt：交上去的是文件名和内容 base64，路径一个字都不传", async () => {
     backend();
     const screen = await ready();
-    await fireEvent.click(screen.getByRole("button", { name: "从文件导入" }));
-    await vi.waitFor(() => expect(callsOf("POST " + LIST + "/import-file")).toHaveLength(1));
-    // 传路径等于开一个「读本机任意文件」的口子
-    expect(bodyOf(callsOf("POST " + LIST + "/import-file")[0][1])).toEqual({});
-    await screen.findByRole("option", { name: /人物参考图/ });
-    expect(nameBox(screen).value).toBe("人物参考图（正面）");
+    await pickFiles(screen, [txtFile("三宫格设定.txt", TEXT_A)]);
+    await vi.waitFor(() => expect(callsOf("POST " + LIST + "/import-text")).toHaveLength(1));
+    const sent = bodyOf(callsOf("POST " + LIST + "/import-text")[0][1]);
+    expect(sent.name).toBe("三宫格设定.txt");
+    // 编码不在前端猜：交的是这文件的原字节
+    expect(Buffer.from(sent.data, "base64").toString("utf8")).toBe(TEXT_A);
+    expect("path" in sent).toBe(false);
     expect(db.items).toHaveLength(3);
+    // 清单里本来就有一条叫「三宫格设定」：文件起的名不许覆盖他写过的那一条，顺号
+    expect(nameBox(screen).value).toBe("三宫格设定（2）");
     // 导入不动默认：他刚建好的那一条不该被一次导入抢走位置
     expect(db.default_id).toBe(1);
-    // 底部那句要告诉他读的是哪份文件，出问题不用猜
-    expect(screen.getByText(/从文件导入.*读的是这份/s)).toBeTruthy();
+    await vi.waitFor(() => expect(nameBox(screen).value).toBe("三宫格设定（2）"));
+    expect(screen.queryByRole("alert")).toBe(null);
   });
 
-  it("后端还没登记文件时那颗是灰的，标题说明为什么", async () => {
-    db = { ...db, file_path: "" };
+  it("一次挑几份就导几份：两份都进清单，选中最后那条，小条把两个名字都报出来", async () => {
     backend();
     const screen = await ready();
-    const btn = screen.getByRole("button", { name: "从文件导入" }) as HTMLButtonElement;
-    expect(btn.disabled).toBe(true);
-    expect(btn.title).toBe("后端还没说该导入哪份文件");
-    expect(screen.getByText(/后端还没配上要导入的文件/)).toBeTruthy();
-  });
-
-  it("导入的小条要报得出导进来的是哪一条（那句得等结果回来才算）", async () => {
-    backend();
-    const screen = await ready();
-    await fireEvent.click(screen.getByRole("button", { name: "从文件导入" }));
+    await pickFiles(screen, [txtFile("三视图.txt", TEXT_A), txtFile("纯背面.md", TEXT_B)]);
+    await vi.waitFor(() => expect(db.items).toHaveLength(4));
+    expect(nameBox(screen).value).toBe("纯背面（2）");
     await vi.waitFor(() => expect(
-      get(toasts).some((item) => item.message.includes("已导入「人物参考图（正面）」")),
+      get(toasts).some((item) => item.message === "已导入「三视图」「纯背面（2）」"),
     ).toBe(true));
   });
 
-  it("一次请求还没回来时再点不动：连点两下不许建出两条", async () => {
+  it("文件框只认 txt / md，而且允许一次挑多份", async () => {
     backend();
     const screen = await ready();
-    // 把导入那一趟挂住不结：busy 没立起来的话，第二下会又发一次、库里多出两条
+    const input = fileBox(screen);
+    expect(input.accept).toBe(".txt,.md,.markdown");
+    expect(input.multiple).toBe(true);
+    // 系统对话框只能由那颗钮开：这颗框自己没长在任何地方，点它是那颗钮的事
+    expect(input.type).toBe("file");
+    const opened = vi.spyOn(input, "click").mockImplementation(() => {});
+    await fireEvent.click(importBtn(screen));
+    expect(opened).toHaveBeenCalledTimes(1);
+    opened.mockRestore();
+  });
+
+  it("挑错了文件（.docx）：一句话在弹窗里，一趟请求都不发", async () => {
+    backend();
+    const screen = await ready();
+    await pickFiles(screen, [txtFile("设定.docx", "随便什么内容")]);
+    await screen.findByRole("alert");
+    expect(screen.getByRole("alert").textContent).toContain("只能导入 .txt 或 .md 文件");
+    expect(screen.getByRole("alert").textContent).toContain("设定.docx");
+    expect(callsOf("POST " + LIST + "/import-text")).toHaveLength(0);
+    expect(db.items).toHaveLength(2);
+  });
+
+  it("后端拒掉这一份时错话落在弹窗里、点名是哪一份，清单不许多出半条", async () => {
+    backend();
+    failImport = "这份文件里没有文字";
+    const screen = await ready();
+    await pickFiles(screen, [txtFile("空的.txt", "   ")]);
+    await screen.findByRole("alert");
+    expect(screen.getByRole("alert").textContent).toContain("这份文件里没有文字");
+    expect(screen.getByRole("alert").textContent).toContain("空的.txt");
+    expect(db.items).toHaveLength(2);
+  });
+
+  it("一次挑五份里坏一份：好的照样进库，只报第一个问题", async () => {
+    backend();
+    const screen = await ready();
+    await pickFiles(screen, [
+      txtFile("能导.txt", TEXT_A),
+      txtFile("坏掉的.docx", "不算"),
+      txtFile("也能导.md", TEXT_B),
+    ]);
+    await vi.waitFor(() => expect(db.items).toHaveLength(4));
+    await screen.findByRole("alert");
+    expect(screen.getByRole("alert").textContent).toContain("坏掉的.docx");
+    expect(get(toasts).some((item) => item.message === "已导入「能导」「也能导」")).toBe(true);
+  });
+
+  it("后端登记的那份文件不在了也照样能导：这颗钮不再靠它才亮着", async () => {
+    // 换一台机器没有 F 盘那份文件（上一版这里那颗是灰的），现在挑本机任意 txt 就能建库
+    db = { ...db, file_path: "" };
+    backend();
+    const screen = await ready();
+    const btn = importBtn(screen);
+    expect(btn.disabled).toBe(false);
+    await pickFiles(screen, [txtFile("我自己写的.txt", "第一份设定")]);
+    await vi.waitFor(() => expect(db.items).toHaveLength(3));
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+  });
+
+  it("同一份文件连着挑两次要有反应：交完就清空文件框", async () => {
+    backend();
+    const screen = await ready();
+    await pickFiles(screen, [txtFile("三视图.txt", TEXT_A)]);
+    await vi.waitFor(() => expect(callsOf("POST " + LIST + "/import-text")).toHaveLength(1));
+    expect(fileBox(screen).value).toBe("");
+    await pickFiles(screen, [txtFile("三视图.txt", TEXT_A)]);
+    await vi.waitFor(() => expect(callsOf("POST " + LIST + "/import-text")).toHaveLength(2));
+    // 同名不覆盖：库里那条顺成了「（2）」
+    expect(db.items.map((item) => item.name)).toContain("三视图（2）");
+  });
+
+  it("上一份还没交完时再点那颗钮不开第二屏", async () => {
+    backend();
+    const screen = await ready();
     const hang = http.getMockImplementation()!;
     let settle: (value: unknown) => void = () => {};
     http.mockImplementation((path: string, init?: RequestInit) => {
       const key = (init?.method ?? "GET") + " " + path;
-      if (key === "POST " + LIST + "/import-file") {
+      if (key === "POST " + LIST + "/import-text") {
         return new Promise((resolve) => (settle = resolve));
       }
       return hang(path, init);
     });
-    const btn = screen.getByRole("button", { name: "从文件导入" });
-    await fireEvent.click(btn);
-    await fireEvent.click(btn);
-    expect(callsOf("POST " + LIST + "/import-file")).toHaveLength(1);
-    settle({ imported: { id: 9, name: "挂住之后回来的", text: "正文", source: "file", sort: 90, created_at: "", updated_at: "" }, path: "F:/x.txt" });
+    await pickFiles(screen, [txtFile("挂住的.txt", "正文")]);
+    await vi.waitFor(() => expect(callsOf("POST " + LIST + "/import-text")).toHaveLength(1));
+    // 第二下连系统对话框都不该开：busy 没立起来的话库里会多出两条一样的
+    const input = fileBox(screen);
+    const clicked = vi.spyOn(input, "click").mockImplementation(() => {});
+    await fireEvent.click(importBtn(screen));
+    expect(clicked).not.toHaveBeenCalled();
+    expect(callsOf("POST " + LIST + "/import-text")).toHaveLength(1);
+    settle({ imported: { id: 9, name: "挂住之后回来的", text: "正文", ratio: "4:3", source: "file", sort: 90, created_at: "", updated_at: "" }, name: "挂住之后回来的" });
     await vi.waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(3));
+    clicked.mockRestore();
   });
-  it("文件读不到时错话落在弹窗里，清单不许多出半条", async () => {
+
+  it("底部那句说的是「导入是新增一条」，不再报一个读不到的固定路径", async () => {
     backend();
-    failImport = "F:/常用/被挪走了.txt";
     const screen = await ready();
-    await fireEvent.click(screen.getByRole("button", { name: "从文件导入" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("读不到角色资产文件");
-    expect(db.items).toHaveLength(2);
-    expect(screen.getAllByRole("option")).toHaveLength(2);
+    const foot = (await screen.findByText(/导入是新增一条/)).textContent ?? "";
+    expect(foot).toContain("路径不交");
+    // 登记的那份文件还是提一句：清单上打了「导入」那条是从它来的
+    expect(foot).toContain("人物参考图（正面）.txt");
   });
 });
 

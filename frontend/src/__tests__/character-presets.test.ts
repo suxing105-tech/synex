@@ -21,12 +21,16 @@ const {
   characterPresetsApi,
   choosePresetAsDefault,
   loadCharacterPresets,
+  bytesToBase64,
+  presetFileError,
+  presetFilePayload,
   presetNameError,
   presetRatioLabel,
   presetRatioOf,
   presetSizeLabel,
   presetTextError,
   presetToInsert,
+  PRESET_IMPORT_ACCEPT,
   PRESET_NAME_MAX,
   PRESET_RATIO_CHOICES,
   PRESET_RATIO_FALLBACK,
@@ -60,7 +64,7 @@ describe("接口怎么拼", () => {
     await characterPresetsApi.update(7, { text: "改过的正文" });
     await characterPresetsApi.remove(7);
     await characterPresetsApi.setDefault(null);
-    await characterPresetsApi.importFile();
+    await characterPresetsApi.importPicked({ name: "甲.txt", data: "5Lit5paH" });
     expect(http.mock.calls.map((call) => [String(call[0]), (call[1] as RequestInit | undefined)?.method]))
       .toEqual([
         [LIST, undefined],
@@ -68,7 +72,7 @@ describe("接口怎么拼", () => {
         [LIST + "/7", "PATCH"],
         [LIST + "/7", "DELETE"],
         [LIST + "/default", "PUT"],
-        [LIST + "/import-file", "POST"],
+        [LIST + "/import-text", "POST"],
       ]);
   });
 
@@ -78,9 +82,9 @@ describe("接口怎么拼", () => {
     expect(bodyOf(http.mock.calls[0][1])).toEqual({ text: "只改正文" });
     await characterPresetsApi.setDefault(9);
     expect(bodyOf(http.mock.calls[1][1])).toEqual({ preset_id: 9 });
-    // 导文件没有参数：路径由后端登记，前端传不了，也不该传
-    await characterPresetsApi.importFile();
-    expect(bodyOf(http.mock.calls[2][1])).toEqual({});
+    // 导文件交的是「文件名 + 内容 base64」，没有路径这一项
+    await characterPresetsApi.importPicked({ name: "甲.txt", data: "5Lit5paH" });
+    expect(bodyOf(http.mock.calls[2][1])).toEqual({ name: "甲.txt", data: "5Lit5paH" });
   });
 
   it("名字上限与后端同一颗数，两边不各定一颗", () => {
@@ -255,5 +259,42 @@ describe("一条预设绑的出图比例", () => {
     expect(PRESET_RATIO_CHOICES).toContain(PRESET_RATIO_FALLBACK);
     expect(PRESET_RATIO_CHOICES.filter((r) => Number(r.split(":")[0]) < Number(r.split(":")[1])))
       .toEqual(expect.arrayContaining(["3:4", "2:3", "9:16"]));
+  });
+});
+
+describe("从文件框里挑来的那份文件", () => {
+  it("文件框只认后端肯接的那几类扩展名", () => {
+    // 两处一份名单：后端 character_presets.IMPORT_SUFFIXES，前端这一颗
+    expect(PRESET_IMPORT_ACCEPT).toBe(".txt,.md,.markdown");
+    expect(presetFileError("人物设定.txt")).toBe("");
+    expect(presetFileError("三视图.MD")).toBe("");
+    expect(presetFileError("SKILL.markdown")).toBe("");
+  });
+
+  it("挑错了文件要说人话：.docx 和不带扩展名的都不接", () => {
+    expect(presetFileError("人物设定.docx")).toContain("只能导入 .txt 或 .md 文件");
+    expect(presetFileError("没有扩展名")).toContain("只能导入 .txt 或 .md 文件");
+  });
+
+  it("中文正文按字节交，一个字符都不在这里解", async () => {
+    const file = new File(["以输入的参考图为唯一人物身份"], "人物设定.txt", { type: "text/plain" });
+    const sent = await presetFilePayload(file);
+    expect(sent.name).toBe("人物设定.txt");
+    expect(Buffer.from(sent.data, "base64").toString("utf8")).toBe("以输入的参考图为唯一人物身份");
+    // 记事本「另存为 ANSI」那份是 GBK：0xD6 0xD0 是 GBK 的「中」，UTF-8 解不开这两个字节。
+    // 这一条钉的是「连看一眼都不看，原样带过去」——判编码是后端 read_text_bytes 那三试的事
+    const gbkZhong = new Uint8Array([0xd6, 0xd0]);
+    expect(bytesToBase64(gbkZhong)).toBe(Buffer.from(gbkZhong).toString("base64"));
+  });
+
+  it("一份长文件分块转 base64，边界上不许多出一个字符", () => {
+    // 4095 = 内部那块 chunk（3 的倍数：不然每块末尾都带补位，拼起来的串解到第一个补位就停）。
+    // 这几档是踩出来的：4096 / 4097 那一档以前实打实少一个字节
+    for (const size of [0, 1, 2, 3, 4, 4094, 4095, 4096, 4097, 8191, 12000]) {
+      const raw = new Uint8Array(Array.from({ length: size }, (unused, at) => at % 251));
+      const back = Buffer.from(bytesToBase64(raw), "base64");
+      expect(back.length).toBe(size);
+      expect([...back]).toEqual([...raw]);
+    }
   });
 });

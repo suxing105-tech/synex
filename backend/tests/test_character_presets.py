@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+import base64
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -377,3 +379,152 @@ def test_an_old_database_gains_the_column_without_losing_its_rows(tmp_path):
     # 同一趟也要把老库缺的 seeded 补上，不然第一次打开又会替他导一条
     settings = {row["name"] for row in conn.execute("PRAGMA table_info(character_preset_settings)")}
     assert {"seeded", "default_preset"} <= settings
+
+
+# ---------- 从文件选择框里挑一份 txt / md（2026-12-28 苏醒：「从文件导入，能直接可以在
+# 本地找 txt 文件或者 md 文件吗」）。交上来的是文件名 + 内容 base64，永远不是路径。
+
+
+def _pick(client, name: str = "三宫格设定.txt", raw: bytes | None = None):
+    body = ASSET_TEXT.encode() if raw is None else raw
+    return client.post(
+        "/api/clone/character-presets/import-text",
+        json={"name": name, "data": base64.b64encode(body).decode("ascii")},
+    )
+
+
+def test_a_picked_txt_becomes_a_new_preset(preset_client):
+    res = _pick(preset_client)
+    assert res.status_code == 200
+    item = res.json()["imported"]
+    # 名字来自文件名，扩展名不进名字
+    assert item["name"] == "三宫格设定"
+    assert item["source"] == "file"
+    # 绑的比例走列默认，与他从登记那份导进来的同一个数
+    assert item["ratio"] == "4:3"
+    assert item["text"] == ASSET_TEXT
+    assert "\r" not in item["text"]
+    # 清单本来空着，导进来的第一条就是默认：那颗钮不该点下去没东西可填
+    body = preset_client.get("/api/clone/character-presets").json()
+    assert body["default_id"] == item["id"]
+
+
+def test_a_picked_file_adds_one_row_and_does_not_steal_the_default(preset_client):
+    """导入是新增一条：库里已有的那条和「哪一条是默认」都不该被它动到（口径同 import-file）。"""
+    old = preset_client.post("/api/clone/character-presets", json={"name": "甲", "text": "一"}).json()
+    assert _pick(preset_client, name="乙.md", raw="乙的正文".encode()).status_code == 200
+    body = preset_client.get("/api/clone/character-presets").json()
+    assert [item["name"] for item in body["items"]] == ["甲", "乙"]
+    assert body["default_id"] == old["id"]
+
+
+def test_a_gbk_file_does_not_come_back_as_question_marks(preset_client):
+    """记事本「另存为 ANSI」那份要能用：编码那三试只在 read_text_bytes 一处，
+    而前端的 file.text() 只认 UTF-8，GBK 的一句下去就是一堆问号。
+    """
+    res = _pick(preset_client, raw=ASSET_TEXT.encode("gbk"))
+    assert res.json()["imported"]["text"] == ASSET_TEXT
+
+
+def test_a_byte_order_mark_does_not_leak_into_the_body(preset_client):
+    res = _pick(preset_client, raw=ASSET_TEXT.encode("utf-8-sig"))
+    assert not res.json()["imported"]["text"].startswith("\ufeff")
+
+
+def test_crlf_on_disk_lands_as_lf_in_the_preset(preset_client):
+    res = _pick(preset_client, raw="第一段\r\n\r\n第二段".encode())
+    assert res.json()["imported"]["text"] == "第一段\n\n第二段"
+
+
+def test_only_the_last_part_of_the_name_is_used(preset_client):
+    """名字里带着整条路径也只取尾巴：后端不照路径去读任何东西。"""
+    res = _pick(preset_client, name="C:\\Users\\me\\Desktop\\纯背面.md", raw="背面".encode())
+    assert res.json()["imported"]["name"] == "纯背面"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param("设定.docx", id="Word 文档"),
+        pytest.param("设定", id="没有扩展名"),
+        pytest.param("设定.json", id="工作流 JSON"),
+    ],
+)
+def test_a_file_we_do_not_read_is_refused_in_chinese(preset_client, name):
+    """文件框里「所有文件」那一档挡不住挑错的手，这一刀在门口补，而且要说人话。"""
+    res = _pick(preset_client, name=name)
+    assert res.status_code == 422
+    assert ".txt" in res.json()["detail"]
+    assert preset_client.get("/api/clone/character-presets").json()["items"] == []
+
+
+def test_a_data_url_prefix_is_accepted(preset_client):
+    """这一串常常是从 data URL 上撕下来的：前缀去掉就行，不值得为它多一个接口。"""
+    res = preset_client.post(
+        "/api/clone/character-presets/import-text",
+        json={"name": "甲.txt",
+              "data": "data:text/plain;base64," + base64.b64encode("正文".encode()).decode("ascii")},
+    )
+    assert res.json()["imported"]["text"] == "正文"
+
+
+@pytest.mark.parametrize(
+    "data,needle",
+    [
+        pytest.param("这不是 base64", "文件内容没读对", id="根本不是 base64"),
+        pytest.param("", "这份文件是空的", id="空文件"),
+        pytest.param(base64.b64encode("\n\n  ".encode()).decode("ascii"), "没有文字", id="只有空行"),
+    ],
+)
+def test_a_file_with_nothing_to_import_says_so(preset_client, data, needle):
+    res = preset_client.post(
+        "/api/clone/character-presets/import-text", json={"name": "甲.txt", "data": data})
+    assert res.status_code == 422
+    assert needle in res.json()["detail"]
+    assert preset_client.get("/api/clone/character-presets").json()["items"] == []
+
+
+def test_a_file_bigger_than_a_prompt_is_refused(preset_client, monkeypatch):
+    """真机那根 2MB 保险丝不动，用 monkeypatch 把数压小：测同一句中文，不测内存。"""
+    monkeypatch.setattr(character_presets, "MAX_IMPORT_BYTES", 16)
+    res = _pick(preset_client, raw=("很长的一段" * 20).encode())
+    assert res.status_code == 422
+    assert "太大" in res.json()["detail"]
+
+
+def test_a_text_too_long_still_says_the_preset_limit(preset_client, monkeypatch):
+    """两条导入共用 clean_text 那一句说法，不各写一遍「太长了」。"""
+    monkeypatch.setattr(character_presets, "MAX_TEXT", 20)
+    res = _pick(preset_client, raw=("这一段的正文长得超出上限了" * 4).encode())
+    assert res.status_code == 422
+    assert "预设正文最长" in res.json()["detail"]
+
+
+def test_a_picked_file_gets_a_free_name_and_a_short_one(preset_client):
+    """同名顺到「（2）」、超长名截到上限：文件起的名不该覆盖他亲手写过的那一条。"""
+    first = _pick(preset_client, name="三宫格设定.txt").json()["imported"]["name"]
+    second = _pick(preset_client, name="三宫格设定.txt").json()["imported"]["name"]
+    assert (first, second) == ("三宫格设定", "三宫格设定（2）")
+    long_name = ("很长的一段文件名" * 8)[: character_presets.MAX_NAME + 20]
+    third = _pick(preset_client, name=long_name + ".txt", raw="正文".encode()).json()["imported"]["name"]
+    assert len(third) == character_presets.MAX_NAME
+
+
+def test_picking_a_file_ends_the_first_boot_seed(preset_client, tmp_path, monkeypatch):
+    """他自己挑过文件之后，第一次启动那趟替他导的默认文件就不该再冒出来。"""
+    _point_at(monkeypatch, _asset_file(tmp_path))
+    created = _pick(preset_client, name="我自己挑的.txt", raw="我自己写的".encode()).json()["imported"]
+    preset_client.delete("/api/clone/character-presets/" + str(created["id"]))
+    assert preset_client.get("/api/clone/character-presets").json()["items"] == []
+
+
+def test_a_path_in_the_payload_is_never_read(preset_client, tmp_path):
+    """接口不许开「按路径读文件」这个口子：一份真文件的路径原样递过去也当没看见。"""
+    secret = tmp_path / "不该被读到.txt"
+    secret.write_text("这份文件后端不该读", encoding="utf-8")
+    res = preset_client.post(
+        "/api/clone/character-presets/import-text",
+        json={"name": "甲.txt", "data": base64.b64encode("我自己交的正文".encode()).decode("ascii"),
+              "path": str(secret)},
+    )
+    assert res.json()["imported"]["text"] == "我自己交的正文"

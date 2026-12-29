@@ -16,6 +16,18 @@ import { http } from "./api";
 export const PRESET_NAME_MAX = 40;
 
 /**
+ * 「从文件导入」接哪些文件（2026-12-28 苏醒：「从文件导入，能直接可以在本地找 txt 文件
+ * 或者 md 文件吗」）。后端 character_presets.IMPORT_SUFFIXES 是同一份名单，加一档两处一起改。
+ *
+ * 为什么前端也要拦一道：拦在这里是按扩展名判断，挑错了当场就一句话；等交上去才被打回，
+ * 等于先把两 MB 传一趟再告诉他「这不是 txt」。
+ */
+export const PRESET_IMPORT_SUFFIXES = [".txt", ".md", ".markdown"];
+
+/** 文件选择框的 accept 值：系统对话框里默认只看得到这几类（他还是能切「所有文件」，那一刀后端补）。 */
+export const PRESET_IMPORT_ACCEPT = PRESET_IMPORT_SUFFIXES.join(",");
+
+/**
  * 「不绑定」这一档的值：挑这条预设时根本不碰出图比例那一格。
  *
  * 为什么要有这一档（2026-12-28 苏醒：「按钮下拉可以选不同比例绑定」）：比例一旦由预设代发，
@@ -84,11 +96,18 @@ export const characterPresetsApi = {
       "/api/clone/character-presets/default",
       json("PUT", { preset_id: presetId }),
     ),
-  /** 把登记的那份 txt 重新导成一条新预设。路径不从这里给：那字段一开口就是读任意文件的口子 */
-  importFile: () =>
-    http<{ imported: CharacterPreset; path: string }>(
-      "/api/clone/character-presets/import-file",
-      json("POST", {}),
+  /**
+   * 他在文件选择框里挑的那一份 → 一条新预设。交上去的是文件名 + 内容 base64。
+   *
+   * 两件事刻意不做：① 不交路径——接口一开口收路径就是「读本机任意文件」的口子（口径同后端
+   * import-file 那段注释），而文件框里挑了哪一份只有界面知道；② 不在这里解编码——记事本
+   * 「另存为 ANSI」那份是 GBK，前端 file.text() 只认 UTF-8，一句下去就是一堆问号，
+   * utf-8-sig / gbk / big5 那三试在后端只有一处（skill_packages.read_text_bytes）。
+   */
+  importPicked: (payload: { name: string; data: string }) =>
+    http<{ imported: CharacterPreset; name: string }>(
+      "/api/clone/character-presets/import-text",
+      json("POST", payload),
     ),
 };
 
@@ -223,3 +242,33 @@ export function presetSizeLabel(text: string): string {
   return (Math.round(length / 100) / 10).toFixed(1) + "k 字";
 }
 
+/**
+ * base64 每次喂多少字节。两个约束叠在一起：
+ * - 一次 String.fromCharCode 铺几万个参数会把调用栈撑爆，所以不能整份一次过；
+ * - 必须是 3 的倍数——不是的话每一块末尾都带一个 "=" 补位，拼起来的串 Node/浏览器解到
+ *   第一个补位就停了。4097 字节的文件在 4096 那一档实测少一截，就是这么丢的。
+ */
+const BASE64_CHUNK = 4095;
+
+/** 字节 → base64 字符串。分块走，一份两千字的中文设定也要走同一条路。 */
+export function bytesToBase64(bytes: Uint8Array): string {
+  const parts: string[] = [];
+  for (let at = 0; at < bytes.length; at += BASE64_CHUNK) {
+    const slice = bytes.subarray(at, at + BASE64_CHUNK);
+    parts.push(btoa(String.fromCharCode.apply(null, slice as unknown as number[])));
+  }
+  return parts.join("");
+}
+
+/** 文件选择框的扩展名预检。返回空串＝可以交上去。 */
+export function presetFileError(name: string): string {
+  const lower = String(name ?? "").toLowerCase();
+  return PRESET_IMPORT_SUFFIXES.some((suffix) => lower.endsWith(suffix))
+    ? ""
+    : "只能导入 .txt 或 .md 文件";
+}
+
+/** 一份文件 → 接口要的那两样。内容只按字节交，一个字都不在这里解。 */
+export async function presetFilePayload(file: File): Promise<{ name: string; data: string }> {
+  return { name: file.name, data: bytesToBase64(new Uint8Array(await file.arrayBuffer())) };
+}

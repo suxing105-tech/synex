@@ -17,12 +17,15 @@
   import { pushToast } from "../lib/toast";
   import Icon from "./Icon.svelte";
   import {
+    PRESET_IMPORT_ACCEPT,
     characterPresetDefaultId,
     characterPresetFilePath,
     characterPresets,
     characterPresetsApi,
     choosePresetAsDefault,
     loadCharacterPresets,
+    presetFileError,
+    presetFilePayload,
     presetNameError,
     presetRatioLabel,
     presetRatioOf,
@@ -53,6 +56,8 @@
   let ratioMenu = $state(false);
   let bindEl: HTMLDivElement = $state()!;
   let busy = $state(false);
+  /** 「从文件导入」那颗后面挂着的隐藏文件框：外观归那颗钮，这个只负责开系统对话框。 */
+  let fileEl = $state<HTMLInputElement | null>(null);
   let error = $state("");
   let confirmDelete = $state(false);
 
@@ -248,18 +253,53 @@
     }, "已删除「" + label + "」");
   }
 
-  async function importFile() {
-    // 名字要等请求回来才有：把「已导入「+名字+」」直接写在 run 的传参上，等于在发请求
-    // 之前就去读那个还没到的返回值——ReferenceError 一抛，这颗钮按下去半点反应都没有。
-    let label = "";
-    await run(async () => {
-      const res = await characterPresetsApi.importFile();
-      characterPresets.update((list) => [...list, res.imported]);
-      drafting = false;
-      selectedId = res.imported.id;
-      fill(res.imported);
-      label = res.imported.name;
-    }, () => "已导入「" + label + "」");
+  /** 点开系统文件框。忙的时候不许再开一屏：上一趟还没交完，第二下的结果会插在中间。 */
+  function pickFiles() {
+    if (busy) return;
+    void fileEl?.click();
+  }
+
+  /**
+   * 他挑的那几份 txt / md → 一条一条导进来（2026-12-28 苏醒：「从文件导入，能直接可以在
+   * 本地找 txt 文件或者 md 文件吗」）。一次挑几份就导几份——F 盘那一叠设定文件是一次挑完
+   * 还是分五次点，差的是他五次的手。
+   *
+   * 一份坏了不中断剩下的：五份里第三份是空文件，那是一句「第三份没内容」，不该把后面两份
+   * 也扣住。只报第一个问题，第五句同样的错叠在一行里读不成话。
+   */
+  async function onPick(event: Event) {
+    const input = event.target as HTMLInputElement;
+    // 先清框：同一份文件连着挑两次，值没变就不会再触发 change，第二下看着像没反应
+    const files = [...(input.files ?? [])];
+    input.value = "";
+    if (!files.length || busy) return;
+    busy = true;
+    error = "";
+    const names: string[] = [];
+    let failed = "";
+    for (const file of files) {
+      const bad = presetFileError(file.name);
+      if (bad) {
+        failed = failed || file.name + "：" + bad;
+        continue;
+      }
+      try {
+        const res = await characterPresetsApi.importPicked(await presetFilePayload(file));
+        characterPresets.update((list) => [...list, res.imported]);
+        drafting = false;
+        selectedId = res.imported.id;
+        fill(res.imported);
+        names.push(res.imported.name);
+      } catch (e) {
+        failed = failed || file.name + "：" + errorMessage(e);
+      }
+    }
+    busy = false;
+    if (names.length) {
+      pushToast("已导入" + names.map((label) => "「" + label + "」").join(""), { kind: "success" });
+    }
+    // 错话挂在弹窗里那一行，不挤进小条：小条几秒就走，而他得知道是哪一份没导进来
+    error = failed;
   }
 </script>
 
@@ -279,8 +319,10 @@
         <div class="cp-side">
           <div class="cp-side-actions">
             <button class="cp-btn is-lead" disabled={busy} onclick={startDraft}><Icon name="plus" size={12} />新建预设</button>
-            <button class="cp-btn" disabled={busy || !$characterPresetFilePath} title={$characterPresetFilePath || "后端还没说该导入哪份文件"}
-              onclick={() => void importFile()}><Icon name="folder" size={12} />从文件导入</button>
+            <button class="cp-btn" disabled={busy} title="挑本机任意 txt / md，导成一条新预设（可以一次挑几份）"
+              onclick={pickFiles}><Icon name="folder" size={12} />从文件导入</button>
+            <input bind:this={fileEl} class="cp-file" type="file" accept={PRESET_IMPORT_ACCEPT} multiple
+              aria-label="选择要导入的 txt 或 md 文件" onchange={(e) => void onPick(e)} />
           </div>
           <div class="cp-list" role="listbox" aria-label="预设清单">
             {#each items as item (item.id)}
@@ -294,7 +336,7 @@
                 </span>
               </button>
             {:else}
-              <p class="cp-hint">还没有预设。新建一条，或者从原来那份 txt 导进来。</p>
+              <p class="cp-hint">还没有预设。新建一条，或者从本机挑一份 txt / md 导进来。</p>
             {/each}
           </div>
         </div>
@@ -358,10 +400,9 @@
             </div>
 
             <p class="cp-foot">
+              导入是新增一条，不盖掉已有的；挑中的那份只有名字和正文会进库，路径不交。
               {#if $characterPresetFilePath}
-                「从文件导入」读的是这份：{$characterPresetFilePath}。导入是新增一条，不盖掉已有的。
-              {:else}
-                后端还没配上要导入的文件；在这里新建一条也一样能用。
+                清单上打了「导入」的那条来自：{$characterPresetFilePath}。
               {/if}
             </p>
           {:else}
@@ -443,6 +484,7 @@
   .cp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
   /* 右边那组靠 margin-left:auto 收过去，而不是给整行加 space-between：窄屏换行时两组各自成排，
      中间不会裂开一道空档。 */
+  .cp-file { display: none; }
   .cp-actions-main { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); margin-left: auto; }
   .cp-bind { position: relative; }
   /* 浮层用 absolute 不用 fixed：外面那层遮罩带 backdrop-filter，fixed 的后代以它为包含块，

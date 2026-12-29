@@ -2,7 +2,7 @@
   import { backendUrl } from "../lib/backend-url";
   /**
    * 右侧工作台：吸附的素材身份与操作区，下方展示提示词、参数与队列。
-   * 提示词优先；参数按需展开，避免整栏过长。
+   * 提示词优先；原始提示词与完整参数默认就是打开的，收起才是用户的手动选择。
    */
 
   import { get } from "svelte/store";
@@ -171,7 +171,9 @@ import VideoPromptPanel from "./VideoPromptPanel.svelte";
   let { active = true }: Props = $props();
 
   let detailScrollEl: HTMLDivElement | null = $state(null);
-  let paramsOpen = $state(false);
+  // 完整参数默认摊开（2026-12-29 苏醒：右栏的原始提示词和生成参数默认要就是打开的）。
+  // 收起只是用户在当前这张图上的临时选择，换一张回到默认打开，不继承上一张的收起。
+  let paramsOpen = $state(true);
   let workflowOpen = $state(false);
   let lastDetailId: number | null = null;
   $effect(() => {
@@ -182,7 +184,7 @@ import VideoPromptPanel from "./VideoPromptPanel.svelte";
     }
     if (id !== lastDetailId) {
       lastDetailId = id;
-      paramsOpen = false;
+      paramsOpen = true;
       workflowOpen = false;
       menuOpen = false;
       void tick().then(() => detailScrollEl?.scrollTo({ top: 0 }));
@@ -472,7 +474,7 @@ import VideoPromptPanel from "./VideoPromptPanel.svelte";
           {#key d.id}
           <div class="prompt-stack">
             {#if d.positive_prompt}
-              <PromptCard title="原始提示词" text={d.positive_prompt} copyLabel="工作流提示词"
+              <PromptCard title="原始提示词" text={d.positive_prompt} copyLabel="工作流提示词" initiallyExpanded
                 onCopy={(ok) => notify(ok ? "已复制 工作流提示词" : "复制失败", ok ? "success" : "error")} />
             {/if}
             {#if d.negative_prompt}
@@ -602,7 +604,12 @@ import VideoPromptPanel from "./VideoPromptPanel.svelte";
     border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor;
     transform:rotate(-45deg); transition:transform .15s ease;
   }
-  .workbench-disclosure[open] > summary::before { color:var(--text-3); }
+  /* 打开时箭头要转成朝下：原先 [open] 只换了颜色，transform 一直停在朝右的折叠态，
+     默认打开之后那颗记号会一直骗人说这块还没展开。 */
+  .workbench-disclosure[open] > summary::before {
+    color:var(--text-3);
+    transform:rotate(45deg);
+  }
   .workbench-disclosure summary span { color:var(--text-3); font-family:var(--font-mono); }
   .disclosure-content { padding-top:var(--sp-2); }
   .workflow-download-slot { margin-top:var(--sp-3); }

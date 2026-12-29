@@ -171,7 +171,7 @@ import VideoPromptPanel from "./VideoPromptPanel.svelte";
   let { active = true }: Props = $props();
 
   let detailScrollEl: HTMLDivElement | null = $state(null);
-  // 完整参数默认摊开（2026-12-29 苏醒：右栏的原始提示词和生成参数默认要就是打开的）。
+  // 完整参数默认摊开（2026-12-28 苏醒：右栏的原始提示词和生成参数默认要就是打开的）。
   // 收起只是用户在当前这张图上的临时选择，换一张回到默认打开，不继承上一张的收起。
   let paramsOpen = $state(true);
   let workflowOpen = $state(false);

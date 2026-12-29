@@ -449,3 +449,29 @@ describe("非黑非白的 rgb() 字面量只许压在图片上", () => {
   });
 
 });
+
+describe("原生控件跟着两身翻面", () => {
+  // color-scheme 是「浏览器自己画的那几块」(勾选、选色、滚动条、原生下拉) 唯一的开关。
+  // 全站有 <input type="color"> 和 <input type="checkbox">（就在外观设置页里），
+  // 少声明一侧，那一侧的原生控件会停在系统默认色上：深色里留一块白、浅色里留一块黑。
+  // 两道闸分开钉，因为浅色身那一整块颜色是生成物，被脚本重写掉是不会报错的。
+  const BEGIN = "/* APPEARANCE-LIGHT-PALETTE:BEGIN */";
+  const END = "/* APPEARANCE-LIGHT-PALETTE:END */";
+
+  it("深色身声明 dark，浅色身声明 light", () => {
+    const rootDark = appCss.slice(appCss.indexOf(":root {"), appCss.indexOf("}", appCss.indexOf(":root {")));
+    expect(/color-scheme:\s*dark;/.test(rootDark), ":root 里没有 color-scheme: dark").toBe(true);
+    expect(appCss.match(/color-scheme:\s*light;/g) || []).toHaveLength(1);
+  });
+
+  it("浅色那一条写在生成块之外，重跑生成脚本抹不掉它", () => {
+    const begin = appCss.indexOf(BEGIN);
+    const end = appCss.indexOf(END);
+    expect(begin).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(begin);
+    const generated = appCss.slice(begin, end + END.length);
+    expect(/color-scheme/.test(generated), "color-scheme 被写进生成块里了，下次生成就没了").toBe(false);
+    const lightBlock = appCss.slice(end, appCss.indexOf("\n}", end));
+    expect(/color-scheme:\s*light;/.test(lightBlock), "浅色身那一块里找不到 color-scheme: light").toBe(true);
+  });
+});

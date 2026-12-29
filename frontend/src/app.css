@@ -297,6 +297,11 @@
   --shade-1: rgb(0 0 0 / 35%);
   --shade-2: rgb(0 0 0 / 50%);
 /* APPEARANCE-LIGHT-PALETTE:END */
+
+  /* 浅色这一身连浏览器自己画的那几块也要翻过来（勾选、选色、滚动条），
+     不写这一行就会在白面板上留几块深色的。放在生成块之外：重跑
+     scripts/gen-light-palette.mjs 只换 BEGIN/END 之间那一段，碰不到这里。 */
+  color-scheme: light;
 }
 
 html,

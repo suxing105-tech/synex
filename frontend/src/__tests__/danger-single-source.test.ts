@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { PALETTE_THEMES, rawValue } from "./fixtures/css-tokens";
 
 /**
  * 破坏性动作只许有一套红（2026-11-13 oil-ui 评审第三刀 T10）。
@@ -92,10 +93,14 @@ describe("破坏性动作的红色只有一个真源 --danger（第三刀 T10）
     }
   });
 
-  it("--danger 与 --danger-rgb 各自只定义一次", () => {
-    const css = readFileSync(join(srcRoot, "app.css"), "utf8");
-    expect(css.match(/--danger:\s*[^;]+;/g)?.length ?? 0).toBe(1);
-    expect(css.match(/--danger-rgb:\s*[^;]+;/g)?.length ?? 0).toBe(1);
+  it("--danger 与 --danger-rgb 在每一身里各只定义一次", () => {
+    // 0.2.67 起 app.css 有两身调色板（深色 + :root[data-theme="light"]），每身各写一次是对的；
+    // 「同一身里写两次」这个真问题由 fixtures/css-tokens.ts 在解析时直接抛错拦住。
+    for (const theme of PALETTE_THEMES) {
+      expect(rawValue("danger", theme), theme + " 身缺 --danger").toBeDefined();
+      expect(rawValue("danger-rgb", theme), theme + " 身缺 --danger-rgb").toBeDefined();
+    }
+    expect(rawValue("danger", "dark"), "深色身的语义红被改动了").toBe("#fb7185");
   });
 
   it("详情栏那颗「移入回收站」继续走共用语义红，不自己挑红", () => {

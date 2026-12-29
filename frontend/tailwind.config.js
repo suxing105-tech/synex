@@ -59,6 +59,9 @@ export default {
         muted: chan("text-3"),
         accent: chan("accent"),
         "accent-2": chan("accent-2"),
+        // accent-read：强调色用作「读」的那一档（文字、图标描边），值来自 --accent-text。
+        // 和 accent 分开是因为亮色主题下同一个红不能既当底色又当文字色，见 app.css 里那条注释。
+        "accent-read": chan("accent-text"),
         danger: chan("danger"),
         success: chan("success"),
         warn: chan("warn"),

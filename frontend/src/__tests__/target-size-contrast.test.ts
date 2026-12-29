@@ -217,7 +217,7 @@ it("文本卡的底色落在墨阶上，摘录压在常态底和 hover 底上都
   // 从 4.9:1 削到实测 4.56:1。「新挑一个灰」这件事以前没有任何 lint 抓得到，这里补上：
   // 卡底和 hover 底必须落在六档墨阶里，文字压在这两档上都得够正文对比度。
   const feed = readFileSync("src/components/Feed.svelte", "utf8");
-  const ladder = ["--ink-0", "--ink-1", "--ink-2", "--ink-3", "--ink-4", "--ink-5"].map(tokenValue);
+  const ladder = ["--ink-0", "--ink-1", "--ink-2", "--ink-3", "--ink-4", "--ink-5"].map((name) => tokenValue(name));
   const rest = resolveCssVar(decl(feed, ".text-card", "background")) as string;
   const hover = resolveCssVar(decl(feed, ".text-card:hover", "background")) as string;
   expect(ladder, ".text-card 的底色不在墨阶上：" + rest).toContain(rest);

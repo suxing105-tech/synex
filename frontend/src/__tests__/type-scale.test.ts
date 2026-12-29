@@ -28,7 +28,11 @@ if (TOKEN_START < 0 || TOKEN_END < 0) {
 
 function tokenDeclarations(): Map<string, string> {
   const out = new Map<string, string>();
-  const block = appCss.slice(TOKEN_START, TOKEN_END);
+  // 只读第一块 :root。0.2.67 起 app.css 里有两身（第二块是 :root[data-theme="light"]），
+  // 同一支颜色在两身里各有一份，合起来读会撞名；尺度本来也只按深色那身读。
+  const firstBlockEnd = appCss.indexOf("\n}", TOKEN_START);
+  if (firstBlockEnd < 0 || firstBlockEnd > TOKEN_END) throw new Error("app.css 第一块 :root 的收尾找不到");
+  const block = appCss.slice(TOKEN_START, firstBlockEnd);
   for (const m of block.matchAll(/(--[\w-]+):\s*([^;]+);/g)) {
     if (out.has(m[1])) throw new Error(m[1] + " 在 token 块里定义了两次");
     out.set(m[1], m[2].trim());

@@ -163,7 +163,10 @@ describe("随包字体：SIL OFL 义务履行到位", () => {
 describe("字族只有一个入口", () => {
   it("--font-sans 第一档是随包字体，且后面还留着中文字体兜底", () => {
     const stack = tokenOf("--font-sans");
-    expect(stack.startsWith('"' + manifest.family + '"'), "--font-sans 第一档不是随包字体").toBe(true);
+    // 0.2.67 起第一档外面套了一层运行期插槽 var(--font-custom, "SeekX Sans")：
+    // 用户没挑本地字体时它退回随包字体，所以要看的是「兜底那一档是不是随包字体」。
+    expect(stack, "--font-sans 第一档（含运行期兜底）不是随包字体")
+      .toMatch(new RegExp('^var\\(--font-custom, *"' + manifest.family + '"\\),'));
     // 子集没覆盖的字（全角字母数字、生僻人名用字）要有中文兜底，不许直接掉到 sans-serif
     expect(stack).toContain("Microsoft YaHei");
   });

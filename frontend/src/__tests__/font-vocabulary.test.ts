@@ -170,8 +170,22 @@ describe("字族只有一个入口", () => {
   it("站内不存在指向不存在 token 的字族引用", () => {
     // 右键菜单曾经写的是 var(--font-ui, sans-serif)：--font-ui 从来没人定义过，
     // 于是那一片界面一直在用系统 sans，12.5px 也不在七档里。这类 bug 只有查引用才会红。
-    const hits = find(/var\(--font-(?!sans|mono|condensed)[\w-]+/g);
+    // --font-custom 是唯一一个「CSS 里没有定义」的字族 token：它是外观功能留的运行期插槽，
+    // 用户挑了本地字体时由脚本写在 <html style> 上，所以下面单独给它一条闸。
+    const hits = find(/var\(--font-(?!sans|mono|condensed|custom)[\w-]+/g);
     expect(hits, "引用了没定义过的字族 token：\n" + hits.join("\n")).toEqual([]);
+  });
+
+  it("--font-custom 这个运行期插槽全站只许 :root 里引用一次，兜底是随包字体", () => {
+    const hits = find(/var\(--font-custom[^)]*\)/g);
+    expect(hits.length, "--font-custom 是自定义字体唯一的入口，只许 app.css 的 --font-sans 引用一次：\n" + hits.join("\n")).toBe(1);
+    expect(hits[0], "没挑本地字体时必须退回随包字体，不能退回 sans-serif").toContain('"SeekX Sans"');
+  });
+
+  it("字重合成只在自定义字体那一档放开", () => {
+    const css = readFileSync(join(srcRoot, "app.css"), "utf8");
+    expect(css, "挑了本地字体（通常就一份文件、没有 500/600/700）时不开字重合成的话，标题会和正文一样粗").toMatch(/html\[data-font="custom"\]\s*\{[^}]*font-synthesis:\s*style weight;/);
+    expect(css, "出厂那一身不许开字重合成：随包字体有四个真字面，合成只会糊一层").not.toMatch(/(^|\n)html\s*\{[^}]*font-synthesis:\s*style weight;/);
   });
 });
 

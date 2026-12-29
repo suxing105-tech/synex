@@ -122,6 +122,12 @@
   --accent: #f24e4e;
   --accent-strong: #ff7070;     /* 红底按钮 hover */
   --accent-ink: #0e0e10;        /* 红底上的字，永远用墨底不用白字 */
+  /* accent-text：强调色当文字/图标描边用那一档。深色下朱红压在墨底上本身就有 5.4:1，
+     所以它等于 accent；亮色下同一个红压在白底上只有 3.5:1，不过 WCAG AA，必须往正文色方向压暗
+     （默认预设的浅色那一身算出来是 #c84546）。两档合成一档的话，亮色主题里所有红字都会看不清。
+     底是纯色面（bg）时才用它；压在 accent 实心块上用 --accent-ink。 */
+  --accent-text: #f24e4e;
+  --accent-text-rgb: 242 78 78;
   --accent-2: #f472b6;
   --danger: #fb7185;
   --success: #34d399;
@@ -146,7 +152,10 @@
      --font-mono 这条在 2026-11-16 之前是「有人写了 var(--font-mono) 但全站没人定义它」，
      DetailPanel 那处声明一直无效；补上之后 font-mono 这个 class 也才真的有用。
      等宽栈只管拉丁，中文交给同一个 SeekX Sans，别让代码块里的中文跳成雅黑。 */
-  --font-sans: "SeekX Sans", "Segoe UI", "Microsoft YaHei", sans-serif;
+   /* --font-custom 这颗（0.2.67 外观功能）是「界面字体」挑了本地字体文件时由外观脚本写在 <html style>
+      上的那颗，没挑时它不存在，var() 退回随包字体 —— 这是自定义字体唯一的入口。
+      组件里不许再写第二份字体栈，也不许另挑一个字体族名。 */
+  --font-sans: var(--font-custom, "SeekX Sans"), "Segoe UI", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, "SeekX Sans", monospace;
   /* 窄体是数据档，不是另一种字重：只给「整行都是数字 / 尺寸 / 时长 / 大小」的读出。
      落点白名单在 font-vocabulary.test.ts 里钉着；嵌在中文里的孤立数字不许单独换字族。 */
@@ -228,6 +237,67 @@
   --rail-btn: 36px;
 }
 
+/* ============================================================
+     浅色调色板（0.2.67 外观功能）
+     上面那一大块是出厂深色，全站默认就走它。浅色这一块的职责只有一个：
+     在 appearance-init.ts 还没来得及写内联变量的那一帧里，别让亮色主题先闪一屏深色。
+     真正的浅色调色板是 lib/appearance.ts 按用户挑的三颗种子现算的，运行期写在 <html style> 上，
+     盖在这里。所以这一块是生成物，别手改，改法看 scripts/gen-light-palette.mjs。
+     只覆盖颜色：字号、圆角、间距这些和深浅无关，继续从上面的 :root 继承。
+     ============================================================ */
+:root[data-theme="light"] {
+  /* APPEARANCE-LIGHT-PALETTE:BEGIN */
+  /* 这一段是生成物：种子取 lib/appearance.ts 的默认预设（浅色那一身），其余全部由派生公式算出来。
+     改公式或改预设种子后重跑 node scripts/gen-light-palette.mjs，别在这儿手改。
+     它的用处是「脚本还没跑起来」那一帧的底色：正常情况下内联变量会盖住它。 */
+  --ink-0: #ffffff;
+  --ink-rgb-0: 255 255 255;
+  --ink-1: #f8f8f9;
+  --ink-rgb-1: 248 248 249;
+  --ink-2: #f0f1f1;
+  --ink-rgb-2: 240 241 241;
+  --ink-3: #e6e7e7;
+  --ink-rgb-3: 230 231 231;
+  --ink-4: #dbdcdd;
+  --ink-rgb-4: 219 220 221;
+  --ink-5: #d0d1d2;
+  --ink-rgb-5: 208 209 210;
+  --line: #e0e0e1;
+  --line-rgb: 224 224 225;
+  --line-soft: #e9e9ea;
+  --line-soft-rgb: 233 233 234;
+  --line-strong: #d0d1d2;
+  --text-1: #1f2328;
+  --text-1-rgb: 31 35 40;
+  --text-2: #66686c;
+  --text-2-rgb: 102 104 108;
+  --text-3: #6c6e72;
+  --text-3-rgb: 108 110 114;
+  --accent: #f24e4e;
+  --accent-rgb: 242 78 78;
+  --accent-strong: #d54545;
+  --accent-ink: #1f2328;
+  --accent-text: #c84546;
+  --accent-text-rgb: 200 69 70;
+  --accent-2: #d6409f;
+  --accent-2-rgb: 214 64 159;
+  --danger: #cf222e;
+  --danger-rgb: 207 34 46;
+  --success: #1a7f37;
+  --success-rgb: 26 127 55;
+  --warn: #9a6700;
+  --warn-rgb: 154 103 0;
+  --info: #0550ae;
+  --info-rgb: 5 80 174;
+  --raise-1: rgb(0 0 0 / 3%);
+  --raise-2: rgb(0 0 0 / 5%);
+  --raise-3: rgb(0 0 0 / 8%);
+  --raise-4: rgb(0 0 0 / 14%);
+  --shade-1: rgb(0 0 0 / 35%);
+  --shade-2: rgb(0 0 0 / 50%);
+/* APPEARANCE-LIGHT-PALETTE:END */
+}
+
 html,
 body,
 #app {
@@ -242,6 +312,13 @@ body,
    斜体继续留着合成：随包字体没有 italic，Markdown 的 *强调* 要靠合成斜体才分得出来。 */
 html {
   font-synthesis: style;
+}
+
+/* 用户挑的本地字体通常就一份文件，里面没有 500/600/700 的字面。这一档下不放开字重合成的话，
+   弹窗标题、实心按钮那些 700 会和正文一样粗，整屏层级塌平 —— 随包字体带四个真字面，
+   用不着合成，所以合成只在这一档开，出厂外观一个像素不变。 */
+html[data-font="custom"] {
+  font-synthesis: style weight;
 }
 
 ::-webkit-scrollbar {

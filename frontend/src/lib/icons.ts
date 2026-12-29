@@ -264,6 +264,7 @@ export const ICON_PATHS: Record<string, string> = {
   "nav-clone": '<path d="M8 3h9a3 3 0 0 1 3 3v9"/>' +'<path d="M6 8h9a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3Z"/>',
   "nav-media": '<path d="M3 5h18v14H3z"/>' +'<path d="M7 5v14M17 5v14M3 12h18"/>',
   "nav-update": '<path d="M12 3v11"/>' +'<path d="m8 10 4 4 4-4"/>' +'<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+  "nav-appearance": '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/>' +'<path d="M12 3v18"/>',
   "nav-about": '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z"/>' +'<path d="M12 11v5M12 8h.01"/>',
 
   // 勾（「创作类型」菜单里现在这一族那一行）

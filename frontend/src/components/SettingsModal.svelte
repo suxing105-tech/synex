@@ -11,6 +11,7 @@ import Icon from "./Icon.svelte";
   import ReversePromptSettings from "./ReversePromptSettings.svelte";
   import CloneTemplates from "./CloneTemplates.svelte";
   import UpdatePanel from "./UpdatePanel.svelte";
+  import AppearanceSettings from "./AppearanceSettings.svelte";
   import SettingsRow from "./SettingsRow.svelte";
   import { cardTitleMode, setCardTitleMode } from "../lib/card-title";
   import { isTypingTarget, modalFocus } from "../lib/modal-focus";
@@ -29,6 +30,9 @@ import Icon from "./Icon.svelte";
   // 左目录的数据：分组 → 条目。id 对应正文里的 #settings-<id>，keywords 只服务目录里的搜索框。
   interface NavItem { id: string; label: string; keywords: string; }
   const navGroups: { label: string; items: NavItem[] }[] = [
+    { label: "界面", items: [
+      { id: "appearance", label: "外观", keywords: "颜色 深色 浅色 亮色 主题 模式 跟随系统 高对比 对比度 强调色 背景 前景 字体 字库 自定义字体 恢复默认 界面 外观设置 白底 黑底 夜间" },
+    ] },
     { label: "素材库", items: [
       { id: "general", label: "通用", keywords: "导入 目录 监听 watch live 自动 收录 文件夹 图片 视频 音频 文本 卡片 提示词 文件名 瀑布流 页脚" },
       { id: "archived", label: "已归档目录", keywords: "归档 恢复 收起 隐藏 来源目录 移除" },
@@ -55,6 +59,7 @@ import Icon from "./Icon.svelte";
    * 这里只剩「哪一节能看到哪个图标」这一层映射 —— 组件不再自己拼 svg。
    */
   const navIcons: Record<string, string> = {
+    appearance: "nav-appearance",
     general: "nav-general",
     archived: "nav-archived",
     shortcuts: "nav-shortcuts",
@@ -402,6 +407,14 @@ import Icon from "./Icon.svelte";
       </aside>
       <div class="settings-content min-w-0 overflow-y-auto" bind:this={scroller} onscroll={syncSection}>
         <div class="settings-page fill-interactions">
+          {#if shown("appearance")}
+            <section id="settings-appearance" class="settings-section" aria-labelledby="settings-appearance-title">
+              <h3 id="settings-appearance-title">外观</h3>
+              <p class="section-description">深浅色、主题颜色与界面字体。改完立刻生效，不需要保存，也不用重启。</p>
+              <AppearanceSettings />
+            </section>
+          {/if}
+
           {#if shown("general")}
             <section id="settings-general" class="settings-section" aria-labelledby="settings-general-title">
               <h3 id="settings-general-title">通用</h3>

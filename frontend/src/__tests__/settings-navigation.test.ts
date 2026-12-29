@@ -14,10 +14,12 @@ vi.mock('../lib/api', () => ({
 }));
 // 目录点击 = 把该分组的标题滚到滚动区顶部（-28 的余量），所以期望值直接由位置表算出来。
 const positions: Record<string, number> = {
-  'settings-general': 36, 'settings-archived': 636, 'settings-shortcuts': 1036,
-  'settings-model-api': 1636, 'settings-reverse': 1936, 'settings-comfyui': 2236, 'settings-clone': 2536,
-  'settings-media': 2836,
-  'settings-update': 3236, 'settings-about': 3636,
+  // 0.2.67 加了「外观」那一节，它排在最前，所以下面每条整体往后挪 400。
+  // 这些数只是给 getBoundingClientRect 用的假位置，要的只有「先后顺序」这一件事。
+  'settings-appearance': 36, 'settings-general': 436, 'settings-archived': 1036, 'settings-shortcuts': 1436,
+  'settings-model-api': 2036, 'settings-reverse': 2336, 'settings-comfyui': 2636, 'settings-clone': 2936,
+  'settings-media': 3236,
+  'settings-update': 3636, 'settings-about': 4036,
 };
 const top = (id: string) => positions[id] - 28;
 beforeEach(() => {
@@ -28,7 +30,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'scrollTo').mockImplementation(function(this: HTMLElement, options: any) { this.scrollTop = options.top; });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
-it('目录跳转保留监听路径和快捷键草稿，且十个分组同时存在', async () => {
+it('目录跳转保留监听路径和快捷键草稿，且十一个分组同时存在', async () => {
   const screen = render(SettingsModal, { open: true, tab: '通用' });
   const input = await screen.findByLabelText('新增监听目录');
   await fireEvent.input(input, { target: { value: 'D:/未保存素材' } });
@@ -42,7 +44,7 @@ it('目录跳转保留监听路径和快捷键草稿，且十个分组同时存�
   await fireEvent.click(screen.getByRole('button', { name: '通用' }));
   expect((input as HTMLInputElement).value).toBe('D:/未保存素材');
   expect(recording.textContent).toContain('J');
-  expect(screen.container.querySelectorAll('.settings-section')).toHaveLength(10);
+  expect(screen.container.querySelectorAll('.settings-section')).toHaveLength(11);
   await fireEvent.click(screen.getByRole('button', { name: '添加目录' }));
   await fireEvent.click(screen.getByRole('button', { name: '保存通用设置' }));
   expect(settingsApi.update).toHaveBeenCalledWith({ watch_dirs: ['C:/素材', 'D:/未保存素材'], live_enabled: true });
@@ -51,7 +53,7 @@ it('滚动同步目录位置，点目录项仍能跳回通用；目录底部不�
   const screen = render(SettingsModal, { open: true, tab: '模型API配置' });
   const scroller = screen.container.querySelector('.settings-content')!;
   await waitFor(() => expect(scroller.scrollTop).toBe(top('settings-model-api')));
-  scroller.scrollTop = 620;
+  scroller.scrollTop = 1020;
   await fireEvent.scroll(scroller);
   expect(screen.getByRole('button', { name: '已归档目录' }).getAttribute('aria-current')).toBe('location');
   await fireEvent.click(screen.getByRole('button', { name: '通用' }));
@@ -74,8 +76,8 @@ it('目录搜索只留下命中的分组，正文跟着收窄，清空后恢复�
   expect(await screen.findByRole('status')).toBeTruthy();
   expect(screen.container.querySelectorAll('.settings-section')).toHaveLength(0);
   await fireEvent.click(screen.getByRole('button', { name: '清除搜索' }));
-  expect(screen.container.querySelectorAll('.settings-nav-item')).toHaveLength(10);
-  expect(screen.container.querySelectorAll('.settings-section')).toHaveLength(10);
+  expect(screen.container.querySelectorAll('.settings-nav-item')).toHaveLength(11);
+  expect(screen.container.querySelectorAll('.settings-section')).toHaveLength(11);
 });
 
 it("指路的话不许指向已经不存在的那一页", () => {

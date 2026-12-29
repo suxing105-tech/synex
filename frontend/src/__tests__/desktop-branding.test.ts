@@ -6,10 +6,13 @@ import { resolve } from "node:path";
 const root = resolve(__dirname, "../..");
 const config = JSON.parse(readFileSync(resolve(root, "src-tauri/tauri.conf.json"), "utf8"));
 
-describe("桌面品牌与深色窗口", () => {
-  it("深色桌面窗口使用可定高标题栏，并保留窗口缩放能力", () => {
+describe("桌面品牌与窗口外壳底色", () => {
+  it("桌面窗口使用可定高标题栏，并保留窗口缩放能力", () => {
     const main = config.app.windows.find((w: { label: string }) => w.label === "main");
-    expect(main.theme).toBe("Dark");
+    // 0.2.67 起不再在配置里写死 theme: "Dark"：外观可以跟随系统，写死就等于
+    // 每次都先按深色建窗口、等网页报完才改，亮色那身每次开机闪一下深色。
+    // 现在由 src-tauri/src/appearance.rs 在 setup 里按镜像文件设定，配置只留底色兜底。
+    expect(main.theme).toBeUndefined();
     // 窗口底色必须等于 app 底色与启动页底色（含 index.html 预挂载壳），
     // 三处不同色就在「窗口亮起 → 启动页画出来」那一帧闪一下。见 boot-shell.test.ts。
     expect(main.backgroundColor).toBe("#0e0e10");

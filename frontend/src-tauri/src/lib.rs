@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use tauri::Manager;
 
+mod appearance;
 mod commands;
 mod folders;
 mod sidecar;
@@ -30,11 +31,15 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            if let Some(window) = app.get_webview_window("main") {
-                window_style::apply(&window);
-            }
             app.manage(updates::Updates::new(app.handle())?);
             let cfg = SidecarConfig::from_app(app.handle())?;
+            // 外观镜像：先按上一次那一身把窗口刷出来，再让网页那边报它的当前值。
+            // 顺序反过来会白闪一下深色 —— 这份文件的存在就是为了「网页还没醒」那一段。
+            let mirror = appearance::Mirror::new(&cfg.data_dir);
+            if let Some(window) = app.get_webview_window("main") {
+                appearance::apply_saved(&window, &mirror);
+            }
+            app.manage(mirror);
             let state = Arc::new(SidecarState::new(cfg.clone()));
             app.manage(state.clone());
 
@@ -59,6 +64,8 @@ pub fn run() {
             comfyui::open_comfy_workflow,
             comfyui::open_external_url,
             reveal::reveal_path,
+            appearance::system_color_scheme,
+            appearance::set_native_appearance,
             commands::get_sidecar_status,
             folders::select_import_directory,
             folders::select_text_paths,

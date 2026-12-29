@@ -4,6 +4,9 @@
   appearance-init 只算颜色、不碰 svelte，跑在 app.css 与 bundle 之前，把 <html> 上的
   data-theme 和内联颜色变量先定下来；main.ts 随后挂载界面。反过来写就会出现
   「亮色主题先闪一屏深色」。这条顺序由 boot-shell.test.ts 钉着。
+  打包时 Vite 会把两颗并进同一颗 chunk（0.2.67 实测就是一颗），那时判据换一句：外观那段
+  必须排在这颗 chunk 最前、应用挂载代码在最后（实测 3k 与 655k 字节处）；这个位置靠的是
+  appearance-runtime 不许静态引 svelte/api，由 appearance-runtime.test.ts 钉着。
 -->
 <html lang="zh">
   <head>

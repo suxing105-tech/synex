@@ -626,7 +626,7 @@
                       onclick={() => toggleTranslation(record)}>
                       <svg class="vp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                         <rect x="2" y="2.5" width="11" height="11" rx="2.5" />
-                        <rect x="11" y="10.5" width="11" height="11" rx="2.5" fill="#202024" />
+                        <rect class="vp-translate-cut" x="11" y="10.5" width="11" height="11" rx="2.5" />
                         <text x="7.5" y="11.6" text-anchor="middle" font-size="8" fill="currentColor" stroke="none">中</text>
                         <text x="16.5" y="19.6" text-anchor="middle" font-size="8" fill="currentColor" stroke="none">A</text>
                       </svg>
@@ -702,95 +702,99 @@
 <style>
   .vp-field {
     display: block; width: 100%; margin-top: var(--sp-1); padding: var(--sp-2) var(--sp-2); font-size: var(--fs-2xs);
-    color: #e4e4e7; background: #18181b; border: 1px solid #3f3f46; border-radius: var(--r-1);
+    color: var(--text-1); background: var(--ink-1); border: 1px solid var(--line-strong); border-radius: var(--r-1);
   }
   /* 与标签同行时去掉 margin-top 与 100% 宽，否则"H3 模式"会被挤成两行 */
   .vp-field-inline { display: inline-block; width: auto; margin-top: 0; }
-  .vp-label { font-size: var(--fs-2xs); color: #a1a1aa; flex: none; white-space: nowrap; }
-  .vp-version { font-size: var(--fs-2xs); padding: var(--sp-1) var(--sp-2); border: 1px solid #3f3f46; border-radius: var(--r-1); background: #18181b; }
-  .vp-version[aria-pressed="true"] { border-color: #f24e4e; color: #fda4a4; }
+  .vp-label { font-size: var(--fs-2xs); color: var(--text-2); flex: none; white-space: nowrap; }
+  .vp-version { font-size: var(--fs-2xs); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-1); }
+  .vp-version[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); }
   .vp-danger { color: var(--danger); border-color: rgb(var(--danger-rgb) / 45%); background: rgb(var(--danger-rgb) / 8%); }
   .vp-button {
-    font-size: var(--fs-2xs); padding: var(--sp-1) var(--sp-2); border: 1px solid #3f3f46; border-radius: var(--r-1); background: #202024;
+    font-size: var(--fs-2xs); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-2);
   }
   .vp-button:disabled { opacity: .5; cursor: default; }
   /* 正在跑的那颗按钮不变灰，反而亮起来：一眼看出"你点的这一下确实开始了"。 */
   .vp-button[data-busy="true"]:disabled {
-    opacity: 1; color: #fda4a4; border-color: #f24e4e; background: #241416;
+    opacity: 1; color: var(--accent-strong); border-color: var(--accent); background: rgb(var(--accent-rgb) / 0.14);
   }
   .vp-primary:enabled:hover, .vp-primary:enabled:focus-visible {
-    background-color: #f24e4e; color: #0e0e10; border-color: #f24e4e;
+    background-color: var(--accent); color: var(--accent-ink); border-color: var(--accent);
   }
-  .vp-tab { font-size: var(--fs-2xs); padding: var(--sp-1) var(--sp-3); background: #202024; }
-  .vp-tab[aria-pressed="true"] { background: #f24e4e; color: #0e0e10; }
+  .vp-tab { font-size: var(--fs-2xs); padding: var(--sp-1) var(--sp-3); background: var(--ink-2); }
+  .vp-tab[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
   .vp-badge {
-    font-size: var(--fs-2xs); padding: 1px var(--sp-2); border-radius: var(--r-pill); border: 1px solid #3f3f46; color: #a1a1aa;
+    font-size: var(--fs-2xs); padding: 1px var(--sp-2); border-radius: var(--r-pill); border: 1px solid var(--line-strong); color: var(--text-2);
   }
   .vp-translate { display: inline-flex; align-items: center; gap: var(--sp-1); }
   .vp-icon { width: 15px; height: 15px; flex: none; }
-  .vp-warn { color: #fbbf24; border-color: #78500f; }
+  /* 互译图标是两块叠在一起的方框：后一块要挖掉与前一块重叠的地方，
+     所以它的填充必须等于按钮自己的底色（跟着主题走）。填在标签上的是 SVG 呈现属性，
+     那儿不认 var()，只能挂 class 写在 style 里。 */
+  .vp-translate-cut { fill: var(--ink-2); }
+  .vp-warn { color: var(--warn); border-color: rgb(var(--warn-rgb) / 0.48); }
   /* H3 模式说明：一个问号 + 悬停浮层，四种模式各一行，不再占一整块正文 */
   .vp-help { position: relative; display: inline-flex; flex: none; }
   .vp-help-button {
     width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
-    border: 1px solid #3f3f46; border-radius: var(--r-pill); background: #202024; color: #a1a1aa;
+    border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--ink-2); color: var(--text-2);
     font-size: var(--fs-2xs); font-weight: 600; line-height: var(--lh-none);
   }
-  .vp-help-button:hover, .vp-help-button:focus-visible { border-color: #f24e4e; color: #fda4a4; }
+  .vp-help-button:hover, .vp-help-button:focus-visible { border-color: var(--accent); color: var(--accent-strong); }
   .vp-help-card {
     position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: 268px;
-    display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); background: #0e0e10;
-    border: 1px solid #3f3f46; border-radius: var(--r-1); box-shadow: 0 10px 28px rgba(0, 0, 0, .55);
+    display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); background: var(--ink-0);
+    border: 1px solid var(--line-strong); border-radius: var(--r-1); box-shadow: 0 10px 28px rgba(0, 0, 0, .55);
     opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s ease;
   }
   .vp-help:hover .vp-help-card, .vp-help:focus-within .vp-help-card, .vp-help.open .vp-help-card {
     opacity: 1; visibility: visible; pointer-events: auto;
   }
-  .vp-help-row { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-2xs); line-height: var(--lh-ui); color: #a1a1aa; }
-  .vp-help-row b { color: #e4e4e7; }
-  .vp-help-note { font-size: var(--fs-2xs); line-height: var(--lh-ui); color: #71717a; }
-  .vp-frames { border: 1px solid #2e2e33; border-radius: var(--r-1); background: #121215; padding: var(--sp-2) var(--sp-2); }
-  .vp-frames-summary { font-size: var(--fs-2xs); color: #a1a1aa; cursor: pointer; user-select: none; }
+  .vp-help-row { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-2xs); line-height: var(--lh-ui); color: var(--text-2); }
+  .vp-help-row b { color: var(--text-1); }
+  .vp-help-note { font-size: var(--fs-2xs); line-height: var(--lh-ui); color: var(--text-3); }
+  .vp-frames { border: 1px solid var(--line); border-radius: var(--r-1); background: var(--ink-1); padding: var(--sp-2) var(--sp-2); }
+  .vp-frames-summary { font-size: var(--fs-2xs); color: var(--text-2); cursor: pointer; user-select: none; }
   .vp-ref { display: flex; flex-direction: column; gap: var(--sp-1); }
   .vp-ref-label {
-    font-size: var(--fs-2xs); padding: 1px var(--sp-2); border-radius: var(--r-0); color: #fbbf24;
-    background: #1f1a10; border: 1px solid #4a3a12; width: fit-content;
+    font-size: var(--fs-2xs); padding: 1px var(--sp-2); border-radius: var(--r-0); color: var(--warn);
+    background: rgb(var(--warn-rgb) / 0.12); border: 1px solid rgb(var(--warn-rgb) / 0.3); width: fit-content;
   }
   /* 生成中的反馈：转圈 + 走秒 + 进度条 + 骨架线。一次模型调用没有可上报的百分比，
      所以"仍在推进"的证据靠动画与计时，队列进度条才是真百分比。 */
   .vp-spin {
     width: 12px; height: 12px; flex: none; display: inline-block; border-radius: var(--r-pill);
-    border: 2px solid rgb(var(--accent-rgb) / 0.22); border-top-color: #f24e4e;
+    border: 2px solid rgb(var(--accent-rgb) / 0.22); border-top-color: var(--accent);
     animation: vp-spin .7s linear infinite; vertical-align: -2px;
   }
   .vp-spin-sm { width: 10px; height: 10px; border-width: 1.5px; }
   @keyframes vp-spin { to { transform: rotate(360deg); } }
   .vp-progress {
     display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--r-1);
-    border: 1px solid #5d3a1a; background: linear-gradient(180deg, #1c1510, #14110f);
+    border: 1px solid rgb(var(--warn-rgb) / 0.38); background: linear-gradient(180deg, rgb(var(--warn-rgb) / 0.12), rgb(var(--warn-rgb) / 0.05));
   }
   .vp-progress-top { display: flex; align-items: center; gap: var(--sp-2); }
-  .vp-progress-title { font-size: var(--fs-2xs); font-weight: 600; color: #fda4a4; }
-  .vp-progress-time { margin-left: auto; font-size: var(--fs-2xs); color: #a1a1aa; font-family: var(--font-condensed); font-variant-numeric: tabular-nums; }
-  .vp-progress-note { font-size: var(--fs-2xs); line-height: var(--lh-ui); color: #a1a1aa; }
-  .vp-bar { position: relative; display: block; height: 3px; border-radius: var(--r-pill); background: #2a2a30; overflow: hidden; }
+  .vp-progress-title { font-size: var(--fs-2xs); font-weight: 600; color: var(--accent-strong); }
+  .vp-progress-time { margin-left: auto; font-size: var(--fs-2xs); color: var(--text-2); font-family: var(--font-condensed); font-variant-numeric: tabular-nums; }
+  .vp-progress-note { font-size: var(--fs-2xs); line-height: var(--lh-ui); color: var(--text-2); }
+  .vp-bar { position: relative; display: block; height: 3px; border-radius: var(--r-pill); background: var(--ink-3); overflow: hidden; }
   .vp-bar i {
     position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-radius: var(--r-pill);
-    background: linear-gradient(90deg, transparent, #f24e4e, transparent);
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
     animation: vp-sweep 1.2s ease-in-out infinite;
   }
   @keyframes vp-sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(320%); } }
   .vp-skeleton { display: flex; flex-direction: column; gap: var(--sp-1); }
   .vp-skeleton i {
-    height: 8px; border-radius: var(--r-0); background: linear-gradient(90deg, #1d1d21 0%, #2e2e36 50%, #1d1d21 100%);
+    height: 8px; border-radius: var(--r-0); background: linear-gradient(90deg, var(--ink-2) 0%, var(--ink-4) 50%, var(--ink-2) 100%);
     background-size: 200% 100%; animation: vp-shimmer 1.4s linear infinite;
   }
   @keyframes vp-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
   .vp-queue { display: flex; align-items: center; gap: var(--sp-2); flex: 1 1 160px; min-width: 150px; }
-  .vp-queue-text { font-size: var(--fs-2xs); color: #fda4a4; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .vp-queue-bar { flex: 1; height: 3px; border-radius: var(--r-pill); background: #2a2a30; overflow: hidden; }
-  .vp-queue-bar i { display: block; height: 100%; background: #f24e4e; transition: width .25s ease; }
-  article[data-running="true"] { border-color: #f24e4e; animation: vp-breathe 1.7s ease-in-out infinite; }
+  .vp-queue-text { font-size: var(--fs-2xs); color: var(--accent-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .vp-queue-bar { flex: 1; height: 3px; border-radius: var(--r-pill); background: var(--ink-3); overflow: hidden; }
+  .vp-queue-bar i { display: block; height: 100%; background: var(--accent); transition: width .25s ease; }
+  article[data-running="true"] { border-color: var(--accent); animation: vp-breathe 1.7s ease-in-out infinite; }
   @keyframes vp-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0.22); } 50% { box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.1); } }
   @media (prefers-reduced-motion: reduce) {
     .vp-spin, .vp-bar i, .vp-skeleton i, article[data-running="true"] { animation: none; }
@@ -798,7 +802,7 @@
   .vp-body {
     font-family: var(--font-mono);
     font-size: var(--fs-xs); line-height: var(--lh-read); white-space: pre-wrap; word-break: break-word;
-    color: #e4e4e7; background: #121215; border: 1px solid #2e2e33; border-radius: var(--r-1); padding: var(--sp-2);
+    color: var(--text-1); background: var(--ink-1); border: 1px solid var(--line); border-radius: var(--r-1); padding: var(--sp-2);
     overflow-y: auto;
   }
 </style>

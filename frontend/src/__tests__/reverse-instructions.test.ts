@@ -192,7 +192,7 @@ const needRow = (scope: HTMLElement, name: string): HTMLButtonElement => {
 const menuLabels = (scope: HTMLElement) =>
   [...scope.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map((b) => b.querySelector("span")?.textContent ?? "");
 /**
- * 结果区里那些 section-subtitle 行的文本。2026-12-29 起反推面板不该再有一行（溯源那句删了），
+ * 结果区里那些 section-subtitle 行的文本。2026-12-28 起反推面板不该再有一行（溯源那句删了），
  * 所以它测的是「这里必须是空的」；留着 helper 而不是删断言，是因为只有取到全部行才能证明
  * 「一句都没剩」——换成 getByText 查一句具体的话，换个说法写出来的那一行就漏过去了。
  */
@@ -247,7 +247,7 @@ describe("反推面板上那一排指令胶囊", () => {
     await fireEvent.click(go);
     await waitFor(() => expect(callsOf(GENERATE).length).toBe(1));
     expect(bodyOf(callsOf(GENERATE)[0][1])).toMatchObject({ model_config_id: 1, model: "vision", instruction_id: 3 });
-    // 结果那一屏不再补一句「这一版是谁跑的」（2026-12-29 苏醒：这句不用展现）：
+    // 结果那一屏不再补一句「这一版是谁跑的」（2026-12-28 苏醒：这句不用展现）：
     // 在用的是哪一条，那一排胶囊亮着哪颗就已经说清了
     await waitFor(() => expect(subtitleLines(panel.container)).toEqual([]));
   });
@@ -490,7 +490,7 @@ describe("反推指令库管理弹窗", () => {
 
 describe("那一排胶囊的选中态要真的上色", () => {
   /**
-   * 2026-12-29：面板一直给在用的那颗胶囊设着 aria-pressed，界面上一颗都不亮。原因是上色交给了
+   * 2026-12-28：面板一直给在用的那颗胶囊设着 aria-pressed，界面上一颗都不亮。原因是上色交给了
    * app.css 的 .fill-interactions button[aria-pressed="true"]，而本文件那条未选中底色编译成
    * .instruction-pick.svelte-x button.mode-pill:where(.svelte-x)（特异度 301）压住了它（201）——
    * DOM 对、属性对、样式表里却没人赢。这种坑测 DOM 测不出来，只能拿编译出的 CSS 算一遍特异度：

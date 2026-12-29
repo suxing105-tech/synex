@@ -228,7 +228,7 @@
   {#if error || job?.error}<p class="text-xs text-danger" role="alert">{error || job?.error}</p>{/if}
   {#if current}
     {#if current.image_changed}<p class="text-xs text-amber-400">图片内容已变化或文件不可用，此版本对应此前图片。</p>{/if}
-    <!-- 溯源那一行删了（2026-12-29 苏醒：这句不用展现）。删它不丢信息：在用哪一条这件事由上面那排
+    <!-- 溯源那一行删了（2026-12-28 苏醒：这句不用展现）。删它不丢信息：在用哪一条这件事由上面那排
          胶囊的选中态说一次就够；要翻某一版是谁跑的，展开「历史版本」，每行都写着「时间 · 用哪条指令 ·
          模型生成还是手动编辑」，升级前那批没记下的还是老实写「未记指令」，不编名字。 -->
     {#if editing}
@@ -317,7 +317,7 @@
      .fill-interactions button[aria-pressed="true"]：Svelte 给本文件的规则逐段加哈希类，编译出来是
      .instruction-pick.svelte-x button.mode-pill:where(.svelte-x)，特异度 (0,3,1)，稳压全局那条 (0,2,1)。
      上一版就是这么写的，结果三颗胶囊永远铺着未选中的 --ink-3，选中那一颗根本不亮——属性设对了、
-     样式表里却没有人赢，这类「设了状态没上色」的坑不看编译出的 CSS 看不见（2026-12-29 苏醒：选中哪个哪个高亮）。
+     样式表里却没有人赢，这类「设了状态没上色」的坑不看编译出的 CSS 看不见（2026-12-28 苏醒：选中哪个哪个高亮）。
      hover / focus 两条同理要跟着重写一遍：不写，鼠标一移上去选中色立刻被未选中态的 hover 顶掉。
      红底上的字走 --accent-ink，与上面语种那颗同一档。 */
   .instruction-pick button.mode-pill[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); }

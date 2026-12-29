@@ -680,14 +680,16 @@ it('这一层收进缩略图那一列：纯色底 + 一整块模块底，不再�
     return src.slice(at, src.indexOf('}', at));
   };
   const backdrop = blk('.cm-backdrop {');
+  // 这一整块（下面 .cm-dock / .cm-mention-hl / 音色格那几条同口径）钉的是档位不是值：
+  // 外观功能之后同一档在浅色身是另一支色，钉死 hex 就等于要求浅色身也长一张深色的脸。
   expect(backdrop).toMatch(/position:\s*absolute/); // fixed = 盖住整窗；absolute 的盒子是 <main>
-  expect(backdrop).toMatch(/background:\s*#0e0e10/); // 与 Lightbox 的 bg-bg 同一支
+  expect(backdrop).toMatch(/background:\s*var\(--ink-0\)/); // 与 Lightbox 的 bg-bg 同一档：整列那一层底，两身各自那一支
   expect(backdrop).not.toMatch(/backdrop-filter/);
   const panel = blk('.cm-panel {');
   expect(panel).toMatch(/max-height:\s*100%/); // 量这一列的高度，不再拿整窗 90vh 去量
   // 2026-11-10 第三轮（苏醒：「左右结构放在一个模块背景上，不要看起来像 2 截」）：这一层自己就是那块
   // 模块底。整个弹窗只许它带面——输入区那层的画撤干净，否则卡中卡，左右照样读成两截。
-  expect(panel).toMatch(/background:\s*#131316/);
+  expect(panel).toMatch(/background:\s*var\(--ink-1\)/); // 模块底那一档，浅色身它是近白不是 #131316
   expect(panel).toMatch(/border:\s*1px solid/);
   expect(panel).toMatch(/border-radius:\s*var\(--r-3\)/);
   // 纯色底上没有东西可糊，虚化留着只是白交一层合成
@@ -721,7 +723,17 @@ it('生成中的按钮还是那颗 CTA：压暗的渐变 + 扫光 + 转圈，不
   const css = readFileSync('src/components/CloneModal.svelte', 'utf8');
   const busy = css.slice(css.indexOf('.cm-go.is-busy {'));
   expect(busy).toMatch(/background:\s*linear-gradient/);
-  expect(busy).toMatch(/color:\s*#fff/);
+  // 字色钉的是那颗 token，不是 #fff：app.css 早就定了 --accent-ink
+  // 「红底上的字，永远用墨底不用白字」。深色身下它正好是白，浅色身下是墨 ——
+  // 断言「busy 与常态声明同一个 color」比钉住 #fff 更强：既保证生成中不换色，
+  // 也保证浅色身上不会出现读不出来的白字。
+  const decl = (selector: string) => {
+    const line = css.split("\n").find((l) => l.startsWith("  " + selector));
+    if (!line) throw new Error("找不到规则 " + selector);
+    return line.match(/(?:^|[;\s])color:\s*([^;]+);/)?.[1]?.trim();
+  };
+  expect(decl(".cm-go {")).toBe("var(--accent-ink)");
+  expect(decl(".cm-go.is-busy {")).toBe("var(--accent-ink)");
   expect(css).toMatch(/\.cm-go\.is-busy \.cm-go-shine\s*\{[^}]*animation:/);
 });
 
@@ -896,7 +908,7 @@ it('左右两栏：展示图归左栏、输入卡归右栏、弹窗放宽，卡�
   expect(fade).toMatch(/top:\s*-14px/);
   expect(fade).toMatch(/pointer-events:\s*none/);
   // 渐隐收进的那个色必须和这条同一个，不然钉住时上沿会横着一道接缝
-  expect(fade).toMatch(/#131316 100%/);
+  expect(fade).toMatch(/var\(--ink-1\) 100%/);
   // 「创作类型」那层与「工作流」那层同宽：窄一档的话，正在用的那行末尾多个勾，
   // 行末那串数撤了之后，这层按内容收宽：还钉着 268 的话右半页全是空白（2026-11-10 苏醒照图）
   expect(rule(".cm-pop-kind {")).toMatch(/width:\s*max-content/);
@@ -1161,11 +1173,11 @@ it('钉住那条坞不许透字；窗口一矮先给预览图砍一档', () => {
   const at = css.indexOf('.cm-dock {');
   const dock = css.slice(at, css.indexOf('}', at));
   // 0.98/0.9 那版实测会透出底下那行字压在按钮上，所以只许实心色
-  expect(dock).toMatch(/background:\s*#[0-9a-fA-F]{6}/);
+  expect(dock).toMatch(/background:\s*var\(--ink-\d\)/);
   expect(dock).not.toMatch(/background:[^;]*rgba?\(/);
   // 这条住在模块里，底色必须就是模块那支 #131316：亮一档暗一档都会读成外挂的一块板（同色 = 看不见这块板，
   // 只在滚动时压住从它底下过去的字）。旧值 #0b0b0c 是当年 composer 那张卡下沿的合成色，那层画已经撤了。
-  expect(dock).toMatch(/background:\s*#131316/);
+  expect(dock).toMatch(/background:\s*var\(--ink-1\)/);
   // 又矮又窄时按矮处理：矮那一档必须写在窄那一档之后
   const shortAt = css.indexOf('@media (max-height: 720px)');
   expect(shortAt).toBeGreaterThan(css.indexOf('@media (max-width: 900px)'));
@@ -1399,7 +1411,7 @@ it("引用标签按品牌色高亮：textarea 涂透明，字画在背后的遮�
   const source = readFileSync("src/components/CloneModal.svelte", "utf8");
   const mirror = /\.cm-textarea-mirror\s*\{[^}]*\}/.exec(source)?.[0] ?? "";
   expect(mirror).toMatch(/color: transparent/);
-  expect(mirror).toMatch(/caret-color: #f24e4e/);
+  expect(mirror).toMatch(/caret-color: var\(--accent-text\)/);
   // 透明字只许挂在带镜像层的主框上，不能挂回 .cm-textarea 本体
   const base = [...source.matchAll(/\.cm-textarea\s*\{[^}]*\}/g)].map((m) => m[0]).join("\n");
   expect(base).not.toMatch(/color:\s*transparent/);
@@ -1411,7 +1423,7 @@ it("引用标签按品牌色高亮：textarea 涂透明，字画在背后的遮�
 it("高亮样式不许动盒模型（padding / border / font-weight 都会让高亮和光标错位）", () => {
   const source = readFileSync("src/components/CloneModal.svelte", "utf8");
   const rule = /\.cm-mention-hl\s*\{[^}]*\}/.exec(source)?.[0] ?? "";
-  expect(rule).toContain("color: #ff6a4d");
+  expect(rule).toContain("color: var(--accent-text)");
   expect(rule).not.toMatch(/(^|[;{\s])padding/);
   expect(rule).not.toMatch(/(^|[;{\s])border(?!-radius|-color|-width)/);
   expect(rule).not.toMatch(/font-weight/);
@@ -1532,7 +1544,8 @@ it("X 平时不抢视觉，悬停或键盘聚焦才露出来；名字和 X 在�
   // button 不能嵌 button：删除靠行容器，不是塞进那条 radio 里
   expect(source).toMatch(/<div class="cm-wf-row">\s*\n\s*<button class="cm-wf"/);
   // 亮面画在行上、名字自己不再画底：分成两块底就是原来「X 和名字分开」的观感来源
-  expect(source).toMatch(/\.cm-wf-row:hover \{ background: rgb\(255 255 255 \/ 7%\); \}/);
+  // 行悬停那层底钉 token 不钉值：白 7% 是深色身那一档，浅色身得翻成半透明的黑才看得见
+  expect(source).toMatch(/\.cm-wf-row:hover \{ background: var\(--raise-2\); \}/);
   expect(source).toMatch(/\.cm-wf-row > \.cm-wf:hover:not\(:disabled\) \{ background: transparent; \}/);
   // 两步确认整套拿掉，连状态和样式都不许留在文件里
   for (const gone of ["cm-wf-ask", "cm-wf-yes", "cm-wf-no", "wfDelete"]) {
@@ -1555,8 +1568,9 @@ it("删除是一颗 X 图标而不是红字：中性灰，悬停只提亮，不�
     expect(rule).not.toContain(brand);
     expect(hover).not.toContain(brand);
   }
-  expect(hover).toMatch(/color: #fafafa/);
-  expect(hover).toMatch(/background: rgb\(255 255 255 \/ 10%\)/);
+  // 两样都钉 token：#fafafa 与白 10% 都是深色身那一档，浅色身下悬停等于没反馈
+  expect(hover).toMatch(/color: var\(--text-1\)/);
+  expect(hover).toMatch(/background: var\(--raise-3\)/);
 });
 
 /* ── 点开再次创作出的成图：参考位与左边大图摆的都是这张成图自己 ────────────
@@ -2340,14 +2354,14 @@ it('只有一格文字位的工作流不摆附框，请求体也不多出 slot_p
 it('附框没有镜像层，文字色不能继承主框的 transparent', () => {
   const source = readFileSync('src/components/CloneModal.svelte', 'utf8');
   const rule = /^\s*\.cm-textarea-sub\s*\{[^}]*\}/m.exec(source)?.[0] ?? '';
-  expect(rule).toContain('color: #e4e4e7');
-  expect(rule).toContain('background: rgba(0, 0, 0, 0.35)');
+  expect(rule).toContain('color: var(--text-1)');
+  expect(rule).toContain('background: var(--ink-0)');
   expect(rule).not.toMatch(/color:\s*transparent/);
   // 附框搬进卡里之后，卡里那句「框一律透明」先按 .cm-textarea 抓到它，聚焦态权重还更高一档：
   // 不点名 .cm-textarea-sub（含 :focus），台词和原话就糊成同一片，一焦点框整个消失。
   const scoped = /\.cm-composer \.cm-textarea-sub[\s\S]{0,120}?\}/.exec(source)?.[0] ?? '';
   expect(scoped).toContain('.cm-composer .cm-textarea-sub:focus');
-  expect(scoped).toContain('background: rgba(0, 0, 0, 0.35)');
+  expect(scoped).toContain('background: var(--ink-0)');
   // 附框不带镜像类，靠自身颜色可见
   expect(source).toContain('class="cm-textarea cm-textarea-sub"');
   expect(source).toContain('class="cm-textarea cm-textarea-mirror"');
@@ -2955,14 +2969,14 @@ it('音色格不许拿底色当指示：悬停、选中、试听三态都 transp
   const raw = readFileSync('src/components/CloneModal.svelte', 'utf8');
   const css = raw.slice(raw.indexOf('<style>')); // 判样式要看 style 块，整份源码里有同名类名
   expect(css).toMatch(/\.cm-ratio\.is-voice,\s*\.cm-ratio\.is-voice:hover,\s*\.cm-ratio\.is-voice\.is-on\s*\{\s*background:\s*transparent;\s*\}/);
-  expect(css).toMatch(/\.cm-ratio\.is-voice\.is-on \.cm-ratio-label,\s*\.cm-ratio\.is-hearing \.cm-ratio-label\s*\{\s*color:\s*#f24e4e;/);
+  expect(css).toMatch(/\.cm-ratio\.is-voice\.is-on \.cm-ratio-label,\s*\.cm-ratio\.is-hearing \.cm-ratio-label\s*\{\s*color:\s*var\(--accent-text\);/);
   expect(css).toMatch(/\.cm-ratio-face-wrap \{ position: relative/);
   // 右上角那三条是裸条：贴在头像右上角，但没有圆圈底（用户给的参考图就是三根裸条）
   const eq = /\.cm-voice-eq \{[^}]*\}/.exec(css)?.[0] ?? "";
   expect(eq).toContain("position: absolute");
   expect(eq).not.toMatch(/border-radius:\s*50%|width:\s*\d+px|background:\s*#1|box-shadow/);
   const bar = /\.cm-voice-eq i \{[^}]*\}/.exec(css)?.[0] ?? "";
-  expect(bar).toMatch(/background:\s*#f24e4e/);
+  expect(bar).toMatch(/background:\s*var\(--accent\)/);
   expect(bar).toMatch(/border-radius:\s*var\(--r-pill\)/);
   expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.cm-voice-eq i \{ animation: none;/);
 });
@@ -3661,7 +3675,7 @@ it('那一摞是后挂的压在前挂的上头，加载参考那颗压在全摞�
   expect(css).toMatch(/\.cm-dock\s*\{[\s\S]*?position:\s*sticky;[^}]*z-index:\s*3;/);   // 卡底条那层在摞之上
   // 压在最上面的那一格不能是半透的，否则下面那张照片会透上来，空位看着像已经放了东西
   const tiles = [...css.matchAll(/\.cm-tile-add\s*\{[^}]*\}/g)].map((m) => m[0]);
-  expect(tiles.some((r) => /background:\s*#1a1a1e/.test(r))).toBe(true);
+  expect(tiles.some((r) => /background:\s*var\(--ink-2\)/.test(r))).toBe(true);
   expect(tiles[tiles.length - 1]).not.toMatch(/background:/);
 });
 

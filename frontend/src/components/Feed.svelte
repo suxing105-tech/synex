@@ -1794,7 +1794,7 @@ import { hoverPlay } from "../lib/hover-play";
   .audio-wave-sweep {
     position: absolute;
     inset: 0;
-    background: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, .9) 50%, transparent 60%);
+    background: linear-gradient(100deg, transparent 40%, rgb(var(--text-1-rgb) / .9) 50%, transparent 60%);
     -webkit-mask-image: var(--wave);
     mask-image: var(--wave);
     -webkit-mask-size: 100% var(--wave-size-y);
@@ -1824,7 +1824,7 @@ import { hoverPlay } from "../lib/hover-play";
     bottom: 8px;
     height: 2px;
     border-radius: var(--r-0);
-    background: rgba(255, 255, 255, .14);
+    background: rgb(var(--text-1-rgb) / .14);
     pointer-events: none;
   }
   .audio-progress { position: absolute; top: 0; left: 0; height: 2px; border-radius: var(--r-0); background: linear-gradient(90deg, var(--info), var(--accent-2)); opacity: .95; pointer-events: none; transition: width .12s linear; }

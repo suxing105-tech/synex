@@ -97,6 +97,12 @@ const THEME_INVARIANT: Array<{ file: string; value: string; count: number; why: 
   { file: "components/VideoCompare.svelte", value: "#eee", count: 1, why: "B 比对时压在画面里的说明牌：底板是黑遮罩，字跟着主题变深就压在黑底上没了（同 ImageCompare 那颗牌）" },
   { file: "components/VideoCompare.svelte", value: "#aaa", count: 1, why: "B 同一颗胶囊（接缝正中）的描边，和它的黑底一起留在浅侧" },
   { file: "components/MediaPickerModal.svelte", value: "#fff", count: 3, why: "B 选片弹窗里浮在音频封面上的播放键：底下垫着 rgba(0,0,0,.34) 的黑胶片，盘、描边、符号三处两身都得是白；SVG 呈现属性不认 var()，只能写在 style 里由这条钉住" },
+  { file: "components/CloneModal.svelte", value: "#0c0c0e", count: 4, why: "A/B 等待台台阶条上那两条缝：状态卡是压在图上的深色玻璃，缝就是这张卡自己的底色。换成 ink-0 会在浅色身变成红条上开两道白缝" },
+  { file: "components/CloneModal.svelte", value: "#f4f4f5", count: 4, why: "B 压在图上玻璃卡与缩略位玻璃上的读出：等待台那行状态、提示牌、以及缩略位上换图/删除那两颗的字。底板两身都是深色玻璃，字跟着主题变深就一起没了" },
+  { file: "components/CloneModal.svelte", value: "#9d9da4", count: 1, why: "B 同上那一组里弱一档的读出：等待台的已用时" },
+  { file: "components/CloneModal.svelte", value: "#6f6f78", count: 1, why: "B 同一组里最弱那一档：还没走到的台阶。深色玻璃上它只剩「还没轮到」这一层意思，换成 text-3 在浅色身会被读成已走过" },
+  { file: "components/CloneModal.svelte", value: "#8f8f97", count: 1, why: "B 同一组：已经走过的台阶，比未走到的亮一档、比当前那格暗一档，三档关系必须留在同一套白字里" },
+  { file: "components/CloneModal.svelte", value: "#f8a29a", count: 1, why: "B 同一组：正在走的那一格用的是品牌红提亮。底下是深色玻璃不是界面底，换成 accent-text（浅色身那颗是深红）就压在黑底上没了" },
 ];
 
 /** 把白名单登记的次数从命中里扣掉；扣不齐的差额就是「还没销」或「登记过期」。 */
@@ -115,6 +121,59 @@ function splitInvariant() {
   return { left, drift };
 }
 
+/**
+ * 白叠加走的是另一条闸（0.2.67 外观这一轮补的）。
+ *
+ * 为什么 hex 归零还不够：白叠加写的是 rgb(255 255 255 / n%)，hex 棘轮根本看不见它，
+ * 而它是浅色身最容易留的一类 bug —— 白 7% 压在墨底上读得出「亮一点」，压在白底上是 0 反馈，
+ * hover、选中、聚焦环全部静默失效：不报错、不掉任何测试，只有人在浅色身下用一次才看得出来。
+ * 界面自己那一身「比所在面亮一点」有专门的档：--raise-1..4，浅色身自动翻成半透明的黑（见 app.css 两身）。
+ * 唯一留得住白的还是「压在图片上」那一类（同 THEME_INVARIANT 的 B 类）：图片内容未知，
+ * 它的边、扫光、聚焦环必须比任何图都亮，浅色身也一样。canvas 上画的黑白像素是 A 类。
+ * count 是精确值，不是上限：界面上新写一处白叠加就红，删掉一处登记也红。
+ */
+const OVERLAY_INVARIANT: Array<{ file: string; count: number; why: string }> = [
+  { file: "components/CloneModal.svelte", count: 15, why: "B 再次创作弹窗里压在成图/参考图上的那 15 处：等待台的扫光与深色玻璃卡、成图的聚焦外圈与导航钮、参考格的描边、CTA 那颗上的高光和扫光。底下是图片或固定深色玻璃，不是界面底" },
+  { file: "components/CloneCanvas.svelte", count: 2, why: "B 画布那一排的聚焦环，画在图片边线上" },
+  { file: "components/MaskEditor.svelte", count: 8, why: "A 蒙版画布上「白=已涂」的像素（7 处 canvas fillStyle）+ B 压在图上的那圈 70% 白标记" },
+  { file: "components/OutpaintBoard.svelte", count: 1, why: "B 外扩板贴在图片边上的拖拽把手，悬停那层底压在图片上" },
+  { file: "components/SplashOverlay.svelte", count: 1, why: "B 启动页字标上那道扫光：底下是固定深色的启动玻璃，不跟主题" },
+];
+
+/** 全站白叠加：写法两种都认（rgb(255 255 255 / 7%) 与 rgba(255, 255, 255, .07)），注释里不算。 */
+const WHITE_OVERLAY =
+  /rgba?\(\s*255\s*[,\s]\s*255\s*[,\s]\s*255\s*(?:[,\/][^)]*)?\)/g;
+
+function rawOverlayHits() {
+  const hits: string[] = [];
+  for (const file of collectSourceFiles(srcRoot)) {
+    if (DEFINITION_FILES.has(file)) continue;
+    let src = readFileSync(file, "utf8");
+    // app.css 的 --raise-* 定义本身就是白叠加，那是真源，不算命中
+    if (file === appCssPath.replace(/\\/g, "/")) src = src.slice(0, TOKEN_START) + src.slice(TOKEN_END);
+    src = stripComments(src);
+    for (const m of src.match(WHITE_OVERLAY) || []) hits.push(file.slice(srcRoot.length + 1) + " " + m.replace(/\s+/g, " "));
+  }
+  return hits;
+}
+
+describe("白叠加不许压在界面上", () => {
+  it("名单之外的白叠加一处都不许有（走 --raise-* / rgb(var(--text-1-rgb) / n)）", () => {
+    const pool = new Map<string, number>();
+    for (const h of rawOverlayHits()) {
+      const file = h.slice(0, h.indexOf(" "));
+      pool.set(file, (pool.get(file) ?? 0) + 1);
+    }
+    const drift: string[] = [];
+    for (const e of OVERLAY_INVARIANT) {
+      const have = pool.get(e.file) ?? 0;
+      if (have !== e.count) drift.push(e.file + " 登记 " + e.count + " 处、实际 " + have + " 处（" + e.why + "）");
+      pool.delete(e.file);
+    }
+    for (const [file, n] of pool) drift.push(file + " 有 " + n + " 处没登记的白叠加：压在界面上就换 --raise-*");
+    expect(drift, "白叠加名单对不上了：\n" + drift.join("\n")).toEqual([]);
+  });
+});
 /**
  * var() 引用名必须真存在（0.2.67 这轮加的闸）。
  *
@@ -240,19 +299,20 @@ describe("两身都得读得清", () => {
 describe("裸 hex 归零", () => {
   // 终点是 0：外观这一轮把存量按「外壳 → 卡片 → 弹窗 → 文本与设置」一批一批销掉，
   // 每清一批把这里的数字往下调。中途不调小就不算棘轮（存量摆在那儿，新增照样绿）。
-  // 数字只许降不许升；最后一次改成 0，那句提示同时收口成「除白名单外一个不留」。
-  const BASELINE = 130;
+  // 数字只许降不许升。0.2.67 外观这一轮扫到 0，这一行从此是「除白名单外一个不留」：
+  // 想再往上调，唯一的正路是把那处颜色换成 token，或把它登记进 THEME_INVARIANT 并写清为什么两身同值。
+  const BASELINE = 0;
 
   it("两身同值白名单不许与代码分叉：登记的处数必须一处处对得上", () => {
     const { drift } = splitInvariant();
     expect(drift, "THEME_INVARIANT 该改了：" + drift.join(" ; ")).toEqual([]);
   });
 
-  it("token 与 lib/appearance.ts 之外，裸 hex 不超过基线", () => {
+  it("token 与 lib/appearance.ts 之外，除 THEME_INVARIANT 外一个裸 hex 都不留", () => {
     const { left } = splitInvariant();
     expect(
       left.length,
-      `裸 hex 从基线 ${BASELINE} 涨到 ${left.length}：` + left.slice(0, 12).join("、") +
+      `裸 hex 该是 0，现在有 ${left.length} 处：` + left.slice(0, 12).join("、") +
         `。颜色一律引 app.css 的 :root token；要透明度用 --raise-* / --shade-*，` +
         `或 rgb(var(--x-rgb) / n)。确实两身都该同值，就加进 THEME_INVARIANT 并写清理由。`,
     ).toBeLessThanOrEqual(BASELINE);

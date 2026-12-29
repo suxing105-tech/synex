@@ -448,7 +448,7 @@
   .api-card-name { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .api-card-state { font-size: var(--fs-xs); color: var(--warn); }
   .api-card-set { color: var(--success); }
-  .api-key-section { display: grid; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid rgb(255 255 255 / 7%); }
+  .api-key-section { display: grid; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
   .api-key-title { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text-1); }
   .api-key-desc { margin: 0; font-size: var(--fs-xs); line-height: var(--lh-read); color: var(--text-3); }
   .api-legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

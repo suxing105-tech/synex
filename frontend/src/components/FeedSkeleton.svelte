@@ -73,7 +73,7 @@
     left: 0;
     width: 45%;
     pointer-events: none;
-    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .07) 45%, transparent);
+    background: linear-gradient(100deg, transparent, rgb(var(--text-1-rgb) / .07) 45%, transparent);
     animation: sk-shine 1500ms ease-in-out infinite;
   }
   @keyframes sk-in { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }

@@ -3484,7 +3484,7 @@
   .cm-backdrop {
     position: absolute; inset: 0; z-index: 30; padding: var(--sp-5);
     display: flex; align-items: center; justify-content: center;
-    background: #0e0e10;
+    background: var(--ink-0);
   }
   /* 这一层自己就是那块模块底（2026-11-10 第三轮苏醒：「我想让这个左右结构放在一个模块背景上。
      不要看起来像 2 截」）：图在左、控件在右，两块坐在同一张底上才读成一个东西。
@@ -3499,7 +3499,7 @@
      那一列只有 832、面板 792，装不下两栏，跟着 is-stacked 收回上下结构（见 .cm-body）。 */
   .cm-panel {
     position: relative; width: min(1080px, 100%); max-height: 100%; overflow: auto; padding: var(--sp-5) var(--sp-6);
-    border: 1px solid rgb(255 255 255 / 8%); border-radius: var(--r-3); background: #131316; color: #e4e4e7;
+    border: 1px solid var(--line); border-radius: var(--r-3); background: var(--ink-1); color: var(--text-1);
     transition: border-color 160ms ease, box-shadow 160ms ease;
   }
 
@@ -3508,11 +3508,11 @@
      名字长了截断，全名在悬停提示里。整行上下居中——大字与右边那颗 30px 的关闭键同一条中线。 */
   .cm-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin: calc(var(--sp-05) * -1) calc(var(--sp-1) * -1) var(--sp-2); }
   .cm-heading { min-width: 0; }
-  .cm-title { margin: 0; font-size: var(--fs-md); line-height: var(--lh-label); font-weight: 700; color: #fafafa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cm-close { flex: none; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--r-1); color: #8a8a8e; background: transparent; }
-  .cm-close:hover { color: #fafafa; background: rgb(255 255 255 / 10%); }
+  .cm-title { margin: 0; font-size: var(--fs-md); line-height: var(--lh-label); font-weight: 700; color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cm-close { flex: none; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--r-1); color: var(--text-3); background: transparent; }
+  .cm-close:hover { color: var(--text-1); background: var(--raise-3); }
 
-  .cm-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-4); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); color: #f7d9a8; background: #2a2318; border: 1px solid #4a3c22; border-radius: var(--r-2); }
+  .cm-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-4); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); color: var(--warn); background: rgb(var(--warn-rgb) / 0.16); border: 1px solid rgb(var(--warn-rgb) / 0.3); border-radius: var(--r-2); }
 
   /* 左右两栏（2026-11-10 苏醒照旧图：「改回类似之前的这种版式」）：展示图在左、输入卡在右，
      两栏都从顶上开始（align-items: start）。旧图的读法是左图顶到弹窗上沿一路长到底、右列从上往下排；
@@ -3577,10 +3577,10 @@
      480px 那条封顶是给高屏的：屏越高不等于图可以无限大，图一大字小的对比会更难受。
      2026-11-10 改回左右结构：这一格不再独占整宽，独占的是整列高度，两栏那一档按视口高算（见 .cm-body）。
      数不写在这条上：这里只读 --cm-hero-h，值在 .cm-body 那两条里，见上面那段。 */
-  .cm-hero { width: auto; max-width: 100%; max-height: var(--cm-hero-h); object-fit: contain; border-radius: var(--r-3); background: #0c0c0e; }
+  .cm-hero { width: auto; max-width: 100%; max-height: var(--cm-hero-h); object-fit: contain; border-radius: var(--r-3); background: var(--ink-0); }
   /* 展示图下面那行文件名（旧图有这一行，2026-11-10 放回来）：从这一格跳回图库、或一次出几份时，
      认的就是它。长名字截断，完整名字在 title 里。 */
-  .cm-hero-name { margin: var(--sp-05) 0 0; max-width: 100%; font-size: var(--fs-xs); line-height: var(--lh-label); color: #8a8a8e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cm-hero-name { margin: var(--sp-05) 0 0; max-width: 100%; font-size: var(--fs-xs); line-height: var(--lh-label); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* 文件名与它右边那几颗读数并排一行（2026-11-12 苏醒照图：文件名右边那块空位就是留给它们的；
      2026-11-17 又一轮批注：从卡片点进来也要看得见这一份的尺寸，视频还要多一条时长）。
      被挤的只许是名字——省略号本来就长在它身上；读数不许被顶出这一行。
@@ -3595,7 +3595,7 @@
   /* 波形是一张扁的后端 PNG：照搬 cm-hero 的 contain 会把它拉成一大块模糊，这里锁住高度。 */
   .cm-hero-wave { width: min(100%, 560px); height: clamp(88px, 18vh, 148px); object-fit: cover; }
   .cm-hero-audio { width: min(100%, 560px); margin-top: var(--sp-3); height: 36px; }
-  .cm-hero-empty { display: flex; align-items: center; justify-content: center; min-height: 140px; font-size: var(--fs-sm); color: #71717a; }
+  .cm-hero-empty { display: flex; align-items: center; justify-content: center; min-height: 140px; font-size: var(--fs-sm); color: var(--text-3); }
 
   /* ── 生成中这一格：等待台。三层叠——底图慢慢呼吸、一条光带斜着扫过去、中间那张卡报状态。
      2026-11-04 苏醒：「做一个友好的交互动效，减少用户的等待焦虑」。两条规矩：
@@ -3604,8 +3604,8 @@
      ② 节奏一律放慢（呼吸 7.5s、扫光 3.4s），动的是「它还活着」，不是催人。 */
   .cm-stage {
     position: relative; width: min(100%, 620px); height: var(--cm-hero-h);
-    display: flex; align-items: center; justify-content: center; border-radius: var(--r-3); background: #0c0c0e;
-    border: 1px solid rgb(255 255 255 / 6%);
+    display: flex; align-items: center; justify-content: center; border-radius: var(--r-3); background: var(--ink-0);
+    border: 1px solid var(--line);
   }
   /* 裁切在帧上，不在这一格上：底图（inset 负 6%）和扫光都探出框外，得有人裁住；状态卡不能跟着挨裁。
      inset:0 落在边框内侧，圆角照抄父级（父级圆角是外沿的 16，这里等比更圆一点，只会多裁不会露角）。 */
@@ -3638,7 +3638,7 @@
     -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   }
   .cm-stage-orb { display: inline-flex; align-items: flex-end; gap: var(--sp-1); height: 22px; }
-  .cm-stage-orb i { width: 4px; height: 8px; border-radius: var(--r-0); background: linear-gradient(180deg, #ff8a70, #f24e4e); animation: cm-pulse 1.15s ease-in-out infinite; }
+  .cm-stage-orb i { width: 4px; height: 8px; border-radius: var(--r-0); background: linear-gradient(180deg, var(--accent-strong), var(--accent)); animation: cm-pulse 1.15s ease-in-out infinite; }
   .cm-stage-orb i:nth-child(2) { animation-delay: .16s; }
   .cm-stage-orb i:nth-child(3) { animation-delay: .32s; }
   .cm-stage-line { margin: 0; font-size: var(--fs-base); font-weight: 600; color: #f4f4f5; }
@@ -3646,7 +3646,7 @@
   /* 台阶条：只在换档时走一段（900ms 缓动），中间不许自己爬——后端不给整条工作流的剩余时间，
      编一条会自己往前蹭的假百分比比诚实的台阶更坏。两条缝钉在 34% 与 76%：跑最久那一段一眼认得出。 */
   .cm-stage-bar { position: relative; width: 212px; height: 3px; border-radius: var(--r-pill); overflow: hidden; background: rgb(255 255 255 / 10%); }
-  .cm-stage-bar > span { display: block; height: 100%; border-radius: var(--r-pill); background: linear-gradient(90deg, #ff8a70, #f24e4e); transition: width 900ms cubic-bezier(.22, .61, .36, 1); }
+  .cm-stage-bar > span { display: block; height: 100%; border-radius: var(--r-pill); background: linear-gradient(90deg, var(--accent-strong), var(--accent)); transition: width 900ms cubic-bezier(.22, .61, .36, 1); }
   .cm-stage-bar::after { content: ""; position: absolute; inset: 0; pointer-events: none;
     background-image: linear-gradient(90deg, transparent calc(34% - 1px), #0c0c0e calc(34% - 1px), #0c0c0e calc(34% + 1px), transparent calc(34% + 1px)),
       linear-gradient(90deg, transparent calc(76% - 1px), #0c0c0e calc(76% - 1px), #0c0c0e calc(76% + 1px), transparent calc(76% + 1px)); }
@@ -3663,13 +3663,13 @@
   .cm-hero-out { position: relative; display: block; padding: 0; border: 0; background: transparent; cursor: pointer; }
   .cm-hero-new { animation: cm-hero-in 320ms cubic-bezier(.22, .61, .36, 1); }
   .cm-hero-out:hover .cm-hero-new, .cm-hero-out:focus-visible .cm-hero-new { outline: 1px solid rgb(255 255 255 / 24%); outline-offset: 3px; }
-  .cm-hero-out-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: var(--r-circle); color: #fafafa; background: rgb(12 12 14 / 62%); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .cm-hero-out-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: var(--r-circle); color: #f4f4f5; background: rgb(12 12 14 / 62%); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   .cm-hero-out-hint { position: absolute; right: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); color: #f4f4f5; border-radius: var(--r-pill); background: rgb(12 12 14 / 74%); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; transition: opacity 140ms ease; }
   .cm-hero-out:hover .cm-hero-out-hint, .cm-hero-out:focus-visible .cm-hero-out-hint { opacity: 1; }
   .cm-hero-pager { display: flex; align-items: center; gap: var(--sp-2); }
-  .cm-hero-nav { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: var(--r-circle); color: #c9c9cf; background: rgb(255 255 255 / 7%); border: 1px solid rgb(255 255 255 / 8%); cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
-  .cm-hero-nav:hover { color: #fafafa; background: rgb(255 255 255 / 14%); }
-  .cm-hero-count { font-size: var(--fs-xs); color: #8a8a8e; font-variant-numeric: tabular-nums; }
+  .cm-hero-nav { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: var(--r-circle); color: var(--text-2); background: rgb(255 255 255 / 7%); border: 1px solid rgb(255 255 255 / 8%); cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
+  .cm-hero-nav:hover { color: var(--text-1); background: rgb(255 255 255 / 14%); }
+  .cm-hero-count { font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
   @keyframes cm-hero-in { from { opacity: 0; transform: scale(.985) translateY(6px); } to { opacity: 1; transform: none; } }
   /* 不想看动效的人：等待台照样报状态、照样换档，只是不呼吸不扫光不跳——信息一条不少。 */
   @media (prefers-reduced-motion: reduce) {
@@ -3681,7 +3681,7 @@
 
   .cm-right { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
   .cm-block { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
-  .cm-block-title { margin: 0; font-size: var(--fs-base); font-weight: 600; color: #ececef; }
+  .cm-block-title { margin: 0; font-size: var(--fs-base); font-weight: 600; color: var(--text-1); }
 
   /* 一次输入从上往下排（2026-11-10 苏醒照旧图：「改回类似之前的这种版式」）：参考在上、话在下、
      操作钉在卡底，两块各带一行小标题。11-04 那一版是「素材在左、话在右」，代价是参考那一摞只有
@@ -3735,18 +3735,18 @@
     .cm-ref-cell { transition: none; }
     .cm-ref-stack .cm-ref-cell:hover, .cm-ref-stack .cm-ref-cell:focus-within { transform: none; }
   }
-  .cm-tile { position: relative; width: 84px; height: 84px; overflow: hidden; border-radius: var(--r-3); background: #141417; border: 1px solid rgb(255 255 255 / 7%); }
+  .cm-tile { position: relative; width: 84px; height: 84px; overflow: hidden; border-radius: var(--r-3); background: var(--ink-1); border: 1px solid rgb(255 255 255 / 7%); }
   .cm-tile-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
-  .cm-tile-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); padding: 0; font-size: var(--fs-sm); color: #d4d4d8; background: #1a1a1e; cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease; }
+  .cm-tile-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); padding: 0; font-size: var(--fs-sm); color: var(--text-1); background: var(--ink-2); cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease; }
   /* 音频格子里那是波形图（840×360 的透明 PNG）：cover 会把波形切成一条中线，contain 才看得出起伏。
      背景压深一档，透明的波形才不会和卡片糊成一片。 */
-  .cm-tile-audio { background: #101013; }
+  .cm-tile-audio { background: var(--ink-0); }
   .cm-tile-audio .cm-tile-img { object-fit: contain; padding: var(--sp-3) var(--sp-2); }
-  .cm-tile-add:hover { background: #232327; border-color: rgb(255 255 255 / 14%); }
+  .cm-tile-add:hover { background: var(--ink-2); border-color: var(--line-strong); }
   /* 整块缩略图都是替换的热区：这一层铺满格子，只管接点击，画面还是底下那张图。 */
   .cm-tile-pick { position: absolute; inset: 0; display: block; padding: 0; border: 0; background: transparent; cursor: pointer; }
   .cm-tile-swap,
-  .cm-tile-x { position: absolute; display: flex; align-items: center; justify-content: center; color: #fafafa; background: rgba(18, 18, 20, 0.78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; transition: opacity 140ms ease, background-color 140ms ease; cursor: pointer; }
+  .cm-tile-x { position: absolute; display: flex; align-items: center; justify-content: center; color: #f4f4f5; background: rgba(18, 18, 20, 0.78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; transition: opacity 140ms ease, background-color 140ms ease; cursor: pointer; }
   .cm-tile-swap { left: 50%; top: 50%; width: 30px; height: 30px; border-radius: var(--r-circle); transform: translate(-50%, -50%); pointer-events: none; }
   /* 无障碍：20×20 够不着 24（WCAG 2.5.8）。抬到 24 的同时把偏移收 2px，
      圆心还在原来的位置，看着只是那颗稍微实了一点点。 */
@@ -3757,7 +3757,7 @@
   .cm-tile:focus-within .cm-tile-x { opacity: 1; }
   .cm-tile-pick:hover .cm-tile-swap,
   .cm-tile-x:hover { background: rgba(38, 38, 42, 0.95); }
-  .cm-tile-x:hover { color: #f87171; }
+  .cm-tile-x:hover { color: var(--danger); }
   /* 编号摆在格子下面（横排之后照片不再互相压着，下沿是空的，读得清了）。提示词里写的是 @图片1，
      编号必须一眼对得上是谁，所以这一行不省。 */
   .cm-ref-caption {
@@ -3789,7 +3789,7 @@
      正文被划蓝一片。挂在面板上而不是 body 上，弹窗一卸载这些样式跟着就没了。 */
   .cm-panel.is-grabbing { cursor: nwse-resize; user-select: none; }
   .cm-panel:focus-within {
-    border-color: rgb(255 255 255 / 20%);
+    border-color: var(--line-strong);
     box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.07);
   }
   /* 打字框自己的边回到基类那档；底色仍留透明——字是高亮层那层显示的，框一填死就把高亮糊掉了。 */
@@ -3800,7 +3800,7 @@
   /* 附框（参考音频的原话那种）搬进卡里之后，上面那条「卡里的框一律透明」会连它一起吃掉——
      台词和原话糊成同一片，人就分不清哪一格念什么。给它把底和边要回来（同权重，靠顺序赢）。 */
   .cm-composer .cm-textarea-sub,
-  .cm-composer .cm-textarea-sub:focus { background: rgba(0, 0, 0, 0.35); border-color: rgb(255 255 255 / 8%); }
+  .cm-composer .cm-textarea-sub:focus { background: var(--ink-0); border-color: var(--line); }
   /* 素材与话之间不画分隔线：两块上面各有各的小标题，标题就是分组，再画一条线反而把参考框成
      「另一块区域」。 */
   /* 卡底那几行灰字撤了（2026-11-04 苏醒：「这种小字提示也删掉」）：说明不再另起一段摆进版面，
@@ -3818,15 +3818,15 @@
   /* 空格子的底走不透明的 #1a1a1e（和上面那条 .cm-tile-add 同一个色），不再用 4% 白半透：
      叠放反过来之后，末尾那一格是压在最上面的，半透的话会把下面那张照片透上来——
      一个空位看着像已经放了东西。（贴在深色卡上时两种底差不到 1 个 RGB，看不出区别。） */
-  .cm-tile-add { border-style: dashed; border-color: rgb(255 255 255 / 12%); }
-  .cm-tile-add:hover { border-color: rgb(255 255 255 / 26%); }
+  .cm-tile-add { border-style: dashed; border-color: var(--line); }
+  .cm-tile-add:hover { border-color: var(--line-strong); }
 
   /* 悬停放大的那一张：只负责让人看清是哪份素材。不接点击（pointer-events:none，
      否则鼠标一移过去就把格子的离开事件吃掉、放大图赖着不走），也不进可访问树——
      格子的 title 早把「槽位｜文件名」念过一遍了。 */
   .cm-ref-zoom {
     position: fixed; z-index: 9; overflow: hidden; border-radius: var(--r-3);
-    border: 1px solid rgb(255 255 255 / 12%); background: #0c0c0e;
+    border: 1px solid var(--line); background: var(--ink-0);
     box-shadow: 0 22px 54px rgba(0, 0, 0, 0.6); pointer-events: none;
   }
   /* 宽高由 refZoomFor 按这份素材的真实比例写在行内，所以 cover 不会裁——比例本来就是它算出来的。 */
@@ -3834,9 +3834,9 @@
   .cm-ref-zoom-cap {
     position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: baseline;
     justify-content: space-between; gap: var(--sp-2); margin: 0; padding: var(--sp-5) var(--sp-3) var(--sp-2);
-    font-size: var(--fs-xs); color: #e8e8ec; background: linear-gradient(180deg, transparent, rgba(8, 8, 10, 0.88));
+    font-size: var(--fs-xs); color: var(--text-1); background: linear-gradient(180deg, transparent, rgba(8, 8, 10, 0.88));
   }
-  .cm-ref-zoom-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #9a9aa2; }
+  .cm-ref-zoom-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
 
   /* 标题右边那个只读标签：告诉他现在是哪种生成方式，但它不是按钮。 */
   .cm-form { display: contents; }
@@ -3844,16 +3844,16 @@
   /* 高亮遮罩和 textarea 是叠在一起的两层字，盒模型 / 字体 / 折行规则必须一字不差，
      所以两边写进同一条规则：谁要改排版就一起改，拆开改第一次滚动就会看见高亮在飘。 */
   .cm-prompt-bg, .cm-textarea { display: block; box-sizing: border-box; width: 100%; padding: var(--sp-3) var(--sp-3); border: 1px solid transparent; font-family: inherit; font-size: var(--fs-sm); line-height: var(--lh-read); white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; }
-  .cm-prompt-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; border-radius: var(--r-2); color: #e4e4e7; background: rgba(0, 0, 0, 0.35); }
-  .cm-textarea { position: relative; z-index: 1; background: transparent; border-color: rgb(255 255 255 / 8%); border-radius: var(--r-2); resize: vertical; }
+  .cm-prompt-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; border-radius: var(--r-2); color: var(--text-1); background: var(--ink-0); }
+  .cm-textarea { position: relative; z-index: 1; background: transparent; border-color: var(--line); border-radius: var(--r-2); resize: vertical; }
   /* 提示词框跟着窗口高矮走：窗口矮的时候先让提示词框让出高度，而不是把下面那排按钮挤出弹窗 ——
      「生成中」和「取消」看不见、要滚动才点得到的弹窗，不算能用。 */
   /* 高度不写死了：空着两行、写长了才撑（见 autosizePrompt）。这里只兜住下限，JS 没跑也不至于塌成一条。 */
   .cm-textarea { min-height: 46px; height: auto; }
   /* 透明字只属于「背后有镜像高亮层」的主框：文字由 .cm-prompt-bg 那层显示。
      这条要是挂回 .cm-textarea，任何复用该类的框都会变成看不见字的盲打框。 */
-  .cm-textarea-mirror { color: transparent; caret-color: #f24e4e; }
-  .cm-textarea:focus { border-color: rgb(255 255 255 / 22%); outline: none; }
+  .cm-textarea-mirror { color: transparent; caret-color: var(--accent-text); }
+  .cm-textarea:focus { border-color: var(--line-strong); outline: none; }
   .cm-textarea::placeholder { color: var(--text-3); opacity: 1; }
   /* 优化中 / 生成中：提示词压暗、读着不能改（2026-11-16 苏醒）。
      用 readonly 不用 disabled——disabled 的框连不上焦、选不中，想复制一句还得先等它跑完。
@@ -3862,10 +3862,10 @@
   .cm-prompt-wrap.is-locked .cm-textarea { cursor: default; }
   .cm-prompt-wrap.is-locked .cm-prompt-grip { opacity: .3; }
   /* 附框（参考音频的原话那种）比主框矮：它是「别乱动」的东西，占了大半个弹窗反而没人看台词 */
-  .cm-textarea-sub { height: auto; min-height: 60px; color: #e4e4e7; background: rgba(0, 0, 0, 0.35); }
+  .cm-textarea-sub { height: auto; min-height: 60px; color: var(--text-1); background: var(--ink-0); }
   .cm-sub-prompt-title { margin-top: var(--sp-3); }
   /* 高亮只许动颜色和背景：padding / border / font-weight 都会推字节，一改高亮就和光标错位。 */
-  .cm-mention-hl { color: #ff6a4d; }
+  .cm-mention-hl { color: var(--accent-text); }
   /* 提示词框右下角那一排的容器：每颗各占 24×24，谁的条件不成立谁不在，最右边那颗永远落在同一格。
      整条从 right:24 起——让开拉高手柄那颗 14px（它占 right:4 起那一格），命中区 24 是硬底线。
      z-index 4：压过镜像层 0 和输入框 1，被 mention 弹层（6）盖住，与拉高手柄 3 不重叠。 */
@@ -3906,7 +3906,7 @@
   .cm-prompt-grip::before {
     content: ""; position: absolute; inset: 0;
     clip-path: polygon(100% 0, 100% 100%, 0 100%);
-    background: repeating-linear-gradient(135deg, transparent 0 3px, #9a9aa2 3px 4.5px);
+    background: repeating-linear-gradient(135deg, transparent 0 3px, var(--text-2) 3px 4.5px);
   }
   .cm-prompt-grip:hover, .cm-prompt-grip.is-live, .cm-prompt-grip:focus-visible { opacity: 1; }
   /* 关掉动效的人不该看不见它：这一档不压暗，只是不再有那 140ms 的过渡 */
@@ -3924,8 +3924,8 @@
   @media (prefers-reduced-motion: reduce) {
     .cm-prompt-tools > button.is-busy { animation: none; }
   }
-  .cm-note { margin: 0; font-size: var(--fs-xs); color: #71717a; }
-  .cm-empty { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); font-size: var(--fs-sm); color: #a1a1aa; background: #1b1b1f; border: 1px dashed #33333a; border-radius: var(--r-2); }
+  .cm-note { margin: 0; font-size: var(--fs-xs); color: var(--text-3); }
+  .cm-empty { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); background: var(--ink-2); border: 1px dashed var(--line-strong); border-radius: var(--r-2); }
 
   /* 让位顺序写死在这一行：右边按钮组不参与压缩（「取消」那一格连静止时都提前占好，按下生成的一瞬间
      右边宽度不变），左边每一格 min-width:0 可以被压缩；容器真装不下就整排换行，让位的永远是左边
@@ -3951,13 +3951,13 @@
        底色跟模块底同一支 #131316（2026-11-10 第三轮：模块底搬到 .cm-panel 上了）：这条住在模块里，
        比模块亮一档或暗一档都会读成外挂的一块板；同色就等于看不见这块板，只在滚动时把从它底下
        过去的字压住。旧值 #0b0b0c 是当年 composer 那张卡下沿的合成色，那张卡的面已经撤了。 */
-    background: #131316;
+    background: var(--ink-1);
   }
   /* 上面那 14px 是一条渐隐，不是分隔线：钉住时滚上来的字在这里淡掉，比被这条的上沿切一刀干净。
      不占布局、不接点击（pointer-events:none），弹层与按钮都不受影响。 */
   .cm-dock::before {
     content: ""; position: absolute; left: 0; right: 0; top: -14px; height: 14px;
-    background: linear-gradient(180deg, rgb(19 19 22 / 0) 0%, #131316 100%);
+    background: linear-gradient(180deg, rgb(19 19 22 / 0) 0%, var(--ink-1) 100%);
     pointer-events: none;
   }
   .cm-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; }
@@ -3979,8 +3979,8 @@
      图标 + 名字 + 下拉箭头已经把「这是一颗能点的当前值」说完了，外面再套一圈框是重复表达。
      静止态完全透明，只在悬浮和展开时给一层极淡的底当反馈——radius 留着，那是反馈的形状不是框。
      左右内边距从 13 收到 10：没有框之后，间隔由 padding + gap 给，读起来还是三件事。 */
-  .cm-pill { position: relative; z-index: 5; flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--sp-2); height: 34px; padding: 0 var(--sp-3); font-size: var(--fs-sm); color: #d4d4d8; background: transparent; border: 0; border-radius: var(--r-pill); cursor: pointer; transition: background 140ms ease, color 140ms ease; }
-  .cm-pill:hover:not(:disabled) { color: #fafafa; background: rgb(255 255 255 / 7%); }
+  .cm-pill { position: relative; z-index: 5; flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--sp-2); height: 34px; padding: 0 var(--sp-3); font-size: var(--fs-sm); color: var(--text-1); background: transparent; border: 0; border-radius: var(--r-pill); cursor: pointer; transition: background 140ms ease, color 140ms ease; }
+  .cm-pill:hover:not(:disabled) { color: var(--text-1); background: var(--raise-2); }
   .cm-pill-text { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* 箭头不参与压缩，被挤的只许是中间那段名字（svg 自带尺寸，压不动） */
   .cm-chevron { display: inline-flex; flex: none; transition: transform 160ms ease; }
@@ -3992,7 +3992,7 @@
   .cm-pop {
     position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 5; width: 328px; max-height: 46vh; overflow: auto;
     display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4);
-    border: 1px solid rgb(255 255 255 / 9%); border-radius: var(--r-3); background: #1a1a1e;
+    border: 1px solid var(--line); border-radius: var(--r-3); background: var(--ink-2);
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
   }
   /* 「画面参数」这一层反过来贴胶囊右边缘往左长（2026-11-10 苏醒照图：「这个弹出菜单会被吃掉一些看不见」）。
@@ -4002,7 +4002,7 @@
      贴右长就回到右栏之内：那颗的右边缘本来就在栏内，328 < 右栏净宽 498。
      写两条类名是为了压过窄窗口那条 .cm-pop { width: min(328px, 78vw) }：锚点换了，封顶得跟着换来源。 */
   .cm-pop.cm-pop-params { left: auto; right: 0; width: min(328px, var(--cm-pop-left, 328px)); }
-  .cm-pop-title { margin: var(--sp-05) 0 0; font-size: var(--fs-sm); color: #a1a1aa; }
+  .cm-pop-title { margin: var(--sp-05) 0 0; font-size: var(--fs-sm); color: var(--text-2); }
 /* 开关那一颗的行：名字在左、开关在右（与下面 .cm-custom 那种「帽子＋值」同一套摆法）。
    开关本体不在这里画，用 app.css 里的 .settings-switch，全站只有一枚开关。 */
 .cm-switch-row {
@@ -4024,12 +4024,12 @@
   max-content 就是「图标 + 四个字 + 勾」那么宽；留 152 的地板防止哪天名字更短时空成一格。 */
   .cm-pop-kind { left: 0; right: auto; width: max-content; min-width: 152px; max-width: 78vw; gap: 3px; padding: var(--sp-2); }
   .cm-kind-row { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-2); }
-  .cm-kind-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; color: #a1a1aa; }
-  .cm-kind-check { flex: none; display: inline-flex; color: #e4e4e7; }
+  .cm-kind-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; color: var(--text-2); }
+  .cm-kind-check { flex: none; display: inline-flex; color: var(--text-1); }
   /* 三颗里它最窄，也最不能截断——截成「图片生…」没人认得那是干什么的。让位的是工作流那颗的名字。 */
   .cm-pill-kind { flex: none; }
   /* 展开态：名字提亮 + 一层淡底。不再描边——静止态没有边，展开时凭空长出一圈边就是闪烁。 */
-  .cm-pill-kind.is-on { color: #fff; background: rgb(255 255 255 / 9%); }
+  .cm-pill-kind.is-on { color: var(--text-1); background: var(--raise-2); }
   /* API 那一屏要装两列（左列服务商 + 右列模型清单），宽度只在这一屏放开。
      别写 100%：这块弹层的包含块是那颗胶囊外面那一格（position:relative），100% = 胶囊那么宽。
      封顶只认实测值（--cm-pop-wf-room），锚点两侧各量一份、哪边宽往哪边长：
@@ -4045,7 +4045,7 @@
      判据跟着那份实测余量走（见 lib/clone-pop-anchor.ts 的 apiPopFitsTwoCols），不照视口宽度猜：
      侧栏与详情栏都开着时窗口 1304 而面板只有 657，照视口判会以为放得下，实际把右列切成半截字。 */
   .cm-pop-wf.is-api.is-one-col .cm-api { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
-  .cm-pop-wf.is-api.is-one-col .cm-api-side { padding-right: 0; padding-bottom: var(--sp-1); border-right: 0; border-bottom: 1px solid rgb(255 255 255 / 8%); }
+  .cm-pop-wf.is-api.is-one-col .cm-api-side { padding-right: 0; padding-bottom: var(--sp-1); border-right: 0; border-bottom: 1px solid var(--line); }
   /* 叠成一列就没有右列要对齐了，那格空的留着是在标签和服务商之间凭空多一行。 */
   .cm-pop-wf.is-api.is-one-col .cm-api-cap-void { display: none; }
   /* 本机那一屏那一列行。包一层是为了让 else 挂在外层 if 上（见模板那三条注释），所以行距自己守。 */
@@ -4054,18 +4054,18 @@
      原来是 172，多出来的宽度全给了右边那列的模型名（2026-11-11 苏醒：右边显示具体模型名称即可）。 */
   /* 行距 3 = 原来那句标签与服务商行之间的那 3px（左列自己的 gap 从现在起只管服务商与服务商之间），列距 10 不变。 */
   .cm-api { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 3px var(--sp-3); min-height: 0; }
-  .cm-api-side { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-right: var(--sp-3); border-right: 1px solid rgb(255 255 255 / 8%); }
+  .cm-api-side { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-right: var(--sp-3); border-right: 1px solid var(--line); }
   /* 左内边距 8 与服务商行那颗图标的左内边距同一个数（原来 6：实测标签墨迹左沿 731、图标左沿 733，差 2px）。 */
-  .cm-api-cap { margin: var(--sp-05) 0 0; padding: 0 var(--sp-2); font-size: var(--fs-2xs); color: #7f7f87; }
+  .cm-api-cap { margin: var(--sp-05) 0 0; padding: 0 var(--sp-2); font-size: var(--fs-2xs); color: var(--text-3); }
   /* 服务商那一行：图标方块 + 名字 + 右箭头（小字两行 2026-11-11 撤，见模板那条注释）。
      选中态走 aria-current，不走 aria-pressed——全局 .fill-interactions 会把 pressed 的按钮整颗刷成品牌红底黑字（0.2.34 那轮在设置页栽过一次）。 */
   /* 行高走 --ctl-md 32：26 的图标方块 + 上下各 3 = 32，右边那一行模型也是 32 那一档（见下面 .cm-wf.cm-api-model），
      同一行高才有同一条中线。原来是 7+26+7=40，比模型行高出 6，再叠上标签行顶下来的 18.75，两列怎么都对不齐。 */
-  .cm-api-vendor { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--ctl-md); padding: 3px var(--sp-2); text-align: left; color: #d4d4d8; background: transparent; border-radius: var(--r-2); cursor: pointer; }
-  .cm-api-vendor:hover, .cm-api-vendor[aria-current="true"] { color: #fafafa; background: rgb(255 255 255 / 7%); }
-  .cm-api-vendor-mark { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-1); color: #93c5fd; background: rgb(59 130 246 / 14%); }
+  .cm-api-vendor { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--ctl-md); padding: 3px var(--sp-2); text-align: left; color: var(--text-1); background: transparent; border-radius: var(--r-2); cursor: pointer; }
+  .cm-api-vendor:hover, .cm-api-vendor[aria-current="true"] { color: var(--text-1); background: var(--raise-2); }
+  .cm-api-vendor-mark { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-1); color: var(--info); background: rgb(59 130 246 / 14%); }
   .cm-api-vendor-name { flex: 1; min-width: 0; font-size: var(--fs-sm); }
-  .cm-api-vendor-arrow { flex: none; display: inline-flex; color: #7f7f87; }
+  .cm-api-vendor-arrow { flex: none; display: inline-flex; color: var(--text-3); }
   /* 左下角那一格：族徽 + 当前那条的名字 + 挂在哪一家。顶边一条线把它和上面的清单分开。 */
   .cm-api-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow: auto; }
   /* 模型名允许折两行：这一屏要的就是「用的哪个模型」，截成「即梦 Seedream v…」等于白改。
@@ -4079,53 +4079,53 @@
   .cm-api-model .cm-wf-tag { margin-top: 1px; }
   /* 行末三态：中性说的是「当前」，黄的是差一步配置，红的才是「没验过」。
      别把三态刷成同一个红——那等于把「还没验」和「还没配」说成一件事。 */
-  .cm-wf-tag-warn { color: #fbbf24; background: rgb(245 158 11 / 16%); }
-  .cm-wf-tag-ok { color: #4ade80; background: rgb(34 197 94 / 16%); }
-  .cm-wf-tag-cur { color: #e4e4e7; background: rgb(255 255 255 / 12%); }
+  .cm-wf-tag-warn { color: var(--warn); background: rgb(245 158 11 / 16%); }
+  .cm-wf-tag-ok { color: var(--success); background: rgb(34 197 94 / 16%); }
+  .cm-wf-tag-cur { color: var(--text-1); background: var(--raise-3); }
   /* 弹层顶部那两屏：像同一颗胶囊里的两段，选中那段提亮，不额外占一行标题 */
-  .cm-pop-tabs { display: flex; gap: var(--sp-1); padding: var(--sp-05); margin-bottom: var(--sp-05); background: rgb(255 255 255 / 4%); border-radius: var(--r-2); }
+  .cm-pop-tabs { display: flex; gap: var(--sp-1); padding: var(--sp-05); margin-bottom: var(--sp-05); background: var(--raise-1); border-radius: var(--r-2); }
   .cm-pop-tab {
     flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1);
-    padding: var(--sp-1) 0; font-size: var(--fs-xs); color: #a1a1aa; background: transparent; border-radius: var(--r-1);
+    padding: var(--sp-1) 0; font-size: var(--fs-xs); color: var(--text-2); background: transparent; border-radius: var(--r-1);
     transition: background-color 120ms ease, color 120ms ease;
   }
-  .cm-pop-tab[aria-pressed="true"] { color: #fafafa; background: rgb(255 255 255 / 9%); }
-  .cm-pop-tab-count { font-size: var(--fs-2xs); color: #f87171; background: rgb(var(--accent-rgb) / 0.16); border-radius: var(--r-pill); padding: 0 var(--sp-2); }
-  .cm-pop-empty { margin: var(--sp-05) 0; padding: 0 var(--sp-1); font-size: var(--fs-xs); color: #a1a1aa; }
-  .cm-pop-sep { height: 1px; margin: var(--sp-1) 0; background: rgb(255 255 255 / 8%); }
-  .cm-wf { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); color: #d4d4d8; text-align: left; background: transparent; border-radius: var(--r-2); cursor: pointer; }
-  .cm-wf:hover:not(:disabled) { background: rgb(255 255 255 / 7%); color: #fafafa; }
+  .cm-pop-tab[aria-pressed="true"] { color: var(--text-1); background: var(--raise-2); }
+  .cm-pop-tab-count { font-size: var(--fs-2xs); color: var(--accent-text); background: rgb(var(--accent-rgb) / 0.16); border-radius: var(--r-pill); padding: 0 var(--sp-2); }
+  .cm-pop-empty { margin: var(--sp-05) 0; padding: 0 var(--sp-1); font-size: var(--fs-xs); color: var(--text-2); }
+  .cm-pop-sep { height: 1px; margin: var(--sp-1) 0; background: var(--line); }
+  .cm-wf { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); color: var(--text-1); text-align: left; background: transparent; border-radius: var(--r-2); cursor: pointer; }
+  .cm-wf:hover:not(:disabled) { background: var(--raise-2); color: var(--text-1); }
   .cm-wf:disabled { opacity: .5; cursor: default; }
   .cm-wf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cm-wf-tag { flex: none; padding: 1px var(--sp-2); font-size: var(--fs-2xs); color: #f87171; background: rgb(var(--accent-rgb) / 0.16); border-radius: var(--r-pill); }
+  .cm-wf-tag { flex: none; padding: 1px var(--sp-2); font-size: var(--fs-2xs); color: var(--accent-text); background: rgb(var(--accent-rgb) / 0.16); border-radius: var(--r-pill); }
   /* 图片和视频的工作流排在同一份清单里，出片还是出图得一眼分得开（颜色之外还有字，不靠颜色独担信息）。 */
   /* 族徽定宽并钉在名字前面：宽度一致 + 位置固定，两行工作流的名称才在同一条竖线上。 */
-  .cm-wf-kind { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 1px 0; font-size: var(--fs-2xs); color: #93c5fd; background: rgb(59 130 246 / 14%); border-radius: var(--r-pill); }
+  .cm-wf-kind { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 1px 0; font-size: var(--fs-2xs); color: var(--info); background: rgb(59 130 246 / 14%); border-radius: var(--r-pill); }
   .cm-wf-lead { flex: none; display: flex; align-items: center; justify-content: center; width: 34px; }
-  .cm-wf-kind-video { color: #fbbf24; background: rgb(245 158 11 / 16%); }
-  .cm-wf-kind-audio { color: #c4b5fd; background: rgb(139 92 246 / 16%); }
+  .cm-wf-kind-video { color: var(--warn); background: rgb(245 158 11 / 16%); }
+  .cm-wf-kind-audio { color: var(--info); background: rgb(139 92 246 / 16%); }
   /* 一行一条工作流：整行就是一颗胶囊，名字和那颗 X 在同一个亮面上，不再像并排的两个控件 */
   .cm-wf-row { display: flex; align-items: center; gap: var(--sp-05); padding-right: var(--sp-1); border-radius: var(--r-2); transition: background-color 120ms ease; }
-  .cm-wf-row:hover { background: rgb(255 255 255 / 7%); }
+  .cm-wf-row:hover { background: var(--raise-2); }
   /* 名字自己不再画底，底色归整行；不然名字亮一块、X 亮另一块，看着还是分开的 */
   .cm-wf-row > .cm-wf { flex: 1; min-width: 0; padding-right: 0; border-radius: var(--r-2) 0 0 var(--r-2); }
   .cm-wf-row > .cm-wf:hover:not(:disabled) { background: transparent; }
-  .cm-wf-row:hover > .cm-wf:not(:disabled) { color: #fafafa; }
+  .cm-wf-row:hover > .cm-wf:not(:disabled) { color: var(--text-1); }
   /* 删除是一颗中性灰的 X 图标：这里整片菜单都是深色中性调，红色（品牌色）摆上来太抢 */
   .cm-wf-del {
     flex: none; display: grid; place-items: center; width: 24px; height: 24px;
-    color: #8f8f96; background: transparent;
+    color: var(--text-3); background: transparent;
     border-radius: var(--r-1); cursor: pointer; opacity: 0; visibility: hidden;
     transition: opacity 120ms ease, color 120ms ease, background 120ms ease;
   }
   .cm-wf-row:hover .cm-wf-del, .cm-wf-del:focus-visible { opacity: 1; visibility: visible; }
-  .cm-wf-del:hover:not(:disabled) { color: #fafafa; background: rgb(255 255 255 / 10%); }
+  .cm-wf-del:hover:not(:disabled) { color: var(--text-1); background: var(--raise-3); }
   .cm-wf-del:disabled { cursor: default; }
   .cm-file { display: none; }
   .cm-ratio-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
-  .cm-ratio { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-05); border-radius: var(--r-2); color: #b8b8bf; background: transparent; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
-  .cm-ratio:hover { background: rgb(255 255 255 / 6%); color: #e4e4e7; }
-  .cm-ratio.is-on { background: rgb(255 255 255 / 13%); color: #fafafa; }
+  .cm-ratio { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-05); border-radius: var(--r-2); color: var(--text-2); background: transparent; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+  .cm-ratio:hover { background: var(--raise-2); color: var(--text-1); }
+  .cm-ratio.is-on { background: var(--raise-3); color: var(--text-1); }
   .cm-ratio-box { border: 1.5px solid currentColor; border-radius: var(--r-0); opacity: .85; }
   .cm-ratio-flat { height: 26px; display: flex; align-items: center; font-size: var(--fs-base); }
   /* 戏种那格的图形走音色脸同一个 40px 脸位（不是圆点那 26px）：同一个面板里摆着两组按钮，
@@ -4134,7 +4134,7 @@
   .cm-ratio-label { font-size: var(--fs-xs); white-space: nowrap; }
   /* 内置音色那一格：40px 圆脸。选中时用品牌色描一圈，和顶上音频模式那三颗同一个色，
      不新造一套选中语言；未选中只留一层极淡的内描边，免得黑底头像看起来像没图。 */
-  .cm-ratio-face { width: 40px; height: 40px; border-radius: var(--r-circle); object-fit: cover; background: #2a2a2e; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%); }
+  .cm-ratio-face { width: 40px; height: 40px; border-radius: var(--r-circle); object-fit: cover; background: var(--ink-3); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%); }
   .cm-ratio.is-on .cm-ratio-face { box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb) / 0.85), 0 0 0 1px rgb(0 0 0 / 45%); }
   /*
    * 音色那一格不拿底色当指示：用户是挨个点九个脸听音色的，每点一下换一块灰底，
@@ -4146,14 +4146,14 @@
   .cm-ratio.is-voice:hover,
   .cm-ratio.is-voice.is-on { background: transparent; }
   .cm-ratio.is-voice.is-on .cm-ratio-label,
-  .cm-ratio.is-hearing .cm-ratio-label { color: #f24e4e; }
+  .cm-ratio.is-hearing .cm-ratio-label { color: var(--accent-text); }
   .cm-ratio-face-wrap { position: relative; width: 40px; height: 40px; }
   .cm-voice-sample { display: none; }
   /* 右上角那三条：不要圆圈底，就是三根裸着的品牌红窄条压在头像右上角（用户给的那张图）。
      静置时从左到右 6/10/14px 一阶梯，跑起来各自绕底边缩放，错开相位就是波形。
      压到浅色头像上靠一层很淡的投影撑住，深底上看不出来。 */
   .cm-voice-eq { position: absolute; top: -1px; right: -5px; display: flex; align-items: flex-end; gap: var(--sp-05); height: 14px; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 45%)); }
-  .cm-voice-eq i { width: 3px; border-radius: var(--r-pill); background: #f24e4e; transform-origin: bottom center; animation: cm-voice-eq 900ms ease-in-out infinite; }
+  .cm-voice-eq i { width: 3px; border-radius: var(--r-pill); background: var(--accent); transform-origin: bottom center; animation: cm-voice-eq 900ms ease-in-out infinite; }
   .cm-voice-eq i:nth-child(1) { height: 6px; animation-delay: -300ms; }
   .cm-voice-eq i:nth-child(2) { height: 10px; animation-delay: -150ms; }
   .cm-voice-eq i:nth-child(3) { height: 14px; }
@@ -4166,45 +4166,45 @@
     .cm-voice-eq i { animation: none; }
   }
 
-  .cm-pill-face { flex: none; width: 20px; height: 20px; border-radius: var(--r-circle); object-fit: cover; background: #2a2a2e; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%); }
+  .cm-pill-face { flex: none; width: 20px; height: 20px; border-radius: var(--r-circle); object-fit: cover; background: var(--ink-3); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%); }
   .cm-seg { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-  .cm-seg-item { min-width: 46px; height: 30px; padding: 0 var(--sp-3); font-size: var(--fs-sm); color: #b8b8bf; background: rgb(255 255 255 / 5%); border-radius: var(--r-1); cursor: pointer; }
-  .cm-seg-item:hover { background: rgb(255 255 255 / 9%); }
-  .cm-seg-item.is-on { background: rgb(255 255 255 / 15%); color: #fafafa; font-weight: 600; }
+  .cm-seg-item { min-width: 46px; height: 30px; padding: 0 var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); background: var(--raise-1); border-radius: var(--r-1); cursor: pointer; }
+  .cm-seg-item:hover { background: var(--raise-2); }
+  .cm-seg-item.is-on { background: var(--raise-4); color: var(--text-1); font-weight: 600; }
   /* 音频模式那一排：三颗字都短，只加粗读不出选中。品牌色描一圈 + 压深底，与生成按钮同一套色。 */
-  .cm-seg-mode.is-on { background: rgb(var(--accent-rgb) / 0.22); color: #fff; box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.75); }
+  .cm-seg-mode.is-on { background: rgb(var(--accent-rgb) / 0.22); color: var(--accent-text); box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.75); }
   .cm-seg-mode.is-on:hover:not(:disabled) { background: rgb(var(--accent-rgb) / 0.3); }
   .cm-seg-item:disabled { opacity: .55; cursor: default; }
-  .cm-seg-item:hover:disabled { background: rgb(255 255 255 / 5%); }
-  .cm-seg-item.is-on:hover:disabled { background: rgb(255 255 255 / 15%); }
-  .cm-custom { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); font-size: var(--fs-xs); color: #7c7c84; }
-  .cm-custom input { width: 92px; height: 28px; padding: 0 var(--sp-2); font-size: var(--fs-sm); color: #e4e4e7; background: rgba(0, 0, 0, 0.4); border: 1px solid rgb(255 255 255 / 9%); border-radius: var(--r-1); }
+  .cm-seg-item:hover:disabled { background: var(--raise-1); }
+  .cm-seg-item.is-on:hover:disabled { background: var(--raise-4); }
+  .cm-custom { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--text-3); }
+  .cm-custom input { width: 92px; height: 28px; padding: 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-1); background: var(--ink-0); border: 1px solid var(--line); border-radius: var(--r-1); }
   /* 时长滑块：细轨 + 圆 thumb + 已填段，跟图库工具栏那条列数滑块一个手感。 */
   .cm-slide { display: flex; align-items: center; gap: var(--sp-3); }
   .cm-slider { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 4px; border-radius: var(--r-0); outline: none; cursor: pointer;
     background: linear-gradient(to right,
       var(--accent) 0%, var(--accent) calc((var(--value) - var(--min)) * 100% / var(--span)),
-      rgb(64 64 70) calc((var(--value) - var(--min)) * 100% / var(--span)), rgb(64 64 70) 100%); }
-  .cm-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: var(--r-circle); background: #f4f4f5; border: 2px solid rgb(24 24 27); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 0 1px rgb(var(--accent-rgb) / 0.45); cursor: grab; }
+      var(--ink-5) calc((var(--value) - var(--min)) * 100% / var(--span)), var(--ink-5) 100%); }
+  .cm-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: var(--r-circle); background: var(--text-1); border: 2px solid var(--ink-1); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 0 1px rgb(var(--accent-rgb) / 0.45); cursor: grab; }
   .cm-slider:active::-webkit-slider-thumb { cursor: grabbing; }
-  .cm-slider::-moz-range-thumb { width: 15px; height: 15px; border-radius: var(--r-circle); background: #f4f4f5; border: 2px solid rgb(24 24 27); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 0 1px rgb(var(--accent-rgb) / 0.45); cursor: grab; }
-  .cm-slider::-moz-range-track { height: 4px; border-radius: var(--r-0); background: rgb(64 64 70); }
+  .cm-slider::-moz-range-thumb { width: 15px; height: 15px; border-radius: var(--r-circle); background: var(--text-1); border: 2px solid var(--ink-1); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 0 1px rgb(var(--accent-rgb) / 0.45); cursor: grab; }
+  .cm-slider::-moz-range-track { height: 4px; border-radius: var(--r-0); background: var(--ink-5); }
   .cm-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 0 4px rgb(var(--accent-rgb) / 0.35); }
-  .cm-slide-num { flex: none; width: 62px; height: 28px; padding: 0 var(--sp-2); font-size: var(--fs-sm); color: #e4e4e7; background: rgba(0, 0, 0, 0.4); border: 1px solid rgb(255 255 255 / 9%); border-radius: var(--r-1); }
-  .cm-slide-unit { flex: none; font-size: var(--fs-xs); color: #8a8a8e; }
+  .cm-slide-num { flex: none; width: 62px; height: 28px; padding: 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-1); background: var(--ink-0); border: 1px solid var(--line); border-radius: var(--r-1); }
+  .cm-slide-unit { flex: none; font-size: var(--fs-xs); color: var(--text-3); }
 
   /* 按钮组画在胶囊之上：哪天再溢出，被压住的也不许是「取消」和「生成」 */
   .cm-actions { position: relative; z-index: 6; display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; flex: none; }
-  .cm-btn { height: 34px; padding: 0 var(--sp-4); font-size: var(--fs-sm); color: #e4e4e7; background: #27272a; border: 1px solid #303036; border-radius: var(--r-pill); cursor: pointer; }
+  .cm-btn { height: 34px; padding: 0 var(--sp-4); font-size: var(--fs-sm); color: var(--text-1); background: var(--ink-3); border: 1px solid var(--line); border-radius: var(--r-pill); cursor: pointer; }
 /* 生成中只留一颗会动的按钮：取消退成一句安静的话，不再和参数胶囊抢位置。 */
-.cm-btn-quiet { color: #9a9aa2; background: transparent; border-color: transparent; padding: 0 var(--sp-3); }
-.cm-btn-quiet:hover:not(:disabled) { color: #e4e4e7; background: rgb(255 255 255 / 6%); border-color: transparent; }
+.cm-btn-quiet { color: var(--text-2); background: transparent; border-color: transparent; padding: 0 var(--sp-3); }
+.cm-btn-quiet:hover:not(:disabled) { color: var(--text-1); background: var(--raise-2); border-color: transparent; }
 /* 静止时先把「取消」那一格占住（同字号同内边距，只是不画出来）：取消出现与消失都不改右边这组的宽度，
    左边胶囊不会在按下「生成」的瞬间重排一次——同一排忽长忽短正是错位的起点。 */
 .cm-cancel-slot { display: inline-flex; align-items: center; visibility: hidden; user-select: none; }
-  .cm-btn:hover:not(:disabled) { border-color: #4b4b52; }
+  .cm-btn:hover:not(:disabled) { border-color: var(--line-strong); }
   .cm-btn:disabled { opacity: .5; cursor: default; }
-  .cm-btn-accent { background: #f24e4e; border-color: transparent; color: #141416; font-weight: 600; }
+  .cm-btn-accent { background: var(--accent); border-color: transparent; color: var(--accent-ink); font-weight: 600; }
 
   /*
     主按钮收成一颗圆形，中间是品牌字标（2026-11-04 苏醒照图：「这个按钮做成圆形，用品牌图标」）。
@@ -4213,33 +4213,33 @@
     文字撤了，可访问名与悬浮提示必须补上（见模板那颗的 aria-label / title）。
     生成要等十几秒到几十秒，按下去之后必须有东西在动：扫光继续扫，字标换成转圈。
   */
-  .cm-go { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; color: #fff; background: linear-gradient(135deg, #ff6a4d, #f24e4e 46%, #d63b57); border: 0; border-radius: var(--r-circle); box-shadow: 0 6px 18px rgb(var(--accent-rgb) / 0.26), inset 0 1px 0 rgba(255, 255, 255, .18); cursor: pointer; transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease; }
+  .cm-go { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; color: var(--accent-ink); background: linear-gradient(135deg, var(--accent-strong), var(--accent) 46%, var(--accent-2)); border: 0; border-radius: var(--r-circle); box-shadow: 0 6px 18px rgb(var(--accent-rgb) / 0.26), inset 0 1px 0 rgba(255, 255, 255, .18); cursor: pointer; transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease; }
   .cm-go:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); box-shadow: 0 10px 26px rgb(var(--accent-rgb) / 0.34), inset 0 1px 0 rgba(255, 255, 255, .22); }
   .cm-go:active:not(:disabled) { transform: translateY(0); filter: brightness(.97); }
-  .cm-go:disabled { color: #6f6f78; background: #2a2a2e; box-shadow: none; cursor: default; transform: none; filter: none; }
+  .cm-go:disabled { color: var(--text-2); background: var(--ink-3); box-shadow: none; cursor: default; transform: none; filter: none; }
   /* 生成中不能塌成一颗死灰的禁用键：还是同一颗 CTA，只是压暗 + 扫光 + 转圈，
      一眼看得懂「它在干活」，而不是「这个按钮坏了/不能点」。 */
-  .cm-go.is-busy { color: #fff; cursor: progress; background: linear-gradient(135deg, #b3563f, #a03b3b 46%, #8b2f40); box-shadow: 0 4px 14px rgb(var(--accent-rgb) / 0.16), inset 0 1px 0 rgba(255, 255, 255, .12); filter: none; transform: none; }
+  .cm-go.is-busy { color: var(--accent-ink); cursor: progress; background: linear-gradient(135deg, var(--accent), var(--accent) 46%, var(--accent-2)); box-shadow: 0 4px 14px rgb(var(--accent-rgb) / 0.16), inset 0 1px 0 rgba(255, 255, 255, .12); filter: none; transform: none; }
   /* 品牌字标：mask 只借 /logo.png 的透明通道，颜色是这颗按钮的字色。
      /logo.png 在 public/ 里（vite 不改绝对路径），SplashOverlay 的 mask 用的是同一支。 */
   .cm-go-mark { position: relative; flex: none; width: 21px; height: 21px; background: currentColor; -webkit-mask: url(/logo.png) center / contain no-repeat; mask: url(/logo.png) center / contain no-repeat; }
-  .cm-go:disabled .cm-go-mark { color: #57575f; }
+  .cm-go:disabled .cm-go-mark { color: var(--text-2); }
   .cm-go-shine { position: absolute; inset: 0; transform: translateX(-105%); background: linear-gradient(100deg, transparent 22%, rgba(255, 255, 255, .34) 50%, transparent 78%); pointer-events: none; }
   .cm-go.is-busy .cm-go-shine { animation: cm-sweep 1.45s linear infinite; }
   /* 转圈那一条：圆里同一时刻只许有一个东西，所以生成中把字标藏掉、这一颗绝对居中。
      display:none 那条被测试钉着（真机上它把居中的字标顶偏过），别改写法。 */
-  .cm-go-dot { position: absolute; left: 50%; top: 50%; flex: none; width: 14px; height: 14px; margin: calc(var(--sp-2) * -1) 0 0 calc(var(--sp-2) * -1); border-radius: var(--r-circle); background: radial-gradient(circle at 34% 32%, #fff, rgba(255, 255, 255, .35)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4); }
+  .cm-go-dot { position: absolute; left: 50%; top: 50%; flex: none; width: 14px; height: 14px; margin: calc(var(--sp-2) * -1) 0 0 calc(var(--sp-2) * -1); border-radius: var(--r-circle); /* 长相全交给下面那条 .cm-go.is-busy .cm-go-dot（它只在生成中存在） */ }
   .cm-go:not(.is-busy) .cm-go-dot { display: none; }
   .cm-go.is-busy .cm-go-mark { visibility: hidden; }
-  .cm-go.is-busy .cm-go-dot { background: transparent; box-shadow: none; border: 2px solid rgba(255, 255, 255, .42); border-top-color: #fff; animation: cm-spin .68s linear infinite; }
+  .cm-go.is-busy .cm-go-dot { background: transparent; box-shadow: none; border: 2px solid var(--shade-1); border-top-color: var(--accent-ink); animation: cm-spin .68s linear infinite; }
   @keyframes cm-sweep { to { transform: translateX(105%); } }
   @keyframes cm-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) {
     .cm-go.is-busy .cm-go-shine, .cm-go.is-busy .cm-go-dot { animation: none; }
     .cm-go { transition: none; }
   }
-  .cm-error { margin: 0; font-size: var(--fs-xs); color: #f28b82; }
-  .cm-status { margin: 0; font-size: var(--fs-xs); color: #9ad1a4; }
+  .cm-error { margin: 0; font-size: var(--fs-xs); color: var(--danger); }
+  .cm-status { margin: 0; font-size: var(--fs-xs); color: var(--success); }
 /* 状态与报错单独占操作行下面一行：生成前后那颗按钮一动不动。 */
 .cm-foot-note { margin: var(--sp-2) 0 0; }
   /* 卡底那排「本次产出」缩略图连同这几条样式一起撤了：刚出来的那一份现在直接摆在顶上那一格，
@@ -4276,18 +4276,18 @@
   .cm-mention {
     position: absolute; z-index: 6; width: 236px; max-height: 214px; overflow: auto;
     display: flex; flex-direction: column; gap: var(--sp-05); padding: var(--sp-2);
-    border: 1px solid rgb(255 255 255 / 10%); border-radius: var(--r-3); background: #1c1c20;
+    border: 1px solid var(--line); border-radius: var(--r-3); background: var(--ink-2);
     box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
   }
-  .cm-mention-title { margin: var(--sp-05) var(--sp-2) var(--sp-2); font-size: var(--fs-xs); color: #7f7f87; }
-  .cm-mention-item { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-2) var(--sp-2); font-size: var(--fs-sm); color: #d4d4d8; text-align: left; background: transparent; border: 0; border-radius: var(--r-1); cursor: pointer; }
-  .cm-mention-item:hover, .cm-mention-item.is-on { background: rgb(255 255 255 / 8%); color: #fafafa; }
-  .cm-mention-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; overflow: hidden; border-radius: var(--r-1); color: #a1a1aa; background: rgb(255 255 255 / 6%); }
-  .cm-mention-thumb { width: 100%; height: 100%; object-fit: cover; background: #0c0c0e; }
-  .cm-mention-label { flex: none; font-weight: 600; color: #ececee; }
-  .cm-mention-add .cm-mention-icon { color: #f8a29a; background: rgb(var(--accent-rgb) / 0.12); }
-  .cm-mention-file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: #71717a; }
-  .cm-mention-add .cm-mention-label { font-weight: 500; color: #f8a29a; }
+  .cm-mention-title { margin: var(--sp-05) var(--sp-2) var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
+  .cm-mention-item { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-2) var(--sp-2); font-size: var(--fs-sm); color: var(--text-1); text-align: left; background: transparent; border: 0; border-radius: var(--r-1); cursor: pointer; }
+  .cm-mention-item:hover, .cm-mention-item.is-on { background: var(--raise-2); color: var(--text-1); }
+  .cm-mention-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; overflow: hidden; border-radius: var(--r-1); color: var(--text-2); background: var(--raise-2); }
+  .cm-mention-thumb { width: 100%; height: 100%; object-fit: cover; background: var(--ink-0); }
+  .cm-mention-label { flex: none; font-weight: 600; color: var(--text-1); }
+  .cm-mention-add .cm-mention-icon { color: var(--accent-text); background: rgb(var(--accent-rgb) / 0.12); }
+  .cm-mention-file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); }
+  .cm-mention-add .cm-mention-label { font-weight: 500; color: var(--accent-text); }
 
   /* ── 遮罩：大图上的入口与红色范围、参考格角标 ───────────────────────────
      红色只在叠层里用一次（那张 PNG 就是 MaskEditor 画完交回来的），这几处只是「带着范围」的记号。 */

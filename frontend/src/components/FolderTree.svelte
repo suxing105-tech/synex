@@ -623,9 +623,9 @@
 {/if}
 
 <style>
-  .external-hover { background: #f24e4e15; }
-  .external-drop-status { position: sticky; top: 0; z-index: 2; padding: var(--sp-3) var(--sp-2); background: #303034; color: #eee; font-size: var(--fs-xs); border-radius: var(--r-1); }
-  :global(.folder-item.drop-inside), .root-drop { background: #f24e4e33; outline: 1px solid #f24e4e; }
+  .external-hover { background: rgb(var(--accent-rgb) / 0.08); }
+  .external-drop-status { position: sticky; top: 0; z-index: 2; padding: var(--sp-3) var(--sp-2); background: var(--ink-4); color: var(--text-1); font-size: var(--fs-xs); border-radius: var(--r-1); }
+  :global(.folder-item.drop-inside), .root-drop { background: rgb(var(--accent-rgb) / 0.2); outline: 1px solid var(--accent); }
   :global(.folder-item) {
     display: flex;
     align-items: center;
@@ -639,16 +639,16 @@
     border-radius: var(--r-1);
     cursor: pointer;
     font-size: var(--fs-sm);
-    color: #d6d6db;
+    color: var(--text-1);
     position: relative;
     user-select: none;
   }
   :global(.folder-item:hover) {
-    background: #27272a;
+    background: var(--ink-3);
   }
   :global(.folder-item.active) {
-    background: #f24e4e1a;
-    color: #ff7777;
+    background: rgb(var(--accent-rgb) / 0.1);
+    color: var(--accent-text);
   }
   :global(.folder-item.active::before) {
     content: "";
@@ -657,7 +657,7 @@
     top: 4px;
     bottom: 4px;
     width: 2px;
-    background: #f24e4e;
+    background: var(--accent);
     border-radius: var(--r-0);
   }
   :global(.folder-item .icon) {
@@ -667,7 +667,7 @@
     align-items: center;
     justify-content: center;
     font-size: var(--fs-sm);
-    color: #a2a2ab;
+    color: var(--text-2);
     flex-shrink: 0;
   }
   /* 描边不再在这一层单独调：小尺寸那一档（≤16 → 1.75）现在由 lib/icons.ts 的
@@ -687,7 +687,7 @@
     font-size: var(--fs-2xs);
     padding: 1px var(--sp-2);
     border-radius: var(--r-1);
-    background: #ffffff0a;
+    background: var(--raise-1);
     color: var(--text-3);
   }
   :global(.folder-item .count.zero) {
@@ -695,7 +695,7 @@
   }
   :global(.folder-item.active .count) {
     color: var(--accent-strong);
-    background: #f24e4e1f;
+    background: rgb(var(--accent-rgb) / 0.12);
   }
   :global(.folder-item .menu-btn) {
     opacity: 0;
@@ -717,8 +717,8 @@
     opacity: 1;
   }
   :global(.folder-item .menu-btn:hover) {
-    background: #323237;
-    color: #e4e4e7;
+    background: var(--ink-4);
+    color: var(--text-1);
   }
   /* 系统行没有展开箭头，占位仍要留出 12px，否则图标比文件夹行列偏左 */
   :global(.caret-spacer) {
@@ -728,23 +728,23 @@
   }
   /* system folder：略微区分（文字色偏暗；hover/active 用主色） */
   :global(.folder-item.system) {
-    color: #c8c8ce;
+    color: var(--text-2);
   }
   :global(.folder-item.system .icon) {
-    color: #a2a2ab;
+    color: var(--text-2);
   }
   :global(.folder-item.system:hover) {
-    background: #27272a;
-    color: #e4e4e7;
+    background: var(--ink-3);
+    color: var(--text-1);
   }
   :global(.folder-item.system.active) {
-    color: #f24e4e;
+    color: var(--accent-text);
   }
   /* 三个分组标题（系统 / 来源目录 / 我的文件夹）= 侧栏骨架，比素材行更抢眼 */
   /* 启动期骨架：三条错开的等待条 + 计数等待态 */
   .tree-skeleton { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3) var(--sp-3); }
   .ts-row {
-    display: block; height: 12px; border-radius: var(--r-0); background: #1f1f23;
+    display: block; height: 12px; border-radius: var(--r-0); background: var(--ink-2);
     animation: ts-in 260ms ease-out both;
     animation-delay: calc(var(--i) * 45ms);
   }
@@ -753,8 +753,8 @@
   @keyframes ts-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   /* 计数还没回来时不要显示一个假的 0：压成等待条，位置和尺寸都不动 */
   .count.pending {
-    color: transparent; background: #27272a; border-radius: var(--r-0);
-    box-shadow: 2px 0 0 #27272a, -2px 0 0 #27272a;
+    color: transparent; background: var(--ink-3); border-radius: var(--r-0);
+    box-shadow: 2px 0 0 var(--line-soft), -2px 0 0 var(--line-soft);
   }
   @media (prefers-reduced-motion: reduce) {
     .ts-row { animation: none; opacity: 1; transform: none; }
@@ -771,10 +771,10 @@
   .folder-group {
     font-size: var(--fs-sm);
     font-weight: 600;
-    color: #e2e2e8;
+    color: var(--text-1);
   }
   /* 第二条起的分组加一条极淡分隔线，滚动时也能看出分段 */
-  .folder-group-rule { margin-top: var(--sp-2); border-top: 1px solid #ffffff0d; }
+  .folder-group-rule { margin-top: var(--sp-2); border-top: 1px solid var(--raise-2); }
   .group-add {
     display: inline-flex;
     align-items: center;
@@ -784,10 +784,10 @@
     border: 0;
     border-radius: var(--r-1);
     background: transparent;
-    color: #85858e;
+    color: var(--text-3);
     cursor: pointer;
   }
-  .group-add:hover, .group-add:focus-visible { background: #ffffff14; color: #f0f0f3; }
+  .group-add:hover, .group-add:focus-visible { background: var(--raise-2); color: var(--text-1); }
   .group-add:disabled, .group-add.quiet { opacity: .45; cursor: default; }
   /* 「系统」右边那行口径小字（计数 · 全部素材）删掉了（2026-11-15 苏醒）：
      分组头右半边是空的，视觉上一条无意义的说明；每一行数字 hover 有 title 明细，
@@ -796,16 +796,16 @@
     font-size: var(--fs-xs);
     font-weight: 500;
     letter-spacing: var(--track-label);
-    color: #7f7f88;
+    color: var(--text-3);
   }
   .folder-caret { width: 12px; height: 14px; display: flex; align-items: center; flex-shrink: 0; color: var(--text-3); }
-  :global(.folder-item:focus-visible) { outline: none; background: #ffffff12; }
+  :global(.folder-item:focus-visible) { outline: none; background: var(--raise-2); }
   :global(.folder-item.dragging) { opacity: .45; cursor: grabbing; }
-  :global(.folder-item.drop-before) { box-shadow: 0 -2px #f24e4e; }
-  :global(.folder-item.drop-after) { box-shadow: 0 2px #f24e4e; }
-  .drag-hint { position: fixed; bottom: 24px; left: 20px; z-index: 80; pointer-events: none; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-2); background: #333338; color: #eee; font-size: var(--fs-xs); box-shadow: 0 6px 24px #0005; }
-  .collapse-sidebar { border: 0; background: transparent; color: #888; padding: var(--sp-1); cursor: pointer; outline: none; box-shadow: none; }
-  .collapse-sidebar:hover, .collapse-sidebar:focus-visible { color: #eee; background: transparent; border: 0; outline: none; box-shadow: none; }
-  .folder-name-input { flex: 1; min-width: 0; width: 0; padding: var(--sp-05) var(--sp-2); border: 1px solid #4a4a52; border-radius: var(--r-1); background: #151518; color: #eee; font: inherit; outline: none; user-select: text; }
-  .folder-name-input:focus { border-color: #f24e4e; }
+  :global(.folder-item.drop-before) { box-shadow: 0 -2px var(--accent); }
+  :global(.folder-item.drop-after) { box-shadow: 0 2px var(--accent); }
+  .drag-hint { position: fixed; bottom: 24px; left: 20px; z-index: 80; pointer-events: none; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-2); background: var(--ink-4); color: var(--text-1); font-size: var(--fs-xs); box-shadow: 0 6px 24px var(--shade-1); }
+  .collapse-sidebar { border: 0; background: transparent; color: var(--text-3); padding: var(--sp-1); cursor: pointer; outline: none; box-shadow: none; }
+  .collapse-sidebar:hover, .collapse-sidebar:focus-visible { color: var(--text-1); background: transparent; border: 0; outline: none; box-shadow: none; }
+  .folder-name-input { flex: 1; min-width: 0; width: 0; padding: var(--sp-05) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-1); color: var(--text-1); font: inherit; outline: none; user-select: text; }
+  .folder-name-input:focus { border-color: var(--accent); }
 </style>

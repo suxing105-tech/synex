@@ -34,8 +34,16 @@ function keyframes(): string[] {
 
 it("形状来自蒙版、颜色来自 CSS 渐变，两边都指同一个 --wave", () => {
   const wave = decls(".audio-wave");
-  expect(wave["--wave-hue"]).toContain("#4ade80");   // 频谱中段
-  expect(wave["--wave-hue"]).toContain("#f24e4e");   // 右端收在 accent 红
+  // 钉的是这条光谱的排布，不是七颗具体颜色：外观这轮把色标全落到 token 上，
+  // 浅色身才有对应的一档（原来那套蓝青绿白紫金是深色身里挑的实色，压到白卡上紫和青几乎看不见）。
+  // 顺序逐颗比：白峰必须是 --text-1（两身都是最亮那一档）、热端必须收在 --accent，
+  // 少一颗、换一颗、或者谁又偷偷写回 hex，都在这里红。
+  const ramp = wave["--wave-hue"] || "";
+  expect(ramp, "--wave-hue 不许留裸 hex：" + ramp).not.toMatch(/#[0-9a-fA-F]/);
+  expect(ramp.match(/var\(--[a-z0-9-]+\)/g)).toEqual([
+    "var(--info)", "var(--info)", "var(--success)", "var(--text-1)",
+    "var(--accent-2)", "var(--accent-2)", "var(--accent)",
+  ]);
   expect(wave["pointer-events"]).toBe("none");
   expect(wave.opacity).toBe("0");                    // 波形图到达前不露
   expect(decls(".audio-wave.is-live").opacity).toBe("1");

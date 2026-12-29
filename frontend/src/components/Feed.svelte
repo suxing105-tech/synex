@@ -1644,8 +1644,8 @@ import { hoverPlay } from "../lib/hover-play";
 <style>
   /* 缩略图的形状语言（圆角 / hover 描边 / 选中外圈环 / 淡入 / 页脚）统一在 app.css 的
      .media-card* 上，Feed 与详情面板、参考帧、素材选择器共用同一套，这里不再各自定义。 */
-  .image-rename { min-width: 0; border: 1px solid #888; border-radius: var(--r-0); background: #222; color: #eee; padding: 1px 3px; outline: none; font: inherit; }
-  .import-progress { position: sticky; top: 0; z-index: 25; width: fit-content; margin: 0 auto var(--sp-2); padding: var(--sp-2) var(--sp-3); background: #292929; border-radius: var(--r-3); font-size: var(--fs-xs); color: #ddd; }
+  .image-rename { min-width: 0; border: 1px solid var(--text-3); border-radius: var(--r-0); background: var(--ink-2); color: var(--text-1); padding: 1px 3px; outline: none; font: inherit; }
+  .import-progress { position: sticky; top: 0; z-index: 25; width: fit-content; margin: 0 auto var(--sp-2); padding: var(--sp-2) var(--sp-3); background: var(--ink-3); border-radius: var(--r-3); font-size: var(--fs-xs); color: var(--text-1); }
   /* 「所有素材」里的文本卡：没有画面的一条横幅，徽标 + 文件名 + 摘录，点开进中间栏的阅读层。
      摘录取几行随列宽降级（t2 两行 / t1 一行 / t0 收掉），整卡高度与贪心分列同源于
      lib/media-format.ts 的 textCardHeightFor，所以窄列里不再出现「内容比卡高」。
@@ -1680,7 +1680,7 @@ import { hoverPlay } from "../lib/hover-play";
   .text-card.is-selected::after {
     box-shadow: inset 0 0 0 1px var(--thumb-ring);
   }
-  .text-tool { border: 1px solid rgb(58 58 65); background: #232327; color: #d9d8e0; margin-left: var(--sp-2); }
+  .text-tool { border: 1px solid rgb(58 58 65); background: var(--ink-2); color: var(--text-1); margin-left: var(--sp-2); }
   /* 搜索没结果 / 文件夹本来就空的空态。颜色一律走 token（这几条是 2026-11-11 无障碍那轮加的，
      别跟着旁边那套老 hex 走）；按钮 min-height 用 --ctl-sm，24×24 是 WCAG 2.2 的下限。 */
   .empty-search { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-7) var(--sp-3); color: var(--text-2); font-size: var(--fs-sm); }
@@ -1688,21 +1688,21 @@ import { hoverPlay } from "../lib/hover-play";
   .empty-search button:hover { background: var(--ink-4); }
   .empty-search button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .empty-search small { color: var(--text-3); }
-  .empty-text-actions { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-7) var(--sp-3); color: #a9a7b3; font-size: var(--fs-sm); }
-  .empty-text-actions button { border: 1px solid rgb(58 58 65); border-radius: var(--r-1); background: #232327; color: #dddce4; padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); cursor: pointer; margin: 0 var(--sp-1); }
-  .empty-text-actions button.primary { background: #6d4c4c; border-color: #8a5f5f; }
-  .empty-text-actions small { color: #74727e; }
-  .text-dialog-backdrop { position: fixed; inset: var(--desktop-titlebar-height, 0px) 0 0; background: #000a; z-index: 90; display: flex; align-items: center; justify-content: center; padding: var(--sp-6); }
-  .text-dialog { width: 460px; max-width: 96vw; border: 1px solid #44404a; border-radius: var(--r-3); background: #18181b; padding: var(--sp-5); color: #dddce4; font-size: var(--fs-sm); }
+  .empty-text-actions { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-7) var(--sp-3); color: var(--text-2); font-size: var(--fs-sm); }
+  .empty-text-actions button { border: 1px solid rgb(58 58 65); border-radius: var(--r-1); background: var(--ink-2); color: var(--text-1); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); cursor: pointer; margin: 0 var(--sp-1); }
+  .empty-text-actions button.primary { background: rgb(var(--accent-rgb) / 0.46); border-color: var(--accent); }
+  .empty-text-actions small { color: var(--text-3); }
+  .text-dialog-backdrop { position: fixed; inset: var(--desktop-titlebar-height, 0px) 0 0; background: var(--shade-2); z-index: 90; display: flex; align-items: center; justify-content: center; padding: var(--sp-6); }
+  .text-dialog { width: 460px; max-width: 96vw; border: 1px solid var(--line-strong); border-radius: var(--r-3); background: var(--ink-1); padding: var(--sp-5); color: var(--text-1); font-size: var(--fs-sm); }
   .text-dialog h2 { font-size: var(--fs-md); font-weight: 700; margin-bottom: var(--sp-3); }
   .text-dialog label { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-3) 0; }
-  .text-dialog input { background: #101012; border: 1px solid #45454d; border-radius: var(--r-1); color: inherit; padding: var(--sp-2) var(--sp-2); }
-  .dialog-muted { color: #8b8997; font-size: var(--fs-xs); line-height: var(--lh-read); }
-  .dialog-error { color: #f0ce9b; font-size: var(--fs-xs); margin-bottom: var(--sp-2); }
+  .text-dialog input { background: var(--ink-0); border: 1px solid var(--line-strong); border-radius: var(--r-1); color: inherit; padding: var(--sp-2) var(--sp-2); }
+  .dialog-muted { color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-read); }
+  .dialog-error { color: var(--warn); font-size: var(--fs-xs); margin-bottom: var(--sp-2); }
   .dialog-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-4); }
-  .dialog-actions button { border: 1px solid #49424c; border-radius: var(--r-1); background: #26262b; color: #dddce4; padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); cursor: pointer; }
+  .dialog-actions button { border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-3); color: var(--text-1); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); cursor: pointer; }
   .dialog-actions button:disabled { opacity: .45; cursor: default; }
-  .dialog-actions .primary { background: #6d4c4c; border-color: #8a5f5f; }
+  .dialog-actions .primary { background: rgb(var(--accent-rgb) / 0.46); border-color: var(--accent); }
   /* 键盘焦点与选中同一圈白，和图片卡同口径（2026-11-16 苏醒：高亮不要红色）；
      焦点环不再单独用品牌红，撤它的理由记在 app.css 那条旁边 */
   .text-card:focus-visible::after { box-shadow: inset 0 0 0 1px var(--thumb-ring); }
@@ -1740,9 +1740,13 @@ import { hoverPlay } from "../lib/hover-play";
   /* ---------- 音频缩略图：全站一套「频谱波形」 ----------
      后端那张 PNG 是透明底的单色波形，这里只把它当蒙版，颜色与发光全由 CSS 给：
      频谱从左到右走蓝→青→绿→白核→紫→accent 红，两端安静处自然收细（真振幅决定的）。
-     改颜色只动 --wave-hue 一个变量。 */
+     改颜色只动 --wave-hue 一个变量。
+     2026-12-30 外观这轮：七个色标全部落到 token 上，浅色身才有对应的一档（原来那套
+     蓝青绿白紫金是深色身里挑的实色，压到白卡上紫和青几乎看不见）。对位口径：
+     冷端两颗走 --info，青绿两颗走 --success，白峰走 --text-1（浅色身自动变深，仍然是最亮
+     那一档），紫与靛走 --accent-2（全站唯一一颗品红/紫），热端仍是 --accent。 */
   .audio-wave {
-    --wave-hue: linear-gradient(90deg, #60a5fa 0%, #2dd4bf 24%, #4ade80 42%, #ffffff 52%, #a78bfa 68%, #6366f1 84%, #f24e4e 100%);
+    --wave-hue: linear-gradient(90deg, var(--info) 0%, var(--info) 24%, var(--success) 42%, var(--text-1) 52%, var(--accent-2) 68%, var(--accent-2) 84%, var(--accent) 100%);
     /* 波形纵向放大倍数：后端那张 PNG 只在中间约 55% 高的一条里画波形，上下是透明留白，
        蒙版铺满卡片时看着就细长。放大只走 mask-size，不写静态 transform ——
        transform 是播放中呼吸动画 audioWaveBreath 的地盘，静态值会被动画整条覆盖。
@@ -1783,7 +1787,7 @@ import { hoverPlay } from "../lib/hover-play";
     right: 0;
     top: calc(50% - 0.5px);
     height: 1px;
-    background: linear-gradient(90deg, transparent 0%, #cfe4ff 10%, #ffffff 50%, #cfe4ff 90%, transparent 100%);
+    background: linear-gradient(90deg, transparent 0%, var(--info) 10%, var(--text-1) 50%, var(--info) 90%, transparent 100%);
     opacity: .55;
   }
   /* hover 扫光：一次一道，同一时刻最多一张卡在扫 */
@@ -1823,7 +1827,7 @@ import { hoverPlay } from "../lib/hover-play";
     background: rgba(255, 255, 255, .14);
     pointer-events: none;
   }
-  .audio-progress { position: absolute; top: 0; left: 0; height: 2px; border-radius: var(--r-0); background: linear-gradient(90deg, #2dd4bf, #a78bfa); opacity: .95; pointer-events: none; transition: width .12s linear; }
+  .audio-progress { position: absolute; top: 0; left: 0; height: 2px; border-radius: var(--r-0); background: linear-gradient(90deg, var(--info), var(--accent-2)); opacity: .95; pointer-events: none; transition: width .12s linear; }
   .audio-progress-knob {
     position: absolute;
     right: -3px;
@@ -1831,11 +1835,11 @@ import { hoverPlay } from "../lib/hover-play";
     width: 6px;
     height: 6px;
     border-radius: var(--r-circle);
-    background: #ffe9d6;
+    background: var(--text-1);
     box-shadow: 0 0 8px 1px rgba(255, 214, 170, .75);
   }
-  .feed-more { text-align: center; padding: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-xs); color: #8a8a8e; }
-  .feed-more-hint { color: #5c5c62; }
+  .feed-more { text-align: center; padding: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
+  .feed-more-hint { color: var(--text-3); }
   /* 工具栏两段式布局。
      宽列（≥1280px）：三段网格，左右两条轨道都是 minmax(0,1fr) —— 两侧严格等宽，
      中列才是几何居中，搜索框不再因为「左边标题短、右边控件长」被拽偏。

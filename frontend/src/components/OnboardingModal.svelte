@@ -120,7 +120,7 @@
           aria-describedby="directory-help directory-feedback" placeholder="例如：D:\ComfyUI\output"
           class="flex-1 min-w-[200px] bg-bg border border-border rounded px-3 py-2 text-sm outline-none focus:border-accent font-mono disabled:opacity-60" />
         {#if desktop}
-          <button class="px-3 py-2 rounded border border-border text-sm enabled:hover:bg-white/10 enabled:focus-visible:bg-white/10 transition-colors disabled:opacity-50" disabled={busy} onclick={chooseFolder}>
+          <button class="px-3 py-2 rounded border border-border text-sm enabled:hover:bg-surface-3 enabled:focus-visible:bg-surface-3 transition-colors disabled:opacity-50" disabled={busy} onclick={chooseFolder}>
             {picking ? "选择中…" : checking ? "检查中…" : "选择文件夹"}
           </button>
         {/if}
@@ -141,7 +141,7 @@
         </div>
       {/if}
       <div class="flex justify-between gap-2 mt-5">
-        <button class="text-xs px-3 py-2 rounded border border-border enabled:hover:bg-white/10 enabled:focus-visible:bg-white/10 transition-colors disabled:opacity-50" disabled={submitting} onclick={close}>{completed ? "完成" : "暂不导入"}</button>
+        <button class="text-xs px-3 py-2 rounded border border-border enabled:hover:bg-surface-3 enabled:focus-visible:bg-surface-3 transition-colors disabled:opacity-50" disabled={submitting} onclick={close}>{completed ? "完成" : "暂不导入"}</button>
         <button class="text-sm px-4 py-2 rounded bg-accent text-bg font-medium disabled:opacity-50" disabled={busy || !path.trim()} onclick={startImport}>{submitting ? "导入中…" : "开始导入"}</button>
       </div>
     </div>

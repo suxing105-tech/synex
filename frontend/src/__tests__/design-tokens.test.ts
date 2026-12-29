@@ -318,3 +318,72 @@ describe("裸 hex 归零", () => {
     ).toBeLessThanOrEqual(BASELINE);
   });
 });
+
+/**
+ * 「白」和「黑」这两个关键字不是 token：写下它们就等于宣布这一块颜色永远不跟主题走。
+ * 处理办法和 THEME_INVARIANT 同一套 —— 只登记底下是图片、视频、黑胶片的那几处，
+ * 按文件精确计处数，多一处少一处都红。
+ *
+ * 为什么要单独立一条闸而不是靠 class 侧的 hex 闸：class 写 bg-white/10 时源码里既没有
+ * hex 也没有 rgba(255 255 255 / .1)，两道闸都扫不到它。浅色身下它压在白面板上就是透明的
+ * —— hover 不出现、不报错、不让任何测试变红（OnboardingModal 那两个按钮的 hover
+ * 就是这么静默失效过一整轮的）。「抬起一层」用 --raise-N 或 bg-surface-3，压暗用 --shade-N。
+ */
+const CSS_KEYWORD =
+  /(?<![-\w])(?:color|background-color|fill|stroke|border-color):\s*(?:white|black)\b|(?:(?:fillStyle|strokeStyle|shadowColor)\s*=\s*["\u0027](?:white|black))/g;
+const CLASS_KEYWORD =
+  /(?<![\w-])(?:text|bg|border|ring|fill|stroke)-(?:white|black)(?:\/\d+)?(?![\w-])/g;
+
+const BLACK_WHITE_ALLOWED: Array<{ file: string; kind: "css" | "class"; count: number; why: string }> = [
+  { file: "components/Feed.svelte", kind: "class", count: 2, why: "B 图片缩略图上那枚「在 ComfyUI 打开」：bg-black/70 是垫在画面上的胶片，text-white 是它上面的符号" },
+  { file: "components/FolderPickerModal.svelte", kind: "class", count: 1, why: "B 选片弹窗背后的整屏遮罩：遮罩两身都得压暗，浅一条就压不住底下的列表" },
+  { file: "components/OnboardingModal.svelte", kind: "class", count: 1, why: "B 第一次启动那屏的整屏遮罩，同上一条；这一屏的按钮 hover 走 bg-surface-3，不走白" },
+  { file: "components/VideoCoverModal.svelte", kind: "class", count: 3, why: "B 封面预览台：底板与遮幅两身都是黑（画面自带亮度），另一处是压在预览上的那层" },
+  { file: "components/VideoPlayer.svelte", kind: "class", count: 8, why: "B 播放器：遮幅底板、浮在画面上的左右导航钮、读条上的提示文字，底下都是视频画面" },
+  { file: "components/ImageCompare.svelte", kind: "css", count: 1, why: "B 接缝正中那颗胶囊的字：底下垫的是 --shade-2 的黑，两身都白" },
+  { file: "components/VideoCompare.svelte", kind: "css", count: 1, why: "B 同一颗胶囊的视频比对版，和黑底、#aaa 描边是同一件事" },
+];
+
+function keywordHits(kind: "css" | "class"): string[] {
+  const re = kind === "css" ? CSS_KEYWORD : CLASS_KEYWORD;
+  const hits: string[] = [];
+  for (const file of collectSourceFiles(srcRoot)) {
+    if (DEFINITION_FILES.has(file)) continue;
+    const src = stripComments(readFileSync(file, "utf8"));
+    for (const value of src.match(re) || []) {
+      hits.push(file.slice(srcRoot.length + 1).replace(/\\/g, "/"));
+    }
+  }
+  return hits;
+}
+
+describe("白与黑这两个关键字只许压在图片上", () => {
+  it("每一处都在名单里，处数一处处对得上", () => {
+    const allowed = new Map<string, number>();
+    for (const e of BLACK_WHITE_ALLOWED) allowed.set(e.file + " " + e.kind, e.count);
+    const seen = new Map<string, number>();
+    for (const kind of ["css", "class"] as const) {
+      for (const file of keywordHits(kind)) {
+        const key = file + " " + kind;
+        seen.set(key, (seen.get(key) || 0) + 1);
+      }
+    }
+    const problems: string[] = [];
+    for (const [key, n] of seen) {
+      const want = allowed.get(key);
+      if (want === undefined) problems.push(key + "：写了 " + n + " 处，名单里没有它（界面底上改用 --raise-* / bg-surface-3 / --accent-ink）");
+      else if (want !== n) problems.push(key + "：名单钉的是 " + want + " 处，现在有 " + n + " 处");
+    }
+    for (const [key, want] of allowed) {
+      if (!seen.has(key)) problems.push(key + "：名单里还钉着 " + want + " 处，代码里已经一处都不剩了，把条目删掉");
+    }
+    expect(problems, "白/黑关键字名单与代码分叉：\n" + problems.join("\n")).toEqual([]);
+  });
+
+  it("名单里每一条都得写清它压在什么上面", () => {
+    for (const e of BLACK_WHITE_ALLOWED) {
+      expect(e.why.startsWith("B "), e.file + " 那条没标类别").toBe(true);
+      expect(e.why.length, e.file + " 那条太短，说不清为什么两身同值").toBeGreaterThan(24);
+    }
+  });
+});

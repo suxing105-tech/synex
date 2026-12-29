@@ -112,5 +112,5 @@
   .preview { margin: var(--sp-4) 0; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-1); background: var(--raise-1); font-size: var(--fs-xs); }
   .error { color: var(--danger); white-space: pre-wrap; }
   .modal-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-4); }
-  .primary { background: var(--accent); color: white; border-color: transparent; }
+  .primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 </style>

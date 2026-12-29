@@ -107,7 +107,7 @@
   .text-modal button { cursor: pointer; border: 1px solid var(--line-strong); border-radius: var(--r-1); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); background: transparent; color: inherit; white-space: nowrap; }
   .text-modal button:hover:not(:disabled) { background: var(--ink-4); color: var(--text-1); }
   .text-modal button:disabled { opacity: .45; cursor: default; }
-  .text-modal .error { color: var(--accent-strong); }
+  .text-modal .error { color: var(--accent-text); }
   .modal-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-4); }
   .primary { background: var(--accent); color: white; border-color: transparent; }
 </style>

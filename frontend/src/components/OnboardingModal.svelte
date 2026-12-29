@@ -127,7 +127,7 @@
       </div>
       <p id="directory-help" class="text-xs text-muted mt-2">{desktop ? "建议选择 ComfyUI 的 output 文件夹，无需启动 ComfyUI。" : "请输入图库后台所在电脑上的文件夹路径。桌面版支持直接选择文件夹。"}</p>
       <div class="mt-3">
-        <button class="text-xs text-accent hover:underline disabled:opacity-50" disabled={busy} onclick={chooseSample}>试用示例目录</button>
+        <button class="text-xs text-accent-read hover:underline disabled:opacity-50" disabled={busy} onclick={chooseSample}>试用示例目录</button>
       </div>
       <div id="directory-feedback" class="mt-3 text-xs space-y-2">
         {#if error}<p class="text-danger" role="alert">{error}</p>{/if}

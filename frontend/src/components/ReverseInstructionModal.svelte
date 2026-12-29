@@ -316,7 +316,7 @@
     flex: none; padding: 1px var(--sp-1); border-radius: var(--r-pill); background: var(--raise-2);
     color: var(--text-3); font-size: var(--fs-2xs); font-style: normal; line-height: var(--lh-label);
   }
-  .ri-tag.is-default { background: rgb(var(--accent-rgb) / 16%); color: var(--accent-strong); }
+  .ri-tag.is-default { background: rgb(var(--accent-rgb) / 16%); color: var(--accent-text); }
 
   .ri-edit {
     display: flex; flex: 1; flex-direction: column; gap: var(--sp-2); min-width: 0; min-height: 0;
@@ -354,7 +354,7 @@
   /* 「建这一条 / 保存修改」是这一屏唯一的关键动作：走品牌色实心（同预设提示词那屏）。 */
   .ri-btn.is-lead {
     border-color: rgb(var(--accent-rgb) / 45%); background: rgb(var(--accent-rgb) / 18%);
-    color: var(--accent-strong);
+    color: var(--accent-text);
   }
   .ri-btn.is-danger { color: var(--danger); }
   .ri-hint { margin: 0; color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-ui); }

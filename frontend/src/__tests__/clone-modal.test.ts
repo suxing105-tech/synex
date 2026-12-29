@@ -977,7 +977,7 @@ it('载入模板收成提示词框右下角那颗裸图标（优化那颗左侧�
   expect(rule).toMatch(/width:\s*24px;\s*height:\s*24px/);
   expect(rule).toMatch(/border: 0; background: none;/);
   expect(rule).not.toMatch(/position:|border-radius|backdrop-filter|1px solid/);
-  expect(css).toMatch(/\.cm-prompt-tools > button:hover, \.cm-prompt-tools > button:focus-visible \{ opacity: 1; color: var\(--accent-strong\); \}/);
+  expect(css).toMatch(/\.cm-prompt-tools > button:hover, \.cm-prompt-tools > button:focus-visible \{ opacity: 1; color: var\(--accent-text\); \}/);
   // 一条 flex 行，DOM 顺序就是左右顺序：载入在左、撤销、翻译、优化在右
   // （翻译那颗必须永远紧贴优化那颗左边——2026-11-18 苏醒点名要的位置）
   const toolsAt = css.indexOf('class="cm-prompt-tools"');

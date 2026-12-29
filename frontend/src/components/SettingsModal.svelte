@@ -703,7 +703,7 @@ import Icon from "./Icon.svelte";
   .settings-nav-item :global(svg) { flex-shrink: 0; opacity: .7; }
   .settings-nav-item:hover { color: var(--text-1); }
   .settings-nav-item[aria-current="location"] { color: var(--text-1); background: var(--ink-3); }
-  .settings-nav-item[aria-current="location"] :global(svg) { color: var(--accent); opacity: 1; }
+  .settings-nav-item[aria-current="location"] :global(svg) { color: var(--accent-text); opacity: 1; }
   .settings-nav-empty { padding: var(--sp-3); font-size: var(--fs-sm); color: var(--text-3); }
   .settings-nav-item:focus-visible { outline: none; background: var(--ink-4); text-decoration: underline; text-underline-offset: 4px; }
   .settings-content { min-height: 0; background: var(--ink-0); overscroll-behavior: contain; scrollbar-gutter: stable; }

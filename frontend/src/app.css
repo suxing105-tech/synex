@@ -124,7 +124,8 @@
   --accent-ink: #0e0e10;        /* 红底上的字，永远用墨底不用白字 */
   /* accent-text：强调色当文字/图标描边用那一档。深色下朱红压在墨底上本身就有 5.4:1，
      所以它等于 accent；亮色下同一个红压在白底上只有 3.5:1，不过 WCAG AA，必须往正文色方向压暗
-     （默认预设的浅色那一身算出来是 #c84546）。两档合成一档的话，亮色主题里所有红字都会看不清。
+     （默认预设的浅色那一身算出来是 #bd4345）。两档合成一档的话，亮色主题里所有红字都会看不清。
+          地板按 --text-3 同一口径算：对着 ink-2（输入框、卡片页脚那一档抬起面）够 4.5，不是只对着 ink-0。
      底是纯色面（bg）时才用它；压在 accent 实心块上用 --accent-ink。 */
   --accent-text: #f24e4e;
   --accent-text-rgb: 242 78 78;
@@ -277,8 +278,8 @@
   --accent-rgb: 242 78 78;
   --accent-strong: #d54545;
   --accent-ink: #1f2328;
-  --accent-text: #c84546;
-  --accent-text-rgb: 200 69 70;
+  --accent-text: #bd4345;
+  --accent-text-rgb: 189 67 69;
   --accent-2: #d6409f;
   --accent-2-rgb: 214 64 159;
   --danger: #cf222e;
@@ -1275,7 +1276,7 @@ html[data-font="custom"] {
   height: var(--ctl-sm);
   flex: none;
   border-radius: var(--r-1);
-  color: var(--accent);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent) 13%, transparent);
 }
 

@@ -528,7 +528,7 @@
   .clone-hidden-title { margin: var(--sp-4) 0 var(--sp-2); }
   .clone-tpl-hidden { background: var(--ink-1); }
   .clone-tpl-hidden .clone-tpl-name { font-weight: 500; color: var(--text-2); }
-  .clone-tpl-tag { padding: 1px var(--sp-2); border-radius: var(--r-pill); background: rgb(var(--accent-rgb) / 0.18); color: var(--accent-strong); font-size: var(--fs-2xs); }
+  .clone-tpl-tag { padding: 1px var(--sp-2); border-radius: var(--r-pill); background: rgb(var(--accent-rgb) / 0.18); color: var(--accent-text); font-size: var(--fs-2xs); }
   .clone-tpl-tag-builtin { background: rgb(59 130 246 / 16%); color: var(--info); }
   .clone-tpl-kind { padding: 1px var(--sp-2); border-radius: var(--r-pill); background: rgb(59 130 246 / 16%); color: var(--info); font-size: var(--fs-2xs); }
   .clone-tpl-kind.is-video { background: rgb(245 158 11 / 16%); color: var(--warn); }

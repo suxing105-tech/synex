@@ -103,7 +103,7 @@ import Icon from "./Icon.svelte";
   }
 
   .sidebar-update.is-active:hover {
-    color: var(--accent-strong);
+    color: var(--accent-text);
     background: rgb(var(--accent-rgb) / 0.2);
   }
 

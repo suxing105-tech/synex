@@ -444,7 +444,7 @@
      --accent 压在 .queue-row 的 --ink-2 底上是 4.78:1，够正文 4.5:1 的线（同一算法钉在
      __tests__/target-size-contrast.test.ts；换到 --ink-3 底上只剩 4.17，那一层不许用）。 */
   .queue-row-cost {
-    flex: none; font-size: var(--fs-2xs); color: var(--accent);
+    flex: none; font-size: var(--fs-2xs); color: var(--accent-text);
     font-variant-numeric: tabular-nums; white-space: nowrap;
   }
   .queue-empty {

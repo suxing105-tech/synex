@@ -1245,7 +1245,7 @@ import { hoverPlay } from "../lib/hover-play";
     <div class="text-xs text-muted mt-0">
       {totalLabel}
       {#if selectedCount > 0}
-        <span class="ml-2 inline-flex items-center gap-1 text-accent">
+        <span class="ml-2 inline-flex items-center gap-1 text-accent-read">
           <span>{selectedLabel}</span>
           <button
             type="button"
@@ -1322,7 +1322,7 @@ import { hoverPlay } from "../lib/hover-play";
           <div class="text-md font-medium">释放以保存到{dropTargetLabel}</div>
           <div class="text-xs text-muted mt-1">
             {#if dragFileCount > 0}
-              <span class="inline-block px-2 py-0.5 rounded bg-accent/20 text-accent font-mono">
+              <span class="inline-block px-2 py-0.5 rounded bg-accent/20 text-accent-read font-mono">
                 {dragFileCount} 个文件
               </span>
             {/if}

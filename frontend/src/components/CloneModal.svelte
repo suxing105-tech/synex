@@ -3702,10 +3702,10 @@
     transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
   }
   .cm-asset:hover, .cm-asset:focus-visible, .cm-asset[aria-expanded="true"] {
-    color: var(--accent-strong); background: rgb(var(--accent-rgb) / 12%); border-color: rgb(var(--accent-rgb) / 30%);
+    color: var(--accent-text); background: rgb(var(--accent-rgb) / 12%); border-color: rgb(var(--accent-rgb) / 30%);
   }
   /* 读盘那一下要看得见在等：字保持亮着，光标换成忙，不再响应点击（disabled 会掉焦点）。 */
-  .cm-asset[aria-busy="true"] { color: var(--accent-strong); cursor: progress; }
+  .cm-asset[aria-busy="true"] { color: var(--accent-text); cursor: progress; }
   .cm-asset:disabled { opacity: .4; cursor: default; }
   /* 钮上现在写的是挑中那条的名字，名字最长 40 字、由人自己起：超出就截断，全名在 title 上给。
      这一格是 flex 项（默认被 blockify），overflow + text-overflow 因此生效；max-width 用 em，
@@ -3887,7 +3887,7 @@
     opacity: .6;
     transition: opacity 140ms ease, color 140ms ease;
   }
-  .cm-prompt-tools > button:hover, .cm-prompt-tools > button:focus-visible { opacity: 1; color: var(--accent-strong); }
+  .cm-prompt-tools > button:hover, .cm-prompt-tools > button:focus-visible { opacity: 1; color: var(--accent-text); }
   /* 画了这一排就得给正文留位：24 高的图标正压在底部 4..28px 那一条，长提示词最后一行会正好穿到它下面
      （提示词是跟着内容长高的，最后一行就贴着底）。留 28px 把那条让出来——空着时框会高一档（约 46→59），
      这是有意的取舍：宁可空态高一点，也不要字压在图标底下。这一排一颗都不画（音频工作流、又没有内置提示词
@@ -3918,7 +3918,7 @@
   .cm-prompt-tools > button:disabled { opacity: .28; cursor: default; }
   /* 正在跑的那颗：不压暗、点亮、慢慢闪。挂在整排上而不是挂在某一颗上——优化和翻译两颗是同一张脸，
      将来谁再进来也不用再抄一遍，也不会各改各的跑偏。 */
-  .cm-prompt-tools > button.is-busy { opacity: 1; color: var(--accent-strong); animation: cm-skill-pulse 1.2s ease-in-out infinite; }
+  .cm-prompt-tools > button.is-busy { opacity: 1; color: var(--accent-text); animation: cm-skill-pulse 1.2s ease-in-out infinite; }
   @keyframes cm-skill-pulse { 50% { opacity: .45; } }
   /* 关掉动效的人照样看得出它在跑：只是不再闪 */
   @media (prefers-reduced-motion: reduce) {

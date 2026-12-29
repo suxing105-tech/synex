@@ -223,7 +223,10 @@ export function deriveTokens(seeds: PaletteSeeds, mode: PaletteName, highContras
   // 第一版给的是 +8，22% 已经越过 21%，于是「默认分隔线」比「强分隔线」还强，层级反过来。
   const line = mixColor(bg, fg, (highContrast ? 19 : LINE_STOP) / 100);
   const lineSoft = mixColor(bg, fg, (highContrast ? 15 : LINE_SOFT_STOP) / 100);
-  const accentText = accentAsText(accent, fg, bg, highContrast ? ratio : 4.5);
+  // 强调色当文字用的那一档，地板跟 --text-3 同一口径：对着 ink-2（输入框、卡片页脚那一档抬起面）算，
+  // 不是只对着 ink-0。第一版只算 ink-0，默认浅色那身算出 #c84546 —— 压在白底 4.78 看着过线，
+  // 压到 ink-2 上只剩 4.22，界面上就是「浅色主题里红字发飘」。深色身 ink-2 有 4.78，一颗不动。
+  const accentText = accentAsText(accent, fg, inks[2], highContrast ? ratio : 4.5);
   const accentStrong = mode === "light" ? mixColor(accent, "#000000", 0.12) : mixColor(accent, "#ffffff", 0.2);
   const accentInk = contrastRatio(accent, bg) > contrastRatio(accent, fg) ? bg : fg;
 

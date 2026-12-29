@@ -179,8 +179,12 @@
   }
   .fp-item.active {
     background: var(--ink-3);
-    color: var(--accent-text);
+    color: var(--text-1);
   }
+  /* 选中行不让文字自己吃那档红：压在 --ink-3 控件底上只有 4.17:1，读不动。
+     品牌色交给行首那颗图标带（图形对比度 3:1 就够），名字回到正文色 —— 与
+     PickerFolderTree .pft-item.active 同一套。 */
+  .fp-item.active .fp-icon { color: var(--accent-text); opacity: 1; }
   .fp-icon {
     display: inline-flex;
     align-items: center;

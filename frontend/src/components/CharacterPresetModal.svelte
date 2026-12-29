@@ -462,7 +462,7 @@
     padding: 1px var(--sp-2); border-radius: var(--r-pill); background: var(--raise-2);
     color: var(--text-3); font-size: var(--fs-2xs); font-style: normal; line-height: var(--lh-label);
   }
-  .cp-tag.is-default { background: rgb(var(--accent-rgb) / 16%); color: var(--accent-strong); }
+  .cp-tag.is-default { background: rgb(var(--accent-rgb) / 16%); color: var(--accent-text); }
 
   .cp-edit {
     display: flex; flex: 1; flex-direction: column; gap: var(--sp-2); min-width: 0; min-height: 0;
@@ -502,7 +502,7 @@
   }
   .cp-pop-item:hover, .cp-pop-item:focus-visible { background: var(--raise-2); color: var(--text-1); outline: none; }
   /* 当前那一档只把字点亮，不画勾（同 ContextMenu 里那条口径）。 */
-  .cp-pop-item.is-on { color: var(--accent-strong); font-weight: 600; }
+  .cp-pop-item.is-on { color: var(--accent-text); font-weight: 600; }
   .cp-pop-sep { border-top: 1px solid var(--line); margin: var(--sp-05); }
   .cp-btn {
     display: inline-flex; align-items: center; gap: var(--sp-1); min-height: var(--ctl-sm);
@@ -516,7 +516,7 @@
   /* 「建这一条 / 保存修改」是这一屏唯一的关键动作：走品牌色实心，长相同弹窗里那几颗主按钮。 */
   .cp-btn.is-lead {
     border-color: rgb(var(--accent-rgb) / 45%); background: rgb(var(--accent-rgb) / 18%);
-    color: var(--accent-strong);
+    color: var(--accent-text);
   }
   .cp-btn.is-danger { color: var(--danger); }
 

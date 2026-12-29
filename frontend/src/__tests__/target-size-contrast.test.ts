@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { resolveCssVar, tokenValue } from "./fixtures/css-tokens";
+import { PALETTE_THEMES, resolveCssVar, tokenValue, type PaletteTheme } from "./fixtures/css-tokens";
 
 /**
  * 2026-11-11 无障碍审计第二批：文本对比度下限 + 点击目标尺寸下限。
@@ -49,11 +49,11 @@ function walk(dir: string, out: Record<string, string> = {}): Record<string, str
 }
 const SOURCES = walk("src");
 
-it("--text-3 是最暗的一档正文灰，压在任何面板底上都要够 4.5:1", () => {
-  const text3 = tokenValue("--text-3");
+it.each(PALETTE_THEMES)("%s 身：--text-3 是最暗的一档正文灰，压在任何面板底上都要够 4.5:1", (theme: PaletteTheme) => {
+  const text3 = tokenValue("--text-3", theme);
   // 侧栏与设置页底 / 画布底 / 抬起面（输入框和 placeholder 落在这上面）
   for (const bg of ["--ink-1", "--ink-0", "--ink-2"]) {
-    expect(contrast(text3, tokenValue(bg)), "--text-3 压在 " + bg + " 上").toBeGreaterThanOrEqual(4.5);
+    expect(contrast(text3, tokenValue(bg, theme)), theme + " 身 --text-3 压在 " + bg + " 上").toBeGreaterThanOrEqual(4.5);
   }
 });
 
@@ -76,11 +76,13 @@ it("全站不再留着凭手感挑出来的低对比灰", () => {
   expect(offenders, offenders.join("；")).toEqual([]);
 });
 
-it("选中项的红色计数够得着正文对比度，且和同一行的标签同档", () => {
-  // .folder-item.active 的标签是 --accent-strong，计数原来却还是 #f24e4e 压在红色薄底上（4.6:1 擦线）
-  expect(contrast(tokenValue("--accent-strong"), tokenValue("--ink-1"))).toBeGreaterThanOrEqual(4.5);
+it.each(PALETTE_THEMES)("%s 身：选中项的红色计数够得着正文对比度，且和同一行的标签同档", (theme: PaletteTheme) => {
+  // 品牌红当文字用全站只有一颗 token：--accent-text。这一处一度引的是 --accent-strong，
+  // 那颗的语义是「红底按钮 hover」：深色身它比正文红更亮（当字读正好），浅色身它是给底用的压暗红，
+  // 拿去当字色只有 4.15:1。口径统一之后两身都对着 ink-1 面板底算，见文件末尾那条新闸。
+  expect(contrast(tokenValue("--accent-text", theme), tokenValue("--ink-1", theme)), theme + " 身红字压在面板底上").toBeGreaterThanOrEqual(4.5);
   expect(readFileSync("src/components/FolderTree.svelte", "utf8")).toMatch(
-    /\.folder-item\.active \.count\) \{\s*\n\s*color: var\(--accent-strong\);/,
+    /\.folder-item\.active \.count\) \{\s*\n\s*color: var\(--accent-text\);/,
   );
 });
 
@@ -203,7 +205,7 @@ it("--text-3 压不住 ink-3（控件底），不许和 surface-3 配在同一�
       }
     }
     for (const m of src.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
-      if (/background(?:-color)?\s*:\s*var\(--ink-3\)/.test(m[2]) && /(^|;)\s*color\s*:\s*var\(--text-3\)/.test(m[2])) {
+      if (/background(?:-color)?\s*:\s*var\(--ink-3\)/.test(m[2]) && /(^|;)\s*color\s*:\s*var\(--(?:text-3|accent-text)\)/.test(m[2])) {
         offenders.push(name + " → " + m[1].trim().split("\n").pop());
       }
     }
@@ -271,14 +273,31 @@ it("格式徽标不再借朱红当常驻装饰，焦点环也与选中同白（2
   expect(feed).toMatch(/\.text-card\.is-selected::after \{[\r\n]+\s*box-shadow: inset 0 0 0 1px var\(--thumb-ring\)/);
 });
 
-it("队列那句「耗时」用品牌色，且压在它自己那块面板底上够 4.5:1", () => {
+it.each(PALETTE_THEMES)("%s 身：队列那句「耗时」用品牌色，且压在它自己那块面板底上够 4.5:1", (theme: PaletteTheme) => {
   // 2026-11-17 苏醒第二轮批注：「耗时：34S 文字用品牌色」。这是全站唯一一处品牌红文字，
   // 落点写死在那条规则里——品牌色当正文色用的地方每多一处，它就便宜一处。
   const panel = readFileSync("src/components/CloneQueuePanel.svelte", "utf8");
-  expect(decl(panel, ".queue-row-cost", "color")).toBe("var(--accent)");
+  expect(decl(panel, ".queue-row-cost", "color")).toBe("var(--accent-text)");
   // 对比度是压在这条规则自己的底上算的：同一句换到 --ink-3 控件底上只剩 4.17:1
   expect(decl(panel, ".queue-row", "background")).toBe("var(--ink-2)");
-  expect(contrast(tokenValue("--accent"), tokenValue("--ink-2"))).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(tokenValue("--accent-text", theme), tokenValue("--ink-2", theme)), theme + " 身红字压在抬起面上").toBeGreaterThanOrEqual(4.5);
   // 只认那颗 token，不许现场挑一颗红
   expect(panel).not.toMatch(/color:\s*#f24e4e/);
+});
+
+
+it("品牌红当文字/图标用只许引 --accent-text（那颗是按「压在抬起面上够 4.5」算的）", () => {
+  // --accent 是「底」那一档：浅色身它仍是 #f24e4e，压在浅底上只有 2.8~3.5:1；
+  // --accent-strong 是「红底按钮 hover」那一档，浅色身拿去当字色 4.15:1。
+  // border-color / background / accent-color 不算字色——那些场合浅色身就该用原色那颗，
+  // 所以这条只管 color: / fill: / stroke:（前面带 - 的一律放过）和 class 里那颗 text-accent。
+  const offenders: string[] = [];
+  for (const [name, src] of Object.entries(SOURCES)) {
+    for (const m of src.matchAll(/(?<![-\w])(color|fill|stroke):\s*var\(--accent(?:-strong)?\)/g)) {
+      offenders.push(name + " → " + m[0].trim());
+    }
+    // class 侧同一个道理：text-accent 指的是「底」那一档（tailwind colors.accent），文字要写 text-accent-read
+    for (const m of src.matchAll(/\btext-accent(?![-\w])/g)) offenders.push(name + " → class text-accent");
+  }
+  expect(offenders, "这些红字要换 --accent-text：" + offenders.join("；")).toEqual([]);
 });

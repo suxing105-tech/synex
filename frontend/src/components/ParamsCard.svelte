@@ -85,7 +85,7 @@
                 <span class="truncate min-w-0">{v}</span>
                 <button
                   type="button"
-                  class="opacity-50 hover:opacity-100 hover:text-accent shrink-0"
+                  class="opacity-50 hover:opacity-100 hover:text-accent-read shrink-0"
                   title="复制 seed"
                   aria-label="复制 seed"
                   onclick={() => copy(v)}

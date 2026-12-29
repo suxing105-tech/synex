@@ -694,7 +694,7 @@
     opacity: .4;
   }
   :global(.folder-item.active .count) {
-    color: var(--accent-strong);
+    color: var(--accent-text);
     background: rgb(var(--accent-rgb) / 0.12);
   }
   :global(.folder-item .menu-btn) {

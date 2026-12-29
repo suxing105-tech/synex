@@ -92,6 +92,6 @@
   .ctx-item:hover, .ctx-item:focus-visible, .ctx-item[aria-expanded="true"] { background: var(--ink-4); outline: none; }
   .ctx-item:disabled { opacity: .45; cursor: default; }
   /* 当前选中那一条：只把字点亮，不画勾——勾是菜单项前面的噪音，字色已经足够说「是这条」。 */
-  .ctx-item.active { color: var(--accent-strong); font-weight: 600; }
+  .ctx-item.active { color: var(--accent-text); font-weight: 600; }
   .danger { color: var(--danger); } .separator { border-top: 1px solid var(--line-strong); margin: var(--sp-1) var(--sp-05); }
 </style>

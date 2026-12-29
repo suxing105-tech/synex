@@ -708,7 +708,7 @@
   .vp-field-inline { display: inline-block; width: auto; margin-top: 0; }
   .vp-label { font-size: var(--fs-2xs); color: var(--text-2); flex: none; white-space: nowrap; }
   .vp-version { font-size: var(--fs-2xs); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-1); }
-  .vp-version[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); }
+  .vp-version[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); }
   .vp-danger { color: var(--danger); border-color: rgb(var(--danger-rgb) / 45%); background: rgb(var(--danger-rgb) / 8%); }
   .vp-button {
     font-size: var(--fs-2xs); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-2);
@@ -716,7 +716,7 @@
   .vp-button:disabled { opacity: .5; cursor: default; }
   /* 正在跑的那颗按钮不变灰，反而亮起来：一眼看出"你点的这一下确实开始了"。 */
   .vp-button[data-busy="true"]:disabled {
-    opacity: 1; color: var(--accent-strong); border-color: var(--accent); background: rgb(var(--accent-rgb) / 0.14);
+    opacity: 1; color: var(--accent-text); border-color: var(--accent); background: rgb(var(--accent-rgb) / 0.14);
   }
   .vp-primary:enabled:hover, .vp-primary:enabled:focus-visible {
     background-color: var(--accent); color: var(--accent-ink); border-color: var(--accent);
@@ -740,7 +740,7 @@
     border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--ink-2); color: var(--text-2);
     font-size: var(--fs-2xs); font-weight: 600; line-height: var(--lh-none);
   }
-  .vp-help-button:hover, .vp-help-button:focus-visible { border-color: var(--accent); color: var(--accent-strong); }
+  .vp-help-button:hover, .vp-help-button:focus-visible { border-color: var(--accent); color: var(--accent-text); }
   .vp-help-card {
     position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: 268px;
     display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); background: var(--ink-0);
@@ -774,7 +774,7 @@
     border: 1px solid rgb(var(--warn-rgb) / 0.38); background: linear-gradient(180deg, rgb(var(--warn-rgb) / 0.12), rgb(var(--warn-rgb) / 0.05));
   }
   .vp-progress-top { display: flex; align-items: center; gap: var(--sp-2); }
-  .vp-progress-title { font-size: var(--fs-2xs); font-weight: 600; color: var(--accent-strong); }
+  .vp-progress-title { font-size: var(--fs-2xs); font-weight: 600; color: var(--accent-text); }
   .vp-progress-time { margin-left: auto; font-size: var(--fs-2xs); color: var(--text-2); font-family: var(--font-condensed); font-variant-numeric: tabular-nums; }
   .vp-progress-note { font-size: var(--fs-2xs); line-height: var(--lh-ui); color: var(--text-2); }
   .vp-bar { position: relative; display: block; height: 3px; border-radius: var(--r-pill); background: var(--ink-3); overflow: hidden; }
@@ -791,7 +791,7 @@
   }
   @keyframes vp-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
   .vp-queue { display: flex; align-items: center; gap: var(--sp-2); flex: 1 1 160px; min-width: 150px; }
-  .vp-queue-text { font-size: var(--fs-2xs); color: var(--accent-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .vp-queue-text { font-size: var(--fs-2xs); color: var(--accent-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .vp-queue-bar { flex: 1; height: 3px; border-radius: var(--r-pill); background: var(--ink-3); overflow: hidden; }
   .vp-queue-bar i { display: block; height: 100%; background: var(--accent); transition: width .25s ease; }
   article[data-running="true"] { border-color: var(--accent); animation: vp-breathe 1.7s ease-in-out infinite; }

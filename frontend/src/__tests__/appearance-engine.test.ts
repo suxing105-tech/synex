@@ -111,6 +111,8 @@ describe("派生出来的每一套都要读得清", () => {
     const ratio = entry.hc ? 7 : 4.5;
     const { "--accent-text": accentText, "--accent-ink": accentInk } = entry.tokens;
     expect(contrastRatio(accentText, entry.bg), "强调色文字压在底色上").toBeGreaterThanOrEqual(ratio);
+    // 红字真正住的地方不是 app 底，是输入框/页脚那一档抬起面：地板必须按它算（见上面 text3 同一条）
+    expect(contrastRatio(accentText, entry.tokens["--ink-2"]), "强调色文字压在抬起面上").toBeGreaterThanOrEqual(ratio);
     const onBg = contrastRatio(entry.accent, entry.bg);
     const onFg = contrastRatio(entry.accent, entry.fg);
     expect(contrastRatio(entry.accent, accentInk), "accent 实心块上的字").toBeCloseTo(Math.max(onBg, onFg), 6);

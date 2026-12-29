@@ -131,7 +131,7 @@
   .pft-item:hover { background: var(--raise-1); color: var(--text-1); }
   .pft-item.active { background: var(--ink-3); color: var(--text-1); }
   .pft-icon { flex: none; display: flex; color: var(--text-3); }
-  .pft-item.active .pft-icon { color: var(--accent); }
+  .pft-item.active .pft-icon { color: var(--accent-text); }
   .pft-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pft-count { flex: none; font-size: var(--fs-2xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
   .pft-count.zero { opacity: .4; }

@@ -1940,13 +1940,13 @@ import { hoverPlay } from "../lib/hover-play";
     border-radius: var(--r-circle);
     background: rgb(var(--accent-rgb));
     border: 2px solid rgb(24 24 27);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(242, 78, 78, 0.4);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgb(var(--accent-rgb) / 0.4);
     cursor: grab;
     transition: transform 0.15s cubic-bezier(0.2, 0.6, 0.2, 1), box-shadow 0.15s ease;
   }
   .columns-slider:hover::-webkit-slider-thumb {
     transform: scale(1.15);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6), 0 0 0 4px rgba(242, 78, 78, 0.2);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6), 0 0 0 4px rgb(var(--accent-rgb) / 0.2);
   }
   .columns-slider:active::-webkit-slider-thumb {
     cursor: grabbing;
@@ -1958,7 +1958,7 @@ import { hoverPlay } from "../lib/hover-play";
     border-radius: var(--r-circle);
     background: rgb(var(--accent-rgb));
     border: 2px solid rgb(24 24 27);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(242, 78, 78, 0.4);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgb(var(--accent-rgb) / 0.4);
     cursor: grab;
   }
   .columns-slider::-moz-range-track {
@@ -1973,6 +1973,6 @@ import { hoverPlay } from "../lib/hover-play";
     background: rgb(var(--accent-rgb));
   }
   .columns-slider:focus-visible::-webkit-slider-thumb {
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 4px rgba(242, 78, 78, 0.35);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 4px rgb(var(--accent-rgb) / 0.35);
   }
 </style>

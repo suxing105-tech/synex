@@ -39,17 +39,20 @@
 {/if}
 
 <style>
-  .compare-stage { position: absolute; inset: 16px; overflow: hidden; background: #101010; }
+  .compare-stage { position: absolute; inset: 16px; overflow: hidden; background: var(--ink-0); }
   img { width: 100%; height: 100%; object-fit: contain; user-select: none; pointer-events: none; }
   .side-stage { position:absolute; inset:16px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--sp-3); min-height:0; }
-  .side-item { position:relative; display:flex; align-items:center; justify-content:center; min-width:0; min-height:0; overflow:hidden; background:#101010; }
+  .side-item { position:relative; display:flex; align-items:center; justify-content:center; min-width:0; min-height:0; overflow:hidden; background:var(--ink-0); }
   .side-item img { object-fit:contain; }
   .side-item .label { left:12px; right:auto; }
-  .compare-overlay { position: absolute; inset: 0; background: #101010; }
-  .label { position: absolute; top: 12px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-1); background: #0009; color: #eee; font-size: var(--fs-2xs); }
+  .compare-overlay { position: absolute; inset: 0; background: var(--ink-0); }
+  /* 底板（.compare-stage 那几处）跟主题走，浅色身就是白卡纸，和相册其余部分一致。
+     但压在图片里的这两颗不跟：图片内容未知，说明牌就得两身都暗、字两身都浅，中间那条
+     接缝线换成强调色才在白底板和黑图上两头都看得见。登记在 THEME_INVARIANT 的「遮罩上的读出」。 */
+  .label { position: absolute; top: 12px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-1); background: var(--shade-2); color: #eee; font-size: var(--fs-2xs); }
   .left { left: 12px; } .right { right: 12px; }
-  .divider { position: absolute; top: 0; bottom: 0; width: 1px; background: #ffffffb0; pointer-events: none; }
-  .divider span { position: absolute; top: 50%; transform: translate(-50%, -50%); border-radius: var(--r-pill); padding: var(--sp-2); white-space: nowrap; background: #222c; border: 1px solid #aaa; color: white; }
+  .divider { position: absolute; top: 0; bottom: 0; width: 1px; background: rgb(var(--accent-rgb) / 0.75); pointer-events: none; }
+  .divider span { position: absolute; top: 50%; transform: translate(-50%, -50%); border-radius: var(--r-pill); padding: var(--sp-2); white-space: nowrap; background: var(--shade-2); border: 1px solid #aaa; color: white; }
   .compare-control { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; }
   .compare-stage:focus-within .divider { background: white; width: 2px; }
 </style>

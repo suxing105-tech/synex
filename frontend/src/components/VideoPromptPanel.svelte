@@ -760,7 +760,7 @@
      所以"仍在推进"的证据靠动画与计时，队列进度条才是真百分比。 */
   .vp-spin {
     width: 12px; height: 12px; flex: none; display: inline-block; border-radius: var(--r-pill);
-    border: 2px solid rgba(242, 78, 78, .22); border-top-color: #f24e4e;
+    border: 2px solid rgb(var(--accent-rgb) / 0.22); border-top-color: #f24e4e;
     animation: vp-spin .7s linear infinite; vertical-align: -2px;
   }
   .vp-spin-sm { width: 10px; height: 10px; border-width: 1.5px; }
@@ -791,7 +791,7 @@
   .vp-queue-bar { flex: 1; height: 3px; border-radius: var(--r-pill); background: #2a2a30; overflow: hidden; }
   .vp-queue-bar i { display: block; height: 100%; background: #f24e4e; transition: width .25s ease; }
   article[data-running="true"] { border-color: #f24e4e; animation: vp-breathe 1.7s ease-in-out infinite; }
-  @keyframes vp-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(242, 78, 78, .22); } 50% { box-shadow: 0 0 0 3px rgba(242, 78, 78, .1); } }
+  @keyframes vp-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0.22); } 50% { box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.1); } }
   @media (prefers-reduced-motion: reduce) {
     .vp-spin, .vp-bar i, .vp-skeleton i, article[data-running="true"] { animation: none; }
   }

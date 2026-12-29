@@ -96,18 +96,18 @@
 {/if}
 
 <style>
-  .text-modal-backdrop { position: fixed; inset: var(--desktop-titlebar-height, 0px) 0 0; background: #0009; z-index: 90; display: flex; align-items: center; justify-content: center; padding: var(--sp-6); color: #dddce4; }
-  .text-modal { width: 540px; max-width: 96vw; max-height: 90vh; overflow: auto; border: 1px solid #44404a; border-radius: var(--r-3); background: #18181b; padding: var(--sp-6); box-shadow: 0 22px 90px #0008; font-size: var(--fs-sm); }
+  .text-modal-backdrop { position: fixed; inset: var(--desktop-titlebar-height, 0px) 0 0; background: var(--shade-2); z-index: 90; display: flex; align-items: center; justify-content: center; padding: var(--sp-6); color: var(--text-1); }
+  .text-modal { width: 540px; max-width: 96vw; max-height: 90vh; overflow: auto; border: 1px solid var(--line-strong); border-radius: var(--r-3); background: var(--ink-1); padding: var(--sp-6); box-shadow: 0 22px 90px var(--shade-2); font-size: var(--fs-sm); }
   .text-modal header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-5); }
   .text-modal h2 { font-size: var(--fs-lg); font-weight: 700; }
   .text-modal p { line-height: var(--lh-read); margin: var(--sp-3) 0; }
   .text-modal label { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-4) 0; font-size: var(--fs-xs); }
   .text-modal .row { display: flex; gap: var(--sp-2); }
-  .text-modal input, .text-modal select { background: #27272a; color: inherit; border: 1px solid #383941; border-radius: var(--r-1); padding: var(--sp-2) var(--sp-2); font-size: var(--fs-sm); min-width: 0; flex: 1; }
-  .text-modal button { cursor: pointer; border: 1px solid #49424c; border-radius: var(--r-1); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); background: transparent; color: inherit; white-space: nowrap; }
-  .text-modal button:hover:not(:disabled) { background: #323237; color: #fff; }
+  .text-modal input, .text-modal select { background: var(--ink-3); color: inherit; border: 1px solid var(--line-strong); border-radius: var(--r-1); padding: var(--sp-2) var(--sp-2); font-size: var(--fs-sm); min-width: 0; flex: 1; }
+  .text-modal button { cursor: pointer; border: 1px solid var(--line-strong); border-radius: var(--r-1); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); background: transparent; color: inherit; white-space: nowrap; }
+  .text-modal button:hover:not(:disabled) { background: var(--ink-4); color: var(--text-1); }
   .text-modal button:disabled { opacity: .45; cursor: default; }
-  .text-modal .error { color: #f0a8a8; }
+  .text-modal .error { color: var(--accent-strong); }
   .modal-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-4); }
-  .primary { background: #a86775; color: white; border-color: transparent; }
+  .primary { background: var(--accent); color: white; border-color: transparent; }
 </style>

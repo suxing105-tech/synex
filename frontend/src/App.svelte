@@ -418,7 +418,7 @@ import Icon from "./components/Icon.svelte";
     position: relative;
   }
   .splitter:focus-visible {
-    background: rgba(242, 78, 78, 0.4);
+    background: rgb(var(--accent-rgb) / 0.4);
     outline: none;
   }.splitter::before {
     content: "";

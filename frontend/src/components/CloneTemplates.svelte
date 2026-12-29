@@ -519,20 +519,20 @@
 </div>
 
 <style>
-  .clone-load { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; color: #a1a1aa; font-size: var(--fs-sm); }
+  .clone-load { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; color: var(--text-2); font-size: var(--fs-sm); }
   .clone-tpl-list { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
-  .clone-tpl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid #2c2c31; border-radius: var(--r-1); background: #1d1d21; }
-  .clone-tpl.is-active { border-color: rgb(242 78 78 / 60%); }
+  .clone-tpl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line-soft); border-radius: var(--r-1); background: var(--ink-2); }
+  .clone-tpl.is-active { border-color: rgb(var(--accent-rgb) / 0.6); }
   .clone-tpl-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
-  .clone-tpl-name { font-weight: 600; color: #ececed; }
+  .clone-tpl-name { font-weight: 600; color: var(--text-1); }
   .clone-hidden-title { margin: var(--sp-4) 0 var(--sp-2); }
-  .clone-tpl-hidden { background: #17171a; }
-  .clone-tpl-hidden .clone-tpl-name { font-weight: 500; color: #a1a1aa; }
-  .clone-tpl-tag { padding: 1px var(--sp-2); border-radius: var(--r-pill); background: rgb(242 78 78 / 18%); color: #ff8f8f; font-size: var(--fs-2xs); }
-  .clone-tpl-tag-builtin { background: rgb(59 130 246 / 16%); color: #93c5fd; }
-  .clone-tpl-kind { padding: 1px var(--sp-2); border-radius: var(--r-pill); background: rgb(59 130 246 / 16%); color: #93c5fd; font-size: var(--fs-2xs); }
-  .clone-tpl-kind.is-video { background: rgb(245 158 11 / 16%); color: #fbbf24; }
-  .clone-tpl-kind.is-audio { background: rgb(139 92 246 / 16%); color: #c4b5fd; }
+  .clone-tpl-hidden { background: var(--ink-1); }
+  .clone-tpl-hidden .clone-tpl-name { font-weight: 500; color: var(--text-2); }
+  .clone-tpl-tag { padding: 1px var(--sp-2); border-radius: var(--r-pill); background: rgb(var(--accent-rgb) / 0.18); color: var(--accent-strong); font-size: var(--fs-2xs); }
+  .clone-tpl-tag-builtin { background: rgb(59 130 246 / 16%); color: var(--info); }
+  .clone-tpl-kind { padding: 1px var(--sp-2); border-radius: var(--r-pill); background: rgb(59 130 246 / 16%); color: var(--info); font-size: var(--fs-2xs); }
+  .clone-tpl-kind.is-video { background: rgb(245 158 11 / 16%); color: var(--warn); }
+  .clone-tpl-kind.is-audio { background: rgb(139 92 246 / 16%); color: var(--info); }
   .clone-tpl-kind-set { padding: var(--sp-05) var(--sp-2); font-size: var(--fs-xs); }
   .clone-tpl-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
   .clone-picked { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1); margin: 0; font-size: var(--fs-sm); color: var(--text-1); }
@@ -574,8 +574,8 @@
   .clone-confirm { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--line-soft); }
   .clone-confirm-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
   .clone-confirm-head > div { display: flex; flex-direction: column; gap: var(--sp-05); margin-right: auto; }
-  .clone-confirm-title { font-size: var(--fs-sm); font-weight: 500; color: #e6e6ea; }
+  .clone-confirm-title { font-size: var(--fs-sm); font-weight: 500; color: var(--text-1); }
   /* 面板已经缩进一档，这里再 padding-left 就是缩两档；preflight 清掉了 ul 的 list-style，
      本来也没有项目符号要让位。 */
-  .clone-warnings { margin: var(--sp-2) 0 0; color: #ffc36b; font-size: var(--fs-xs); }
+  .clone-warnings { margin: var(--sp-2) 0 0; color: var(--warn); font-size: var(--fs-xs); }
 </style>

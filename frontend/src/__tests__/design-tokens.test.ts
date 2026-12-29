@@ -89,6 +89,8 @@ const THEME_INVARIANT: Array<{ file: string; value: string; count: number; why: 
   { file: "components/VideoPlayer.svelte", value: "#000", count: 1, why: "B 视频遮幅：视频画面自带亮度，letterbox 两身都得是黑，浅一条就变成画面在灰底上漂" },
   { file: "components/VideoFrameThumb.svelte", value: "#000", count: 1, why: "B 同上：放大态是 object-fit: contain，两侧让出来的就是遮幅" },
   { file: "components/CloneCanvas.svelte", value: "#fafafa", count: 2, why: "B 生成结果卡片上那两枚浮控件，底下是 rgb(0 0 0 / 55%|62%) 的黑遮罩，字跟着主题变深就压在黑底上没了" },
+  { file: "components/ImageCompare.svelte", value: "#eee", count: 1, why: "B 比对台上压在图片里的说明牌：底板跟着主题变浅，牌子上要是跟着变深字的对比度就没了" },
+  { file: "components/ImageCompare.svelte", value: "#aaa", count: 1, why: "B 同一颗牌子（接缝上那颗胶囊）的描边，和它的底色一起留在浅侧" },
   { file: "components/BrandMark.svelte", value: "#26262c", count: 1, why: "C public/brands 那 8 张随包 LOGO 是 <img>，填充全是浅灰到白；盘子跟浅色身变浅，openai/moonshot/zhipu 三张掉到 1.03:1" },
   { file: "components/BrandMark.svelte", value: "#d4d4d8", count: 1, why: "C 没有 LOGO 时兜底的字母块：盘子留在深侧，字就得留在浅侧，两个得一起" },
 ];
@@ -108,6 +110,40 @@ function splitInvariant() {
   for (const [key, n] of pool) for (let i = 0; i < n; i++) left.push(key);
   return { left, drift };
 }
+
+/**
+ * var() 引用名必须真存在（0.2.67 这轮加的闸）。
+ *
+ * 来历：引用一个没声明过的 CSS 变量不报错，那条声明静默作废，界面掉回兜底值——
+ * 这一轮在两个地方真的撞上过：一是历史遗留的 var(--font-ui, sans-serif)（--font-ui 从来没人定义，
+ * 那一片界面一直用系统 sans 在跑），二是清扫器把裁定表里带 -- 的裸名拼成 var(----text-2)，
+ * pnpm test 和 svelte-check 全都没吭声。这类 bug 只有「拿引用去对声明」这一条路能拦住。
+ * 口径：带兜底值的 var(--x, y) 放过（那是外部注入的钩子，本就是这么设计的），
+ * 不带兜底的必须能在 token 块或本文件里找到声明。
+ */
+const VAR_REF = /var\(\s*(-{1,}[A-Za-z0-9][A-Za-z0-9-]*)/g;
+/** 三种声明写法都要认：样式块里的 --x:、模板里的 style="--x: …" / style:--x={…}、以及 JS 里的 setProperty("--x", …)。
+    上一版只认样式块，App.svelte 那几处 inline 声明全被冤枉了 —— 少认一种就是把正常写法报成 bug。 */
+const VAR_DECL = /(--[A-Za-z][A-Za-z0-9-]*)\s*(?::|=\{?)/g;
+const VAR_SET = /setProperty\(\s*["'\u0060]([^"'\u0060)]+)/g;
+
+it("每一处不带兜底的 var(--x) 都真有一个 --x 声明", () => {
+  const files = collectSourceFiles(srcRoot).map(f => ({ f, src: stripComments(readFileSync(f, "utf8")) }));
+  const declared = new Set<string>();
+  for (const m of appCss.matchAll(VAR_DECL)) declared.add(m[1]);
+  for (const { src } of files) {
+    for (const m of src.matchAll(VAR_DECL)) declared.add(m[1]);
+    for (const m of src.matchAll(VAR_SET)) declared.add(m[1]);
+  }
+  const bad: string[] = [];
+  for (const { f, src } of files) {
+    for (const m of src.matchAll(VAR_REF)) {
+      const after = src.slice(m.index! + m[0].length);
+      if (after.slice(0, after.indexOf(")") + 1).includes(",")) continue; // 带兜底：外部注入的钩子，本就这么设计
+      if (!declared.has(m[1])) bad.push(f.slice(srcRoot.length + 1) + " 引用了 " + m[1]);
+    }
+  }
+  expect(bad, "这些 var() 引用没有对应声明，那条声明是空的：" + bad.join("、")).toEqual([]);});
 
 function channels(hex: string): string {
   let h = hex.slice(1);
@@ -201,7 +237,7 @@ describe("裸 hex 归零", () => {
   // 终点是 0：外观这一轮把存量按「外壳 → 卡片 → 弹窗 → 文本与设置」一批一批销掉，
   // 每清一批把这里的数字往下调。中途不调小就不算棘轮（存量摆在那儿，新增照样绿）。
   // 数字只许降不许升；最后一次改成 0，那句提示同时收口成「除白名单外一个不留」。
-  const BASELINE = 555;
+  const BASELINE = 431;
 
   it("两身同值白名单不许与代码分叉：登记的处数必须一处处对得上", () => {
     const { drift } = splitInvariant();

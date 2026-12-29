@@ -128,10 +128,10 @@
     max-width: min(92vw, 620px);
     padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
     border-radius: var(--r-pill);
-    background: #232326;
-    border: 1px solid #3a3a40;
+    background: var(--ink-2);
+    border: 1px solid var(--line-strong);
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
-    color: #e8e8ec;
+    color: var(--text-1);
     font-size: var(--fs-sm);
     animation: toastPillIn 0.18s ease-out;
   }
@@ -141,23 +141,23 @@
     height: 26px;
     padding: 0 var(--sp-3);
     border-radius: var(--r-pill);
-    border: 1px solid #4a4a52;
+    border: 1px solid var(--line-strong);
     background: transparent;
-    color: #d6d6dc;
+    color: var(--text-1);
     font-size: var(--fs-xs);
     cursor: pointer;
     white-space: nowrap;
   }
   .pill-action:hover,
-  .pill-action:focus-visible { background: #ffffff14; color: #f4f4f6; }
+  .pill-action:focus-visible { background: var(--raise-2); color: var(--text-1); }
   .pill-action-primary {
-    background: #e8e8ec;
-    border-color: #e8e8ec;
-    color: #17171a;
+    background: var(--text-1);
+    border-color: var(--text-1);
+    color: var(--ink-1);
     font-weight: 600;
   }
   .pill-action-primary:hover,
-  .pill-action-primary:focus-visible { background: #ffffff; border-color: #ffffff; color: #17171a; }
+  .pill-action-primary:focus-visible { background: var(--text-1); border-color: var(--text-1); color: var(--ink-1); }
   .pill-close {
     flex: none;
     display: inline-flex;
@@ -168,11 +168,11 @@
     border: 0;
     border-radius: var(--r-pill);
     background: transparent;
-    color: #8a8a8e;
+    color: var(--text-3);
     cursor: pointer;
   }
   .pill-close:hover,
-  .pill-close:focus-visible { color: #f4f4f6; background: #ffffff14; }
+  .pill-close:focus-visible { color: var(--text-1); background: var(--raise-2); }
   @keyframes toastPillIn {
     from { opacity: 0; transform: translateY(10px); }
     to   { opacity: 1; transform: translateY(0); }

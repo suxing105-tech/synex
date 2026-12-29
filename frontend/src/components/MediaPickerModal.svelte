@@ -337,10 +337,10 @@
   .mp-cols-num { min-width: 12px; text-align: right; color: #d4d4d8; font-variant-numeric: tabular-nums; }
   .mp-slider { -webkit-appearance: none; appearance: none; width: 72px; height: 4px; border-radius: var(--r-0); outline: none; cursor: pointer;
     background: linear-gradient(to right,
-      rgb(242 78 78) 0%, rgb(242 78 78) calc((var(--value) - 2) * 100% / 6),
+      var(--accent) 0%, var(--accent) calc((var(--value) - 2) * 100% / 6),
       rgb(50 50 55) calc((var(--value) - 2) * 100% / 6), rgb(50 50 55) 100%); }
-  .mp-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: var(--r-circle); background: rgb(242 78 78); border: 2px solid rgb(24 24 27); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(242, 78, 78, 0.4); cursor: grab; }
-  .mp-slider::-moz-range-thumb { width: 14px; height: 14px; border-radius: var(--r-circle); background: rgb(242 78 78); border: 2px solid rgb(24 24 27); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(242, 78, 78, 0.4); cursor: grab; }
+  .mp-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: var(--r-circle); background: var(--accent); border: 2px solid rgb(24 24 27); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgb(var(--accent-rgb) / 0.4); cursor: grab; }
+  .mp-slider::-moz-range-thumb { width: 14px; height: 14px; border-radius: var(--r-circle); background: var(--accent); border: 2px solid rgb(24 24 27); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgb(var(--accent-rgb) / 0.4); cursor: grab; }
   .mp-slider::-moz-range-track { height: 4px; border-radius: var(--r-0); background: rgb(50 50 55); }
   .mp-search:focus { border-color: #3f3f46; outline: none; }
   /* 音频卡的页脚排成一行：文件名占满余下宽度（该省略号还是省略号），角标钉在最右，

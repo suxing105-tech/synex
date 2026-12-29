@@ -81,9 +81,9 @@ import Icon from "./Icon.svelte";
     z-index: 70;
     padding: var(--sp-2) var(--sp-3);
     border-radius: var(--r-2);
-    border: 1px solid #2e2e33;
-    background: #0b0b0d;
-    color: #fafafa;
+    border: 1px solid var(--line);
+    background: var(--ink-0);
+    color: var(--text-1);
     font-size: var(--fs-xs);
     line-height: var(--lh-none);
     white-space: nowrap;
@@ -97,14 +97,14 @@ import Icon from "./Icon.svelte";
   /* 有新版本 / 正在装：图标染成品牌色并铺一层底色，侧栏里一眼看到它。
      两条类的选择器比工具类 .text-muted 重，颜色压得住。 */
   .sidebar-update.is-active {
-    color: #f24e4e;
-    background: rgb(242 78 78 / 14%);
-    box-shadow: inset 0 0 0 1px rgb(242 78 78 / 28%);
+    color: var(--accent-text);
+    background: rgb(var(--accent-rgb) / 0.14);
+    box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.28);
   }
 
   .sidebar-update.is-active:hover {
-    color: #ff6a4d;
-    background: rgb(242 78 78 / 20%);
+    color: var(--accent-strong);
+    background: rgb(var(--accent-rgb) / 0.2);
   }
 
   /* 下载/安装中的弹窗：居中，背后整屏虚化。这档 22px blur 是它自己的——2026-11-04 起
@@ -137,21 +137,21 @@ import Icon from "./Icon.svelte";
   .update-card-kicker {
     margin: 0 0 var(--sp-2);
     font-size: var(--fs-xs);
-    color: #7f7f87;
+    color: var(--text-3);
   }
 
   .update-card-title {
     font-size: var(--fs-md);
     font-weight: 600;
     line-height: var(--lh-label);
-    color: #fafafa;
+    color: var(--text-1);
   }
 
   .update-card-note {
     margin-top: var(--sp-05);
     font-size: var(--fs-xs);
     line-height: var(--lh-ui);
-    color: #8a8a8e;
+    color: var(--text-3);
   }
 
   .update-card-row {
@@ -166,7 +166,7 @@ import Icon from "./Icon.svelte";
     flex: 1 1 auto;
     height: 6px;
     border-radius: var(--r-pill);
-    background: #323237;
+    background: var(--ink-4);
     overflow: hidden;
   }
 
@@ -174,7 +174,7 @@ import Icon from "./Icon.svelte";
     height: 100%;
     min-width: 6%;
     border-radius: var(--r-pill);
-    background: #f24e4e;
+    background: var(--accent);
     transition: width 0.2s ease;
   }
 
@@ -192,7 +192,7 @@ import Icon from "./Icon.svelte";
     flex: 0 0 auto;
     font-size: var(--fs-xs);
     line-height: var(--lh-none);
-    color: #8a8a8e;
+    color: var(--text-3);
     white-space: nowrap;
   }
 </style>

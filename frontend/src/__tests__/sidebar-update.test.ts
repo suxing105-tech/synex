@@ -129,7 +129,12 @@ it('更新弹窗居中，背后整屏虚化连侧栏一起糊掉', () => {
 });
 it('有新版本时侧栏那颗图标高亮，没有更新时整颗不渲染', () => {
   const css = readFileSync('src/components/SidebarUpdateButton.svelte', 'utf8');
-  expect(css).toMatch(/\.sidebar-update\.is-active\s*\{[^}]*color:\s*#f24e4e/);
+  // 高亮那一档钉的是「用哪个 token」，不是具体 hex：外观这轮把强调色的透明度叠层
+  // 全收进 --accent-rgb 了，人换掉种子色之后这三处必须一起跟着变。
+  // 写死 #f24e4e 的旧断言正好相反——换色之后它会红，替 bug 说话。
+  expect(css).toMatch(/\.sidebar-update\.is-active\s*\{[^}]*color:\s*var\(--accent-text\)/);
+  expect(css).toMatch(/\.sidebar-update\.is-active\s*\{[^}]*background:\s*rgb\(var\(--accent-rgb\) \/ 0\.14\)/);
+  expect(css).toMatch(/\.sidebar-update\.is-active\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px rgb\(var\(--accent-rgb\) \/ 0\.28\)/);
   // available：高亮
   expect(render(SidebarUpdateButton).getByRole('button', { name: '有可用更新 v0.2.11' }).classList.contains('is-active')).toBe(true);
   cleanup();

@@ -47,7 +47,7 @@ import Icon from "./Icon.svelte";
 </header>
 
 <style>
-  .desktop-titlebar { position: fixed; top: 0; left: 0; right: 0; height: var(--desktop-titlebar-height, 28px); display: flex; align-items: stretch; background: #202020; color: #e8e8e8; border-bottom: 1px solid #2e2e33; z-index: 200; user-select: none; }
+  .desktop-titlebar { position: fixed; top: 0; left: 0; right: 0; height: var(--desktop-titlebar-height, 28px); display: flex; align-items: stretch; background: var(--ink-2); color: var(--text-1); border-bottom: 1px solid var(--line); z-index: 200; user-select: none; }
   .titlebar-drag { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-5); }
   .titlebar-drag img, .titlebar-drag span { pointer-events: none; }
   .titlebar-drag img { object-fit: contain; }
@@ -61,8 +61,8 @@ import Icon from "./Icon.svelte";
   .compact .titlebar-drag img { width: 16px; height: 16px; }
   .compact .titlebar-drag span { font-size: var(--fs-xs); }
   .window-controls { display: flex; flex-shrink: 0; }
-  button { display: flex; align-items: center; justify-content: center; width: 48px; height: 100%; border: 0; color: #c8c8c8; background: transparent; }
-  button:hover { background: #ffffff12; color: #fff; }
-  button:focus-visible { outline: none; background: #ffffff20; box-shadow: inset 0 -2px #f24e4e; }
-  .window-close:hover, .window-close:focus-visible { background: #c42b1c; color: #fff; }
+  button { display: flex; align-items: center; justify-content: center; width: 48px; height: 100%; border: 0; color: var(--text-2); background: transparent; }
+  button:hover { background: var(--raise-2); color: var(--text-1); }
+  button:focus-visible { outline: none; background: var(--raise-3); box-shadow: inset 0 -2px var(--accent); }
+  .window-close:hover, .window-close:focus-visible { background: var(--accent); color: var(--text-1); }
 </style>

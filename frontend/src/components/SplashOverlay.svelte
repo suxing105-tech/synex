@@ -224,7 +224,7 @@
     border: 2px solid #18181b;
     border-radius: var(--r-circle);
     background: #f24e4e;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .5), 0 0 0 1px rgba(242, 78, 78, .4);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .5), 0 0 0 1px rgb(var(--accent-rgb) / 0.4);
     animation: splash-thumb-in 220ms cubic-bezier(.34, 1.4, .64, 1) 60ms both;
   }
 

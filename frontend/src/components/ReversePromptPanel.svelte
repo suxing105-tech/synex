@@ -290,15 +290,15 @@
 </section>
 
 <style>
-  button { font-size: var(--fs-2xs); padding: var(--sp-1) var(--sp-2); border: 1px solid #3f3f46; border-radius: var(--r-1); background: #202024; }
+  button { font-size: var(--fs-2xs); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-2); }
   .reverse-panel button.generate-reverse {
-    background-color: #f24e4e;
-    color: #fff;
-    border-color: #f24e4e;
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
     font-weight: 600;
   }
   .reverse-panel button.generate-reverse:enabled:hover,
-  .reverse-panel button.generate-reverse:enabled:focus-visible { background-color: #ff6262; border-color: #ff6262; color:#09090b; }
+  .reverse-panel button.generate-reverse:enabled:focus-visible { background-color: var(--accent-strong); border-color: var(--accent-strong); color:var(--accent-ink); }
   /* 两颗语种：未选中的压一档控件底（--ink-3，与面板底差一级），选中的整颗品牌红 + 墨字。
      先前未选中是 transparent，两颗一样灰，看不出「现在读的是哪一版」。
      对比度：--text-2 压在 --ink-3 上 5.3:1，--accent-ink 压在 --accent 上 5.5:1，都在正文地板之上。 */
@@ -343,5 +343,5 @@
     color: var(--text-1);
   }
   .reverse-panel button.version-item[aria-current="true"] { font-weight: 600; }
-  textarea { display: block; width: 100%; margin-top: var(--sp-2); padding: var(--sp-2); font-size: var(--fs-xs); color: #e4e4e7; background: #18181b; border: 1px solid #3f3f46; border-radius: var(--r-1); }
+  textarea { display: block; width: 100%; margin-top: var(--sp-2); padding: var(--sp-2); font-size: var(--fs-xs); color: var(--text-1); background: var(--ink-1); border: 1px solid var(--line-strong); border-radius: var(--r-1); }
 </style>

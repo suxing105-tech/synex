@@ -3625,7 +3625,7 @@
     aspect-ratio: var(--cm-stage-ar-w, 1) / var(--cm-stage-ar-h, 1);
   }
   .cm-stage-ghost { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover; opacity: .32; filter: blur(14px) saturate(105%); animation: cm-breathe 7.5s ease-in-out infinite; }
-  .cm-stage-veil { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, rgb(242 78 78 / 10%), transparent 62%), linear-gradient(180deg, rgb(9 9 11 / 24%), rgb(9 9 11 / 74%)); }
+  .cm-stage-veil { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, rgb(var(--accent-rgb) / 0.1), transparent 62%), linear-gradient(180deg, rgb(9 9 11 / 24%), rgb(9 9 11 / 74%)); }
   .cm-stage-beam { position: absolute; top: -40%; left: -20%; width: 38%; height: 180%; transform: rotate(14deg) translateX(-200%); background: linear-gradient(90deg, transparent, rgb(255 255 255 / 11%) 48%, transparent); animation: cm-scan 3.4s ease-in-out infinite; }
   /* 手放上去画面要答一声：底图再抬一点、光带快一点——这是「交互」该有的样子，不是多加一颗按钮。 */
   .cm-stage:hover .cm-stage-ghost { opacity: .44; }
@@ -3790,7 +3790,7 @@
   .cm-panel.is-grabbing { cursor: nwse-resize; user-select: none; }
   .cm-panel:focus-within {
     border-color: rgb(255 255 255 / 20%);
-    box-shadow: 0 0 0 3px rgb(242 78 78 / 7%);
+    box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.07);
   }
   /* 打字框自己的边回到基类那档；底色仍留透明——字是高亮层那层显示的，框一填死就把高亮糊掉了。 */
   /* .cm-prompt-bg 那层的底色也回到基类那档（rgba(0,0,0,.35) + 12 圆角）：那是输入区的口，不是第二张卡。 */
@@ -4090,14 +4090,14 @@
     transition: background-color 120ms ease, color 120ms ease;
   }
   .cm-pop-tab[aria-pressed="true"] { color: #fafafa; background: rgb(255 255 255 / 9%); }
-  .cm-pop-tab-count { font-size: var(--fs-2xs); color: #f87171; background: rgb(242 78 78 / 16%); border-radius: var(--r-pill); padding: 0 var(--sp-2); }
+  .cm-pop-tab-count { font-size: var(--fs-2xs); color: #f87171; background: rgb(var(--accent-rgb) / 0.16); border-radius: var(--r-pill); padding: 0 var(--sp-2); }
   .cm-pop-empty { margin: var(--sp-05) 0; padding: 0 var(--sp-1); font-size: var(--fs-xs); color: #a1a1aa; }
   .cm-pop-sep { height: 1px; margin: var(--sp-1) 0; background: rgb(255 255 255 / 8%); }
   .cm-wf { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); color: #d4d4d8; text-align: left; background: transparent; border-radius: var(--r-2); cursor: pointer; }
   .cm-wf:hover:not(:disabled) { background: rgb(255 255 255 / 7%); color: #fafafa; }
   .cm-wf:disabled { opacity: .5; cursor: default; }
   .cm-wf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cm-wf-tag { flex: none; padding: 1px var(--sp-2); font-size: var(--fs-2xs); color: #f87171; background: rgb(242 78 78 / 16%); border-radius: var(--r-pill); }
+  .cm-wf-tag { flex: none; padding: 1px var(--sp-2); font-size: var(--fs-2xs); color: #f87171; background: rgb(var(--accent-rgb) / 0.16); border-radius: var(--r-pill); }
   /* 图片和视频的工作流排在同一份清单里，出片还是出图得一眼分得开（颜色之外还有字，不靠颜色独担信息）。 */
   /* 族徽定宽并钉在名字前面：宽度一致 + 位置固定，两行工作流的名称才在同一条竖线上。 */
   .cm-wf-kind { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 1px 0; font-size: var(--fs-2xs); color: #93c5fd; background: rgb(59 130 246 / 14%); border-radius: var(--r-pill); }
@@ -4135,7 +4135,7 @@
   /* 内置音色那一格：40px 圆脸。选中时用品牌色描一圈，和顶上音频模式那三颗同一个色，
      不新造一套选中语言；未选中只留一层极淡的内描边，免得黑底头像看起来像没图。 */
   .cm-ratio-face { width: 40px; height: 40px; border-radius: var(--r-circle); object-fit: cover; background: #2a2a2e; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%); }
-  .cm-ratio.is-on .cm-ratio-face { box-shadow: inset 0 0 0 2px rgb(242 78 78 / 85%), 0 0 0 1px rgb(0 0 0 / 45%); }
+  .cm-ratio.is-on .cm-ratio-face { box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb) / 0.85), 0 0 0 1px rgb(0 0 0 / 45%); }
   /*
    * 音色那一格不拿底色当指示：用户是挨个点九个脸听音色的，每点一下换一块灰底，
    * 整块菜单像被刷花，也看不出到底在放谁。改成——选中 = 名字变品牌红 + 头像描一圈品牌色；
@@ -4172,8 +4172,8 @@
   .cm-seg-item:hover { background: rgb(255 255 255 / 9%); }
   .cm-seg-item.is-on { background: rgb(255 255 255 / 15%); color: #fafafa; font-weight: 600; }
   /* 音频模式那一排：三颗字都短，只加粗读不出选中。品牌色描一圈 + 压深底，与生成按钮同一套色。 */
-  .cm-seg-mode.is-on { background: rgb(242 78 78 / 22%); color: #fff; box-shadow: inset 0 0 0 1px rgb(242 78 78 / 75%); }
-  .cm-seg-mode.is-on:hover:not(:disabled) { background: rgb(242 78 78 / 30%); }
+  .cm-seg-mode.is-on { background: rgb(var(--accent-rgb) / 0.22); color: #fff; box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.75); }
+  .cm-seg-mode.is-on:hover:not(:disabled) { background: rgb(var(--accent-rgb) / 0.3); }
   .cm-seg-item:disabled { opacity: .55; cursor: default; }
   .cm-seg-item:hover:disabled { background: rgb(255 255 255 / 5%); }
   .cm-seg-item.is-on:hover:disabled { background: rgb(255 255 255 / 15%); }
@@ -4183,13 +4183,13 @@
   .cm-slide { display: flex; align-items: center; gap: var(--sp-3); }
   .cm-slider { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 4px; border-radius: var(--r-0); outline: none; cursor: pointer;
     background: linear-gradient(to right,
-      rgb(242 78 78) 0%, rgb(242 78 78) calc((var(--value) - var(--min)) * 100% / var(--span)),
+      var(--accent) 0%, var(--accent) calc((var(--value) - var(--min)) * 100% / var(--span)),
       rgb(64 64 70) calc((var(--value) - var(--min)) * 100% / var(--span)), rgb(64 64 70) 100%); }
-  .cm-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: var(--r-circle); background: #f4f4f5; border: 2px solid rgb(24 24 27); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(242, 78, 78, 0.45); cursor: grab; }
+  .cm-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: var(--r-circle); background: #f4f4f5; border: 2px solid rgb(24 24 27); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 0 1px rgb(var(--accent-rgb) / 0.45); cursor: grab; }
   .cm-slider:active::-webkit-slider-thumb { cursor: grabbing; }
-  .cm-slider::-moz-range-thumb { width: 15px; height: 15px; border-radius: var(--r-circle); background: #f4f4f5; border: 2px solid rgb(24 24 27); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(242, 78, 78, 0.45); cursor: grab; }
+  .cm-slider::-moz-range-thumb { width: 15px; height: 15px; border-radius: var(--r-circle); background: #f4f4f5; border: 2px solid rgb(24 24 27); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 0 1px rgb(var(--accent-rgb) / 0.45); cursor: grab; }
   .cm-slider::-moz-range-track { height: 4px; border-radius: var(--r-0); background: rgb(64 64 70); }
-  .cm-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 0 4px rgba(242, 78, 78, 0.35); }
+  .cm-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 0 4px rgb(var(--accent-rgb) / 0.35); }
   .cm-slide-num { flex: none; width: 62px; height: 28px; padding: 0 var(--sp-2); font-size: var(--fs-sm); color: #e4e4e7; background: rgba(0, 0, 0, 0.4); border: 1px solid rgb(255 255 255 / 9%); border-radius: var(--r-1); }
   .cm-slide-unit { flex: none; font-size: var(--fs-xs); color: #8a8a8e; }
 
@@ -4213,13 +4213,13 @@
     文字撤了，可访问名与悬浮提示必须补上（见模板那颗的 aria-label / title）。
     生成要等十几秒到几十秒，按下去之后必须有东西在动：扫光继续扫，字标换成转圈。
   */
-  .cm-go { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; color: #fff; background: linear-gradient(135deg, #ff6a4d, #f24e4e 46%, #d63b57); border: 0; border-radius: var(--r-circle); box-shadow: 0 6px 18px rgba(242, 78, 78, .26), inset 0 1px 0 rgba(255, 255, 255, .18); cursor: pointer; transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease; }
-  .cm-go:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); box-shadow: 0 10px 26px rgba(242, 78, 78, .34), inset 0 1px 0 rgba(255, 255, 255, .22); }
+  .cm-go { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; color: #fff; background: linear-gradient(135deg, #ff6a4d, #f24e4e 46%, #d63b57); border: 0; border-radius: var(--r-circle); box-shadow: 0 6px 18px rgb(var(--accent-rgb) / 0.26), inset 0 1px 0 rgba(255, 255, 255, .18); cursor: pointer; transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease; }
+  .cm-go:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); box-shadow: 0 10px 26px rgb(var(--accent-rgb) / 0.34), inset 0 1px 0 rgba(255, 255, 255, .22); }
   .cm-go:active:not(:disabled) { transform: translateY(0); filter: brightness(.97); }
   .cm-go:disabled { color: #6f6f78; background: #2a2a2e; box-shadow: none; cursor: default; transform: none; filter: none; }
   /* 生成中不能塌成一颗死灰的禁用键：还是同一颗 CTA，只是压暗 + 扫光 + 转圈，
      一眼看得懂「它在干活」，而不是「这个按钮坏了/不能点」。 */
-  .cm-go.is-busy { color: #fff; cursor: progress; background: linear-gradient(135deg, #b3563f, #a03b3b 46%, #8b2f40); box-shadow: 0 4px 14px rgba(242, 78, 78, .16), inset 0 1px 0 rgba(255, 255, 255, .12); filter: none; transform: none; }
+  .cm-go.is-busy { color: #fff; cursor: progress; background: linear-gradient(135deg, #b3563f, #a03b3b 46%, #8b2f40); box-shadow: 0 4px 14px rgb(var(--accent-rgb) / 0.16), inset 0 1px 0 rgba(255, 255, 255, .12); filter: none; transform: none; }
   /* 品牌字标：mask 只借 /logo.png 的透明通道，颜色是这颗按钮的字色。
      /logo.png 在 public/ 里（vite 不改绝对路径），SplashOverlay 的 mask 用的是同一支。 */
   .cm-go-mark { position: relative; flex: none; width: 21px; height: 21px; background: currentColor; -webkit-mask: url(/logo.png) center / contain no-repeat; mask: url(/logo.png) center / contain no-repeat; }
@@ -4285,7 +4285,7 @@
   .cm-mention-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; overflow: hidden; border-radius: var(--r-1); color: #a1a1aa; background: rgb(255 255 255 / 6%); }
   .cm-mention-thumb { width: 100%; height: 100%; object-fit: cover; background: #0c0c0e; }
   .cm-mention-label { flex: none; font-weight: 600; color: #ececee; }
-  .cm-mention-add .cm-mention-icon { color: #f8a29a; background: rgb(242 78 78 / 12%); }
+  .cm-mention-add .cm-mention-icon { color: #f8a29a; background: rgb(var(--accent-rgb) / 0.12); }
   .cm-mention-file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: #71717a; }
   .cm-mention-add .cm-mention-label { font-weight: 500; color: #f8a29a; }
 

@@ -20,7 +20,7 @@ vi.mock("../lib/api", () => ({
   imagesApi: { list: vi.fn(async () => ({ items: [], total: 0 })) },
   foldersApi: { tree: vi.fn(async () => []), archived: vi.fn(async () => []), restore: vi.fn(async () => ({ ok: true })) },
   healthApi: { get: vi.fn(async () => ({ available: true, missing: [], tools: {} })) },
-  http: vi.fn(async (path: string) => (path === "/api/reverse-prompt-settings" ? { default_model_id: null, instruction: "", default_instruction: "" } : [])),
+  http: vi.fn(async (path: string) => (path === "/api/reverse-prompt-settings" ? { default_model_id: null, default_instruction_id: null } : [])),
 }));
 
 afterEach(() => {

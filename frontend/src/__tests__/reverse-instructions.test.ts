@@ -1,0 +1,470 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/svelte";
+import { get } from "svelte/store";
+import ReversePromptPanel from "../components/ReversePromptPanel.svelte";
+import ReverseInstructionModal from "../components/ReverseInstructionModal.svelte";
+import { reverseInstructionDefaultId, reverseInstructions } from "../lib/reverse-instructions";
+import type { ReverseInstruction } from "../lib/reverse-instructions";
+import type { ReverseRecord } from "../lib/reverse-prompts";
+import { clearToasts, toasts } from "../lib/toast";
+
+/**
+ * 反推提示词的可切换指令库（面板那一排胶囊 + 背后那屏管理弹窗）。
+ *
+ * 这一支要钉住的是苏醒真正要的那件事：换一套反推思路＝点一颗胶囊，而且换的那一下要记得住。
+ * 所以测的都是「谁被选中、这次发出去的是哪条、这一版是用哪条跑出来的」，
+ * 而不是某个 class 名。假后端照 app/reverse_instructions.py 与 routes/reverse_prompts.py 的行为写：
+ * 重名 409、内置不许删、PUT 只改出现过的字段、生成时按 instruction_id 落一份指令名快照。
+ * 照真源写才不会把弹窗的猜想当成后端的规矩测一遍。
+ */
+const http = vi.fn();
+vi.mock("../lib/api", () => ({ http: (path: string, init?: RequestInit) => (globalThis as any).__http(path, init) }));
+(globalThis as any).__http = http;
+// 面板还要 dateTimeLabel（日期只有一支笔）：铺开真实 ws，只换掉 copyText。
+vi.mock("../lib/ws", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/ws")>()),
+  copyText: vi.fn().mockResolvedValue(true),
+}));
+// stores 的 feed 防抖定时器在测试里会打真网络（happy-dom 默认源 localhost:3000），本用例不碰 feed。
+vi.mock("../lib/stores", () => ({
+  removeImageFromFeed: vi.fn(), markNew: vi.fn(), refreshFolders: vi.fn(),
+  refreshFeed: vi.fn(), refreshScanProgress: vi.fn(), refreshStats: vi.fn(),
+}));
+
+const model = {
+  id: 1, name: "测试视觉", base_url: "https://example.com/v1", model: "vision", timeout: 120,
+  provider: null, has_api_key: true, key_persistence: "encrypted" as const,
+};
+const LIST = "/api/reverse-prompt-instructions";
+const SETTINGS = "/api/reverse-prompt-settings";
+const HISTORY = "/api/images/1/reverse-prompts?offset=0";
+const GENERATE = "POST /api/images/1/reverse-prompts";
+const bodyOf = (init?: RequestInit) => JSON.parse(String(init?.body));
+const keyOf = (entry: unknown[]) => ((entry[1] as RequestInit | undefined)?.method ?? "GET") + " " + entry[0];
+const callsOf = (key: string) => http.mock.calls.filter((entry) => keyOf(entry) === key);
+/** 内置那三颗的出厂口径照 BUILTINS 抄：三件事必须还是三件事，名字也不能在这儿改口。 */
+const BUILTIN_SPECS: Record<string, { name: string; note: string; text: string }> = {
+  style_only: { name: "只要风格", note: "只学画面怎么拍的", text: "只写风格，不要写画面里有什么" },
+  faithful: { name: "忠实还原", note: "原图有什么写什么", text: "按原图一样一样写清楚" },
+  creative: { name: "创意新生", note: "拿它另起一张", text: "同类型但换一个场景" },
+};
+function fail(status: number, detail: string): never {
+  throw Object.assign(new Error(status + " " + detail), { status, detail });
+}
+
+type Row = ReverseInstruction;
+let rows: Row[] = [];
+let defaultId: number | null = 2;
+let nextId = 10;
+let records: ReverseRecord[] = [];
+/** 后端那边有任务在跑：这一位决定 running，面板据此禁掉胶囊。 */
+let running = false;
+
+/** decorate() 的等价形状：内置才带出厂三件，自建的三个 default_* 一律 null。 */
+function shape(row: Row): Row {
+  return { ...row };
+}
+function seed() {
+  rows = [
+    { id: 1, name: "只要风格", note: "只学画面怎么拍的", instruction: "只写风格，不要写画面里有什么", builtin_key: "style_only", is_builtin: true, is_default: false, default_name: "只要风格", default_note: "只学画面怎么拍的", default_instruction: "只写风格，不要写画面里有什么", created_at: "2026-12-28T01:00:00Z" },
+    { id: 2, name: "忠实还原", note: "原图有什么写什么", instruction: "按原图一样一样写清楚", builtin_key: "faithful", is_builtin: true, is_default: false, default_name: "忠实还原", default_note: "原图有什么写什么", default_instruction: "按原图一样一样写清楚", created_at: "2026-12-28T01:00:00Z" },
+    { id: 3, name: "创意新生", note: "拿它另起一张", instruction: "同类型但换一个场景", builtin_key: "creative", is_builtin: true, is_default: false, default_name: "创意新生", default_note: "拿它另起一张", default_instruction: "同类型但换一个场景", created_at: "2026-12-28T01:00:00Z" },
+    { id: 4, name: "线稿专用", note: "只画黑白线稿", instruction: "只写线稿与笔触", builtin_key: null, is_builtin: false, is_default: false, default_name: null, default_note: null, default_instruction: null, created_at: "2026-12-28T01:00:00Z" },
+  ];
+  defaultId = 2;
+  nextId = 10;
+  records = [];
+  running = false;
+}
+const findById = (id: number) => rows.find((row) => row.id === id);
+/** 面板/弹窗都靠 is_default 认「在用」那一条：它是那根指针的投影，不是第二条数据。 */
+const withDefault = () => rows.map((row) => shape({ ...row, is_default: row.id === defaultId }));
+
+/** 照 routes 里那两个 handler + reverse_instructions 的写口径预演一份假后端。 */
+function backend() {
+  http.mockImplementation(async (path: string, init?: RequestInit) => {
+    const method = (init?.method ?? "GET") + " " + path;
+    if (method === "GET /api/model-configs") return [model];
+    if (method === "GET /api/model-providers") return [];
+    if (method === "GET " + SETTINGS) return { default_model_id: 1, default_instruction_id: defaultId };
+    if (method === "PUT " + SETTINGS) {
+      const body = bodyOf(init);
+      // 补丁式：没出现的字段一个字不动。面板点一颗胶囊只发指令指针，不许顺手把默认服务商顶空。
+      if ("default_model_id" in body) throw fail(500, "这条测试不该改默认服务商");
+      if ("default_instruction_id" in body) {
+        const wanted = body.default_instruction_id;
+        if (wanted !== null && !findById(wanted)) fail(404, "这条反推指令不存在，可能刚被删掉");
+        defaultId = wanted;
+      }
+      return { default_model_id: 1, default_instruction_id: defaultId };
+    }
+    if (method === "GET " + LIST) return { items: withDefault() };
+    if (method === "POST " + LIST) {
+      const body = bodyOf(init);
+      if (rows.some((row) => row.name === body.name)) fail(409, "已经有这样一条反推指令了，换一个名字");
+      const created: Row = {
+        id: nextId++, name: body.name, note: body.note ?? "", instruction: body.instruction,
+        builtin_key: null, is_builtin: false, is_default: false,
+        default_name: null, default_note: null, default_instruction: null,
+        created_at: "2026-12-28T02:00:00Z",
+      };
+      rows = [...rows, created];
+      return shape(created);
+    }
+    if (path.startsWith(LIST + "/") && (init?.method === "PATCH" || init?.method === "DELETE" || init?.method === "POST")) {
+      const restore = path.endsWith("/restore-default");
+      const id = Number((restore ? path.slice(LIST.length + 1, -"/restore-default".length) : path.slice(LIST.length + 1)));
+      const row = findById(id);
+      if (!row) fail(404, "这条反推指令不存在，可能刚被删掉");
+      if (init.method === "DELETE") {
+        if (row.is_builtin) fail(422, "内置的这套不能删：可以改它的名字和正文，或点「恢复默认」改回来");
+        rows = rows.filter((item) => item.id !== id);
+        if (defaultId === id) {
+          defaultId = rows.find((item) => item.builtin_key === "faithful")?.id ?? rows[0]?.id ?? null;
+        }
+        return { deleted: id, default_id: defaultId };
+      }
+      if (restore) {
+        if (!row.is_builtin) fail(422, "这条是自己建的，没有默认文案可恢复");
+        const spec = BUILTIN_SPECS[row.builtin_key as string];
+        const saved = { ...row, name: spec.name, note: spec.note, instruction: spec.text };
+        rows = rows.map((item) => (item.id === id ? saved : item));
+        return shape(saved);
+      }
+      const body = bodyOf(init);
+      if (body.name !== undefined && rows.some((item) => item.id !== id && item.name === body.name)) {
+        fail(409, "已经有这样一条反推指令了，换一个名字");
+      }
+      const saved = {
+        ...row, name: body.name ?? row.name, note: body.note ?? row.note,
+        instruction: body.instruction ?? row.instruction,
+      };
+      rows = rows.map((item) => (item.id === id ? saved : item));
+      return shape(saved);
+    }
+    if (method === "GET " + HISTORY) return { items: records, total: records.length, running };
+    if (method === GENERATE) {
+      const body = bodyOf(init);
+      // 后端在生成时把「用的哪条」抄一份进这一版：指令后来改名或删掉，历史里那句话不能跟着变。
+      const wanted = body.instruction_id ?? defaultId;
+      const row = wanted === null || wanted === undefined ? null : findById(wanted);
+      if (!row) fail(400, "请先在反推面板上选一条反推指令");
+      const record: ReverseRecord = {
+        id: records.length + 1, image_id: 1, prompt_zh: "跑出来的中文", prompt_en: "generated english",
+        raw_text: "", status: "complete", source: "generated", parent_id: null,
+        model_name: model.name, model: model.model, instruction: row.instruction,
+        fingerprint: "fp" + records.length, created_at: "2026-12-28T03:00:00Z",
+        instruction_id: row.id, instruction_name: row.name,
+      };
+      records = [record, ...records];
+      return record;
+    }
+    return [];
+  });
+}
+
+const baseRecord = (extra: Partial<ReverseRecord> = {}): ReverseRecord => ({
+  id: 10, image_id: 1, prompt_zh: "红色花朵", prompt_en: "red flower", raw_text: "",
+  status: "complete", source: "generated", parent_id: null, model_name: "测试视觉", model: "vision",
+  instruction: "", fingerprint: "abc", created_at: "2026-09-17T01:00:00Z",
+  instruction_id: 1, instruction_name: "只要风格", ...extra,
+});
+
+/** 面板那一排胶囊（含最后那颗「更多」）。 */
+const pillsIn = (scope: HTMLElement) => [...scope.querySelectorAll<HTMLButtonElement>(".instruction-pick button.mode-pill")];
+const pillNames = (scope: HTMLElement) => pillsIn(scope).map((b) => b.textContent?.trim());
+/** 找不到就直接点名「现有哪几颗」：比一句 undefined 好查，也不会把「胶囊没渲染出来」读成「断言没对上」。 */
+const pillOf = (scope: HTMLElement, name: string): HTMLButtonElement => {
+  const node = pillsIn(scope).find((b) => b.textContent?.trim() === name);
+  if (!node) throw new Error("没有这颗胶囊：" + name + "（现有：" + pillNames(scope).join("、") + "）");
+  return node;
+};
+/** 弹窗左清单那一项：不能直接 getByText，面板上同名那颗胶囊会一起被匹中。 */
+const rowButton = (scope: HTMLElement, name: string): HTMLButtonElement | null =>
+  [...scope.querySelectorAll<HTMLButtonElement>(".ri-item")].find((b) => b.textContent?.includes(name)) ?? null;
+const needRow = (scope: HTMLElement, name: string): HTMLButtonElement => {
+  const node = rowButton(scope, name);
+  if (!node) throw new Error("清单里没有这一条：" + name);
+  return node;
+};
+const menuLabels = (scope: HTMLElement) =>
+  [...scope.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map((b) => b.querySelector("span")?.textContent ?? "");
+/**
+ * 溯源那一行的文本。不能拿 getByText 去匹：这一行是「这一版由「」反推 · 模型名」四段拼出来的，
+ * testing-library 取的是「直属文本节点」并用空格拼接，拼出来中间全是空格，匹不上。
+ */
+const subtitleLines = (scope: HTMLElement) =>
+  [...scope.querySelectorAll<HTMLElement>(".section-subtitle")].map((n) => (n.textContent ?? "").replace(/\s+/g, " ").trim());
+const byLabel = (scope: HTMLElement, label: string) => scope.querySelector<HTMLElement>('[aria-label="' + label + '"]');
+const input = (scope: HTMLElement, label: string) => byLabel(scope, label) as HTMLInputElement;
+const area = (scope: HTMLElement, label: string) => byLabel(scope, label) as HTMLTextAreaElement;
+
+beforeEach(() => {
+  seed();
+  backend();
+  clearToasts();
+  // 清单与指针都是全局 store：不清就得上一条测试留下的值，面板会拿缓存而不是走那一发 GET。
+  reverseInstructions.set([]);
+  reverseInstructionDefaultId.set(null);
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+describe("反推面板上那一排指令胶囊", () => {
+  it("内置三套按固定顺序摆着，记住的那一颗是亮的", async () => {
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只要风格", "忠实还原", "创意新生", "更多"]));
+    expect(pillOf(panel.container, "忠实还原").getAttribute("aria-pressed")).toBe("true");
+    expect(pillOf(panel.container, "只要风格").getAttribute("aria-pressed")).not.toBe("true");
+    // 悬停能看见这套是干什么的：胶囊上只有名字，说明必须有个地方读得到
+    expect(pillOf(panel.container, "忠实还原").getAttribute("title")).toBe("原图有什么写什么");
+    // 自己建的那条不占胶囊位，收在「更多」里
+    expect(pillNames(panel.container)).not.toContain("线稿专用");
+  });
+
+  it("点一颗胶囊就换一套，写回服务端的只有「用哪一条」这一根指针", async () => {
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await fireEvent.click(pillOf(panel.container, "只要风格"));
+    await waitFor(() => expect(callsOf("PUT " + SETTINGS).length).toBe(1));
+    expect(bodyOf(callsOf("PUT " + SETTINGS)[0][1])).toEqual({ default_instruction_id: 1 });
+    expect(pillOf(panel.container, "只要风格").getAttribute("aria-pressed")).toBe("true");
+    expect(get(reverseInstructionDefaultId)).toBe(1);
+  });
+
+  it("换完胶囊再按开始反推，发给后端的就是刚点的那一套", async () => {
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await fireEvent.click(pillOf(panel.container, "创意新生"));
+    await waitFor(() => expect(pillOf(panel.container, "创意新生").getAttribute("aria-pressed")).toBe("true"));
+    const go = panel.getByText("开始反推") as HTMLButtonElement;
+    await waitFor(() => expect(go.hasAttribute("disabled")).toBe(false));
+    await fireEvent.click(go);
+    await waitFor(() => expect(callsOf(GENERATE).length).toBe(1));
+    expect(bodyOf(callsOf(GENERATE)[0][1])).toMatchObject({ model_config_id: 1, model: "vision", instruction_id: 3 });
+    // 结果那一屏要写清这一版是谁跑出来的：不然切了胶囊还看见上一套的成品
+    await waitFor(() => expect(subtitleLines(panel.container).some(t => t.includes("这一版由「创意新生」反推"))).toBe(true));
+  });
+
+  it("自己建的那条在「更多」里，正在用的那一条在菜单里是亮的", async () => {
+    defaultId = 4;
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    const more = panel.getByLabelText("更多反推指令") as HTMLButtonElement;
+    expect(more.textContent?.trim()).toBe("线稿专用");
+    expect(more.getAttribute("aria-pressed")).toBe("true");
+    await fireEvent.click(more);
+    await waitFor(() => expect(menuLabels(panel.container)).toEqual(["线稿专用", "管理反推指令…"]));
+    expect(panel.container.querySelector('[role="menuitem"].active')?.textContent).toContain("线稿专用");
+    await fireEvent.click(more);
+    await waitFor(() => expect(panel.container.querySelector('[role="menuitem"]')).toBeNull());
+  });
+
+  it("一条自建都没有时，「更多」里也还剩管理那颗入口", async () => {
+    rows = rows.filter((row) => row.is_builtin);
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只要风格", "忠实还原", "创意新生", "更多"]));
+    await fireEvent.click(panel.getByLabelText("更多反推指令"));
+    await waitFor(() => expect(menuLabels(panel.container)).toEqual(["管理反推指令…"]));
+    expect(panel.container.querySelector('[role="separator"]')).toBeNull();
+  });
+
+  it("反推进行中不许换指令：胶囊和「更多」一起禁用", async () => {
+    records = [baseRecord()];
+    running = true;   // 上一轮还没跑完就再点一颗，等于让两版结果盖在同一张图上
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await waitFor(() => expect(pillsIn(panel.container).every((b) => b.hasAttribute("disabled"))).toBe(true));
+  });
+
+  it("旧记录没记下指令时实话实说，不编一个名字", async () => {
+    records = [baseRecord({ instruction_id: null, instruction_name: undefined })];
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(subtitleLines(panel.container).some(t => t.includes("这一版是旧记录，没记下用了哪条指令"))).toBe(true));
+    // 落点仍然能用：老记录不影响现在这一排胶囊，指针照旧落在忠实还原上
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+  });
+
+  it("历史列表每一行都带上当时用的那条指令", async () => {
+    records = [
+      baseRecord({ id: 12, instruction_name: "创意新生", instruction_id: 3 }),
+      baseRecord({ id: 11, source: "edited", instruction_name: undefined, instruction_id: null }),
+    ];
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(panel.getByText("历史版本（2）")).toBeTruthy());
+    await fireEvent.click(panel.getByText("历史版本（2）"));
+    const rowsHtml = [...panel.container.querySelectorAll<HTMLButtonElement>(".version-item")].map((b) => b.textContent?.trim());
+    expect(rowsHtml[0]).toContain("创意新生");
+    expect(rowsHtml[0]).toContain("模型生成");
+    expect(rowsHtml[1]).toContain("未记指令");
+    expect(rowsHtml[1]).toContain("手动编辑");
+  });
+
+  it("正在用的那条被删掉，面板落到真的存在的一条并说一声", async () => {
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    // 正用的那条没了、指针还停在旧 id 上：面板要自己找到落点，把指针修好，并说一声
+    rows = rows.filter((row) => row.builtin_key !== "faithful");
+    reverseInstructions.set(withDefault());
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只要风格", "创意新生", "更多"]));
+    expect(pillOf(panel.container, "只要风格").getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(get(toasts).some((t) => t.message.includes("已经不在清单里"))).toBe(true));
+    // 指针要跟着修好：不写回去，下一张图还会再回落一次、再敲一遍
+    await waitFor(() => expect(get(reverseInstructionDefaultId)).toBe(1));
+    expect(defaultId).toBe(1);
+  });
+
+  it("清单里的名字改了，胶囊跟着改口", async () => {
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    rows = rows.map((row) => (row.builtin_key === "style_only" ? { ...row, name: "只看味道" } : row));
+    reverseInstructions.set(withDefault());
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "忠实还原", "创意新生", "更多"]));
+  });
+});
+
+describe("反推指令库管理弹窗", () => {
+  it("打开时落在正在用的那一条上，内置那颗只有恢复出厂没有删除", async () => {
+    const modal = render(ReverseInstructionModal, { open: true, onClose: () => {} });
+    await waitFor(() => expect(input(modal.container, "指令名字").value).toBe("忠实还原"));
+    expect(modal.getByText("在用")).toBeTruthy();
+    expect(modal.getByText("恢复出厂")).toBeTruthy();
+    expect(modal.queryByText("删除这条")).toBeNull();
+    // 一个字都没改时「恢复出厂」按不动：没有东西要恢复
+    expect(modal.getByText("恢复出厂").hasAttribute("disabled")).toBe(true);
+    // 内置的正文与出厂一致时也不该出现那句「你现在改的是它的话」
+    expect(modal.queryByText(/你现在改的是它的话/)).toBeNull();
+  });
+
+  it("自己建的那一颗给的是删除，没有恢复出厂", async () => {
+    const modal = render(ReverseInstructionModal, { open: true, onClose: () => {} });
+    await waitFor(() => expect(rowButton(modal.container, "线稿专用")).toBeTruthy());
+    await fireEvent.click(needRow(modal.container, "线稿专用"));
+    expect(modal.getByText("删除这条")).toBeTruthy();
+    expect(modal.queryByText("恢复出厂")).toBeNull();
+  });
+
+  it("新建只是一格草稿：不点「建这一条」，库里就没有它", async () => {
+    const modal = render(ReverseInstructionModal, { open: true, onClose: () => {} });
+    await waitFor(() => expect(rowButton(modal.container, "忠实还原")).toBeTruthy());
+    await fireEvent.click(modal.getByText("新建指令"));
+    expect(input(modal.container, "指令名字").value).toBe("");
+    const lead = modal.getByText("建这一条") as HTMLButtonElement;
+    expect(lead.hasAttribute("disabled")).toBe(true);
+    // 一格空白的新草稿不该一进来就吃一行红字
+    expect(modal.queryByRole("alert")).toBeNull();
+    await fireEvent.click(lead);
+    expect(callsOf("POST " + LIST).length).toBe(0);
+  });
+
+  it("两条同名时说不清为什么按不动，就把原因摆在弹窗里", async () => {
+    const modal = render(ReverseInstructionModal, { open: true, onClose: () => {} });
+    await waitFor(() => expect(input(modal.container, "指令名字").value).toBe("忠实还原"));
+    const name = input(modal.container, "指令名字");
+    name.value = "创意新生";
+    await fireEvent.input(name);
+    await waitFor(() => expect(modal.getByRole("alert").textContent).toContain("已经有这样一条反推指令了"));
+    expect(modal.getByText("保存修改").hasAttribute("disabled")).toBe(true);
+    expect(callsOf("PATCH " + LIST + "/2").length).toBe(0);
+  });
+
+  it("改名字并保存：面板那颗胶囊立刻跟着改口", async () => {
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await fireEvent.click(panel.getByLabelText("更多反推指令"));
+    await fireEvent.click(panel.getByText("管理反推指令…"));
+    await waitFor(() => expect(rowButton(panel.container, "只要风格")).toBeTruthy());
+    await fireEvent.click(needRow(panel.container, "只要风格"));
+    expect(input(panel.container, "指令名字").value).toBe("只要风格");
+    const name = input(panel.container, "指令名字");
+    name.value = "只看味道";
+    await fireEvent.input(name);
+    await fireEvent.click(panel.getByText("保存修改"));
+    await waitFor(() => expect(callsOf("PATCH " + LIST + "/1").length).toBe(1));
+    expect(bodyOf(callsOf("PATCH " + LIST + "/1")[0][1])).toMatchObject({ name: "只看味道" });
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "忠实还原", "创意新生", "更多"]));
+  });
+
+  it("把内置那套改坏了就点恢复出厂：名字、说明、正文一起回来", async () => {
+    const modal = render(ReverseInstructionModal, { open: true, onClose: () => {} });
+    await waitFor(() => expect(rowButton(modal.container, "只要风格")).toBeTruthy());
+    await fireEvent.click(needRow(modal.container, "只要风格"));
+    const text = area(modal.container, "指令正文");
+    text.value = "改成一段不像话的话";
+    await fireEvent.input(text);
+    await waitFor(() => expect(modal.getByText(/你现在改的是它的话/)).toBeTruthy());
+    const restore = modal.getByText("恢复出厂") as HTMLButtonElement;
+    expect(restore.hasAttribute("disabled")).toBe(false);
+    await fireEvent.click(restore);
+    await waitFor(() => expect(callsOf("POST " + LIST + "/1/restore-default").length).toBe(1));
+    await waitFor(() => expect(area(modal.container, "指令正文").value).toBe(BUILTIN_SPECS.style_only.text));
+    expect(modal.queryByText(/你现在改的是它的话/)).toBeNull();
+    expect(rows.find((row) => row.id === 1)?.instruction).toBe(BUILTIN_SPECS.style_only.text);
+  });
+
+  it("删自己建的那条要按两次，删完把在用交给忠实还原", async () => {
+    defaultId = 4;
+    const modal = render(ReverseInstructionModal, { open: true, onClose: () => {} });
+    await waitFor(() => expect(rowButton(modal.container, "线稿专用")).toBeTruthy());
+    await fireEvent.click(needRow(modal.container, "线稿专用"));
+    await fireEvent.click(modal.getByText("删除这条"));
+    expect(callsOf("DELETE " + LIST + "/4").length).toBe(0);
+    expect(modal.getByText("确认删除这条")).toBeTruthy();
+    await fireEvent.click(modal.getByText("确认删除这条"));
+    await waitFor(() => expect(callsOf("DELETE " + LIST + "/4").length).toBe(1));
+    await waitFor(() => expect(rowButton(modal.container, "线稿专用")).toBeNull());
+    expect(defaultId).toBe(2);
+    expect(input(modal.container, "指令名字").value).toBe("忠实还原");
+    expect(get(reverseInstructionDefaultId)).toBe(2);
+    expect(get(reverseInstructions).map((row) => row.id)).toEqual([1, 2, 3]);
+  });
+
+  it("在弹窗里点「设为在用」，面板那颗胶囊立刻亮过去", async () => {
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await fireEvent.click(panel.getByLabelText("更多反推指令"));
+    await fireEvent.click(panel.getByText("管理反推指令…"));
+    await waitFor(() => expect(rowButton(panel.container, "创意新生")).toBeTruthy());
+    await fireEvent.click(needRow(panel.container, "创意新生"));
+    await fireEvent.click(panel.getByText("设为在用"));
+    await waitFor(() => expect(callsOf("PUT " + SETTINGS).length).toBe(1));
+    expect(bodyOf(callsOf("PUT " + SETTINGS)[0][1])).toEqual({ default_instruction_id: 3 });
+    await waitFor(() => expect(pillOf(panel.container, "创意新生").getAttribute("aria-pressed")).toBe("true"));
+    // 「设为在用」在用的那颗身上不该出现（它就是当前这颗）
+    expect(panel.queryByText("设为在用")).toBeNull();
+  });
+
+  it("建一条新的：建好之后能在「更多」里挑到它", async () => {
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await fireEvent.click(panel.getByLabelText("更多反推指令"));
+    await fireEvent.click(panel.getByText("管理反推指令…"));
+    await waitFor(() => expect(rowButton(panel.container, "忠实还原")).toBeTruthy());
+    await fireEvent.click(panel.getByText("新建指令"));
+    const name = input(panel.container, "指令名字");
+    name.value = "只画夜景";
+    await fireEvent.input(name);
+    const text = area(panel.container, "指令正文");
+    text.value = "只写夜色与灯光";
+    await fireEvent.input(text);
+    await fireEvent.click(panel.getByText("建这一条"));
+    await waitFor(() => expect(callsOf("POST " + LIST).length).toBe(1));
+    expect(bodyOf(callsOf("POST " + LIST)[0][1])).toMatchObject({ name: "只画夜景", note: "", instruction: "只写夜色与灯光" });
+    await fireEvent.click(panel.getByText("关闭"));
+    await fireEvent.click(panel.getByLabelText("更多反推指令"));
+    await waitFor(() => expect(menuLabels(panel.container)).toEqual(["线稿专用", "只画夜景", "管理反推指令…"]));
+    await fireEvent.click(panel.getByText("只画夜景"));
+    await waitFor(() => expect(callsOf("PUT " + SETTINGS).length).toBe(1));
+    expect(bodyOf(callsOf("PUT " + SETTINGS)[0][1])).toEqual({ default_instruction_id: 10 });
+  });
+
+  it("Esc 关掉这一屏，库里一个字都没动", async () => {
+    const modal = render(ReverseInstructionModal, { open: true, onClose: () => {} });
+    await waitFor(() => expect(rowButton(modal.container, "忠实还原")).toBeTruthy());
+    const text = area(modal.container, "指令正文");
+    text.value = "随手改了一半没保存";
+    await fireEvent.input(text);
+    await fireEvent.keyDown(window, { key: "Escape" });
+    expect(callsOf("PATCH " + LIST + "/2").length).toBe(0);
+    expect(rows.find((row) => row.id === 2)?.instruction).toBe(BUILTIN_SPECS.faithful.text);
+  });
+});

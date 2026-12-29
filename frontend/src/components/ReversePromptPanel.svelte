@@ -4,8 +4,15 @@
   import type { ReverseRecord } from "../lib/reverse-prompts";
   import { copyText, dateTimeLabel } from "../lib/ws";
   import { pushToast } from "../lib/toast";
+  import ContextMenu, { type ContextMenuItem } from "./ContextMenu.svelte";
   import ModelPicker from "./ModelPicker.svelte";
+  import ReverseInstructionModal from "./ReverseInstructionModal.svelte";
   import Icon from "./Icon.svelte";
+  // errorMessage 的真源只有 reverse-prompts 那一处：指令这边复用同一支错话，不另起一份。
+  import {
+    builtinInstructions, customInstructions, loadReverseInstructions,
+    rememberInstruction, resolveInstruction, reverseInstructionDefaultId, reverseInstructions, shortInstructionName,
+  } from "../lib/reverse-instructions";
   let { imageId }: { imageId: number } = $props();
   let modelId = $state<number | null>(null);   // 哪一家（一条配置 = 一家的地址与 Key）
   let modelName = $state("");                  // 这一家当前用哪个模型；空串＝还没挑
@@ -20,6 +27,11 @@
   let editZh = $state(""); let editEn = $state("");
   let saving = $state(false);
   let serverRunning = $state(false);
+  let instructionError = $state("");
+  let moreMenu = $state(false);
+  let moreMenuAt = $state<{ x: number; y: number; right?: number }>({ x: 0, y: 0 });
+  let moreBtnEl: HTMLButtonElement | null = $state(null);
+  let manageOpen = $state(false);
   /** 删除要二次确认：confirmId 记着"哪一条已经点过一次删除"。 */
   let confirmId = $state<number | null>(null);
   let removing = $state<number | null>(null);
@@ -61,6 +73,62 @@
       .then((picked) => { if (picked && modelId === id) modelName = picked; })
       .catch((e) => { if (modelId === id) error = errorMessage(e); });
   });
+  const instructionList = $derived($reverseInstructions);
+  const builtinPills = $derived(builtinInstructions(instructionList));
+  const customPills = $derived(customInstructions(instructionList));
+  /**
+   * 这一次用哪条＝全局那根指针落在清单上的那一条，面板不另存一份「我选了谁」。
+   * 它是全局偏好、不是这张图的属性：切图片、重开程序都跟着上次那颗走（苏醒要的是
+   * 「随时换一套反推思路」，不是「每换一张图都要重新挑一遍」）。两处各存一份的话就会
+   * 出现「在管理弹窗里换了在用那颗，这一排胶囊还亮着旧的」那种两套话。
+   * 落点口径和后端 resolve() 一致：指针那条 → 忠实还原 → 清单第一条。
+   */
+  const chosenInstruction = $derived(resolveInstruction(instructionList, $reverseInstructionDefaultId));
+  const instructionId = $derived(chosenInstruction?.id ?? null);
+  /** 自建的那条被选中时，「更多」那颗跟着写它的名字：不然人看不出这一版是谁跑出来的。 */
+  const moreLabel = $derived(chosenInstruction && !chosenInstruction.is_builtin ? chosenInstruction.name : "更多");
+  /** 菜单＝自建的几条 + 「管理反推指令…」。一条自建都没有时，菜单里也还剩管理那颗。 */
+  const moreItems = $derived<ContextMenuItem[]>([
+    ...customPills.map(item => ({
+      label: item.name, active: item.id === instructionId, hint: item.note || undefined,
+      onClick: () => void chooseInstruction(item.id),
+    })),
+    ...(customPills.length ? [{ kind: "sep" as const }] : []),
+    { label: "管理反推指令…", onClick: () => { manageOpen = true; } },
+  ]);
+  // 指针指在一条已经不存在的指令上（比如在弹窗里把正在用的那条删了）：落到真的存在的那条，
+  // 并顺手把指针写回去——不写回去，下一张图又从头回落一次，同一句提醒要敲人两遍。
+  $effect(() => {
+    const list = instructionList;
+    if (!list.length) return;
+    const remembered = $reverseInstructionDefaultId;
+    const picked = resolveInstruction(list, remembered);
+    if (!picked || picked.id === remembered) return;
+    void rememberInstruction(picked.id).catch(e => { instructionError = errorMessage(e); });
+    // 指针原本就是空的（第一次用、或老库刚升级上来没选过）不算「你那条被删了」，不用敲人。
+    if (remembered === null) return;
+    pushToast("刚才那条反推指令已经不在清单里了，换成「" + picked.name + "」", { kind: "info" });
+  });
+  /**
+   * 点一颗胶囊：先把那根指针挪过去（点下去就得看见），再写库。
+   * 写库失败只把错话摆出来，不把选择弹回去——那一颗亮着是他刚点出来的事实。
+   */
+  async function chooseInstruction(id: number) {
+    if (id === instructionId) return;
+    reverseInstructionDefaultId.set(id);
+    try { await rememberInstruction(id); } catch (e) { instructionError = errorMessage(e); }
+  }
+  /** 下拉挂在按钮下沿；再点一下就收起（那颗 stopPropagation 挡住了 ContextMenu 的「点外面就关」）。 */
+  function openMoreMenu(event: MouseEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (moreMenu) { moreMenu = false; return; }
+    const box = moreBtnEl?.getBoundingClientRect();
+    moreMenuAt = box
+      ? { x: box.left, y: box.bottom + 4, right: box.right }
+      : { x: event.clientX, y: event.clientY };
+    moreMenu = true;
+  }
   $effect(() => {
     const id = imageId;
     records = []; total = 0; editing = false; selectedVersion = null; historyOpen = false; serverRunning = false;
@@ -78,7 +146,11 @@
       return () => clearInterval(interval);
     }
   });
-  onMount(() => { refreshReverseConfig().catch(e => error = errorMessage(e)); });
+  onMount(() => {
+    refreshReverseConfig().catch(e => error = errorMessage(e));
+    // 指令清单是全局 store：弹窗那边改过名字、删过一条，这边跟着变，不各存一份
+    void loadReverseInstructions().catch(e => instructionError = errorMessage(e));
+  });
   async function loadHistory(id: number, more = false) {
     const sequence = ++loadSequence;
     loading = true;
@@ -129,11 +201,26 @@
     <div class="flex items-center gap-2">
       <ModelPicker value={modelId} model={modelName} label="反推模型" disabled={running}
         onpick={(configId, picked) => { modelId = configId; modelName = picked; }} />
-      <button class="generate-reverse" disabled={running || !modelId || !modelName || editing}
-        onclick={() => { error = ""; selectedVersion = null; if (modelId && modelName) void generateReverse(imageId, modelId, modelName); }}>
+      <button class="generate-reverse" disabled={running || !modelId || !modelName || editing || !instructionId}
+        onclick={() => { error = ""; selectedVersion = null; if (modelId && modelName) void generateReverse(imageId, modelId, modelName, instructionId); }}>
         {running ? "正在反推…" : current ? "重新反推" : "开始反推"}
       </button>
     </div>
+    <!-- 反推方式：内置那三套摆成胶囊一点就用，自己建的收进「更多」。
+         做成一排而不是一层下拉，是因为三选一每天要点很多次，两次点击的账要算。 -->
+    <div class="instruction-pick" role="group" aria-label="反推指令">
+      {#each builtinPills as item (item.id)}
+        <button class="mode-pill" aria-pressed={item.id === instructionId} title={item.note || item.name}
+          disabled={running || editing} onclick={() => void chooseInstruction(item.id)}>{shortInstructionName(item.name)}</button>
+      {/each}
+      <button class="mode-pill" bind:this={moreBtnEl} aria-haspopup="menu"
+        aria-pressed={Boolean(chosenInstruction && !chosenInstruction.is_builtin)}
+        aria-label="更多反推指令" title="自己建的反推指令收在这里，底下可以新建、改和删"
+        disabled={running || editing} onclick={openMoreMenu}>
+        {moreLabel}<Icon name="chevron-down" size={12} />
+      </button>
+    </div>
+    {#if instructionError}<p class="text-xs text-danger" role="alert">{instructionError}</p>{/if}
     {#if !modelName}
       <p class="text-2xs text-amber-400">没认出这家的语言模型：打开上面的下拉能看到原因，或到设置里检查这把 Key。</p>
     {/if}
@@ -141,6 +228,15 @@
   {#if error || job?.error}<p class="text-xs text-danger" role="alert">{error || job?.error}</p>{/if}
   {#if current}
     {#if current.image_changed}<p class="text-xs text-amber-400">图片内容已变化或文件不可用，此版本对应此前图片。</p>{/if}
+    <!-- 溯源那一行：结果摆在眼前时得知道它是用哪套指令跑的，否则切一颗胶囊、看到的还是上一套的成品。
+         升级前那批版本库里确实没记，这里就实话实说，不编一个名字。 -->
+    {#if current.instruction_name}
+      <!-- 写法说明：{#if} 必须在 <p> 外面。写在 <p> 里面时编译器给这一段生成的挂载点不对，
+           界面上是一行空字（编译产物里那个 <p> 一直是空的），测出来才看得见。 -->
+      <p class="section-subtitle">这一版由「{current.instruction_name}」反推 · {current.model_name}</p>
+    {:else}
+      <p class="section-subtitle">这一版是旧记录，没记下用了哪条指令 · {current.model_name}</p>
+    {/if}
     {#if editing}
       <label class="text-xs">中文<textarea aria-label="编辑中文提示词" rows="6" bind:value={editZh}></textarea></label>
       <label class="text-xs">English<textarea aria-label="编辑英文提示词" rows="6" bind:value={editEn}></textarea></label>
@@ -177,7 +273,7 @@
           <div class="flex items-center gap-1">
             <button class="version-item block min-w-0 flex-1 text-left truncate" aria-current={current.id === record.id ? "true" : undefined}
               onclick={() => selectedVersion = record.id}>
-              {dateTimeLabel(record.created_at)} · {record.source === "edited" ? "手动编辑" : "模型生成"} · {record.model_name}
+              {dateTimeLabel(record.created_at)} · {record.instruction_name || "未记指令"} · {record.source === "edited" ? "手动编辑" : "模型生成"}
             </button>
             {#if confirmId === record.id}
               <span class="text-2xs text-amber-400 whitespace-nowrap">删除这版？</span>
@@ -194,6 +290,9 @@
     {/if}
   {:else if loading}<p class="text-xs text-muted">正在读取历史…</p>
   {:else}<p class="text-xs text-muted">尚无反推记录，生成后会自动保存。</p>{/if}
+
+  <ContextMenu bind:open={moreMenu} x={moreMenuAt.x} y={moreMenuAt.y} right={moreMenuAt.right} items={moreItems} compact />
+  <ReverseInstructionModal open={manageOpen} onClose={() => manageOpen = false} />
 </section>
 
 <style>
@@ -214,6 +313,13 @@
   .language-label.language-active { color:var(--accent-ink); background:var(--accent); }
   .language-label.language-active:enabled:hover,
   .language-label.language-active:enabled:focus-visible { background:var(--accent-strong); color:var(--accent-ink); }
+  /* 反推方式那排胶囊：和上面两颗语种是同一套长相——未选中压一档控件底（--ink-3），
+     选中那颗的品牌红实心由全局 .fill-interactions button[aria-pressed="true"] 给，这里不重复一遍。
+     一排放不下就换行（自建的第 4、第 5 条也在这排里），间距走档位，不新挑数。 */
+  .instruction-pick { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-1); }
+  .instruction-pick button.mode-pill { display:inline-flex; align-items:center; gap:var(--sp-05); color:var(--text-2); background:var(--ink-3); border-color:transparent; }
+  .instruction-pick button.mode-pill:enabled:hover,
+  .instruction-pick button.mode-pill:enabled:focus-visible { background:var(--ink-4); color:var(--text-1); }
   .icon-button { display:inline-flex; align-items:center; gap:var(--sp-1); }
   .icon-button span { font-size:var(--fs-2xs); }
   .reverse-prompt-content { min-width:0; }

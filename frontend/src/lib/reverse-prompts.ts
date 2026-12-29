@@ -43,11 +43,19 @@ export type ModelDraft = {
   /** RunningHub 的第二把（工作流·消费级）。只有那一家能带，落进云端账号另一列。 */
   workflow_api_key?: string;
 };
-export interface ReverseSettings { default_model_id: number | null; instruction: string; default_instruction: string }
+/**
+ * 反推这一侧只有两条偏好：默认服务商 + 面板上次用的那条反推指令。
+ *
+ * 0.2.65 起 instruction / default_instruction 两个字段没了：指令搬进 reverse_instructions
+ * 那张表（见 lib/reverse-instructions.ts），偏好这里只留「用哪一条」这根指针。
+ */
+export interface ReverseSettings { default_model_id: number | null; default_instruction_id: number | null }
 export interface ReverseRecord {
   id: number; image_id: number; prompt_zh: string; prompt_en: string; raw_text: string;
   status: "complete" | "unstructured"; source: "generated" | "edited"; parent_id: number | null;
   model_name: string; model: string; instruction: string; fingerprint: string; created_at: string; image_changed?: boolean;
+  /** 这一版是用哪条反推指令跑出来的。升级前那批版本确实没记，读出来是 null / 空串。 */
+  instruction_id?: number | null; instruction_name?: string;
 }
 export interface History { items: ReverseRecord[]; total: number; running: boolean }
 const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
@@ -73,8 +81,10 @@ export const reverseApi = {
   settings: () => http<ReverseSettings>("/api/reverse-prompt-settings"),
   saveSettings: (value: ReverseSettings) => http<ReverseSettings>("/api/reverse-prompt-settings", json("PUT", value)),
   history: (id: number, offset = 0) => http<History>(`/api/images/${id}/reverse-prompts?offset=${offset}`),
-  generate: (id: number, model: number, modelName?: string) =>
-    http<ReverseRecord>(`/api/images/${id}/reverse-prompts`, json("POST", { model_config_id: model, model: modelName || null })),
+  /** instructionId＝面板上点中的那颗胶囊；不带＝后端用上次记住的那条（和 modelName 同一口径）。 */
+  generate: (id: number, model: number, modelName?: string, instructionId?: number | null) =>
+    http<ReverseRecord>(`/api/images/${id}/reverse-prompts`,
+      json("POST", { model_config_id: model, model: modelName || null, instruction_id: instructionId ?? null })),
   edit: (id: number, parent_id: number, prompt_zh: string, prompt_en: string) => http<ReverseRecord>(`/api/images/${id}/reverse-prompts/edits`, json("POST", { parent_id, prompt_zh, prompt_en })),
   /** 删掉一个历史版本；删的正好是最新版时 current 回退成次新一版，全删完回 null。 */
   remove: (id: number, recordId: number) => http<{ deleted: number; current: number | null }>(
@@ -156,12 +166,12 @@ export async function rememberConfigModel(configId: number, model: string) {
   modelConfigs.update(list => list.map(item => (item.id === saved.id ? saved : item)));
   return saved;
 }
-export async function generateReverse(id: number, model: number, modelName?: string) {
+export async function generateReverse(id: number, model: number, modelName?: string, instructionId?: number | null) {
   if (active.has(id)) return;
   active.add(id);
   reverseJobs.update(j => ({ ...j, [id]: { running: true } }));
   try {
-    const result = await reverseApi.generate(id, model, modelName);
+    const result = await reverseApi.generate(id, model, modelName, instructionId);
     reverseJobs.update(j => ({ ...j, [id]: { running: false, result } }));
   } catch (error) {
     reverseJobs.update(j => ({ ...j, [id]: { running: false, error: errorMessage(error) } }));

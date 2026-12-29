@@ -44,8 +44,10 @@ CREATE TABLE IF NOT EXISTS reverse_prompts (
  prompt_zh TEXT NOT NULL, prompt_en TEXT NOT NULL, raw_text TEXT NOT NULL DEFAULT '',
  status TEXT NOT NULL, source TEXT NOT NULL, parent_id INTEGER REFERENCES reverse_prompts(id) ON DELETE SET NULL,
  model_name TEXT NOT NULL, model TEXT NOT NULL, instruction TEXT NOT NULL, fingerprint TEXT NOT NULL,
+ instruction_id INTEGER, instruction_name TEXT NOT NULL DEFAULT '',
  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+-- 0.2.65：这一版是用哪条反推指令跑出来的（id 只作溯源，指令被删了也不影响读历史版本）。
 CREATE INDEX IF NOT EXISTS idx_reverse_image ON reverse_prompts(image_id, id DESC);
 """
 # Non-Windows credentials exist only in this process and are scoped to the database.
@@ -63,6 +65,13 @@ def initialize(conn):
     # Upgrade only installations that still carry the old built-in default; keep user edits intact.
     conn.execute("UPDATE reverse_prompt_settings SET instruction=? WHERE id=1 AND instruction=?",
                  (DEFAULT_INSTRUCTION, LEGACY_DEFAULT_INSTRUCTION))
+    # 老库补「这一版是哪条指令跑出来的」两列。instruction_id 可空：老行确实不知道，
+    # 读历史时它只是空着，不编一个名字出来。
+    record_cols = {row["name"] for row in conn.execute("PRAGMA table_info(reverse_prompts)").fetchall()}
+    if "instruction_id" not in record_cols:
+        conn.execute("ALTER TABLE reverse_prompts ADD COLUMN instruction_id INTEGER")
+    if "instruction_name" not in record_cols:
+        conn.execute("ALTER TABLE reverse_prompts ADD COLUMN instruction_name TEXT NOT NULL DEFAULT ''")
 
 
 def credential_scope(config_id):
@@ -532,9 +541,14 @@ def resolve_draft(values: dict) -> dict:
 
 
 def settings():
-    result = dict(db.get_pool().main().execute("SELECT default_model_id,instruction FROM reverse_prompt_settings WHERE id=1").fetchone())
-    result["default_instruction"] = DEFAULT_INSTRUCTION
-    return result
+    """反推这一侧的两条偏好：默认服务商 + 面板上次用的那条指令。
+
+    instruction 那列不再读写：0.2.65 起指令搬进 reverse_prompt_instructions 那张表，
+    这一列留着当升级前的原文存档（reverse_instructions.migrate_single_instruction 读过它一次）。
+    """
+    row = db.get_pool().main().execute(
+        "SELECT default_model_id,default_instruction_id FROM reverse_prompt_settings WHERE id=1").fetchone()
+    return dict(row)
 
 
 def image_path(image_id):
@@ -599,7 +613,10 @@ async def request_model(config, key, content, instruction, output_rule=OUTPUT_RU
     url = normalize_url(config["base_url"]) + "/chat/completions"
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     if isinstance(content, str):
-        content = [{"type": "text", "text": "请反推这张图片的中英双语生图提示词。"},
+        # 这一句要中性：它以前写死成「请反推这张图片的中英双语生图提示词」，
+        # 而指令库里的「只要风格」「创意新生」要的不是「反推这张图」，两句会互相拽。
+        # 到底做什么、返回什么形状，全在 system 那条（指令正文 + OUTPUT_RULE）里说。
+        content = [{"type": "text", "text": "请按系统指令观察这张图片，并按要求输出。"},
                    {"type": "image_url", "image_url": {"url": content}}]
     payload = {"model": config["model"], "stream": False, "messages": [
         {"role": "system", "content": instruction + output_rule},
@@ -636,12 +653,13 @@ async def request_model(config, key, content, instruction, output_rule=OUTPUT_RU
 
 
 def insert_record(image_id, *, prompt_zh, prompt_en, raw_text, status, source, parent_id,
-                  model_name, model, instruction, fingerprint):
+                  model_name, model, instruction, fingerprint, instruction_id=None, instruction_name=""):
     with db.transaction() as conn:
         if not conn.execute("SELECT 1 FROM images WHERE id=?", (image_id,)).fetchone():
             raise HTTPException(404, "图片已移出图库，未保存反推结果")
         record_id = conn.execute(
-            "INSERT INTO reverse_prompts(image_id,prompt_zh,prompt_en,raw_text,status,source,parent_id,model_name,model,instruction,fingerprint) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-            (image_id, prompt_zh, prompt_en, raw_text, status, source, parent_id, model_name, model, instruction, fingerprint),
+            "INSERT INTO reverse_prompts(image_id,prompt_zh,prompt_en,raw_text,status,source,parent_id,model_name,model,instruction,fingerprint,instruction_id,instruction_name) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (image_id, prompt_zh, prompt_en, raw_text, status, source, parent_id, model_name, model, instruction,
+             fingerprint, instruction_id, instruction_name),
         ).lastrowid
         return dict(conn.execute("SELECT * FROM reverse_prompts WHERE id=?", (record_id,)).fetchone())

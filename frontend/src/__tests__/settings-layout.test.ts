@@ -11,7 +11,7 @@ vi.mock("../lib/api", () => ({
   comfyuiApi: { status: vi.fn(async () => ({ running: true, enabled: true, url: "http://127.0.0.1:8188" })) },
   imagesApi: { list: vi.fn(async () => ({ items: [], total: 0 })) },
   foldersApi: { tree: vi.fn(async () => []), archived: vi.fn(async () => []), restore: vi.fn(async () => ({ ok: true })) },
-  http: vi.fn(async (path: string) => (path === "/api/reverse-prompt-settings" ? { default_model_id: null, instruction: "", default_instruction: "" } : [])),
+  http: vi.fn(async (path: string) => (path === "/api/reverse-prompt-settings" ? { default_model_id: null, default_instruction_id: null } : [])),
 }));
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), "src", path), "utf8");

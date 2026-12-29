@@ -47,7 +47,8 @@ def model(client):
     config = client.post("/api/model-configs", json={
         "name": "视觉模型", "base_url": "https://example.com/api/v1", "model": "vision-pro", "timeout": 60,
     }).json()
-    client.put("/api/reverse-prompt-settings", json={"default_model_id": config["id"], "instruction": "反推用的指令"})
+    # 只发这一条字段：偏好接口是补丁式的，反推指令从 0.2.65 起在指令库里，不在这条 PUT 里
+    client.put("/api/reverse-prompt-settings", json={"default_model_id": config["id"]})
     return config
 
 

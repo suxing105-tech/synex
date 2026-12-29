@@ -13,7 +13,8 @@ from pydantic import BaseModel, Field, SecretStr, ConfigDict
 from PIL import Image, ImageDraw
 from starlette.concurrency import run_in_threadpool
 
-from .. import db, providers, reverse_prompts as service
+from .. import db, providers, reverse_instructions as instructions
+from .. import reverse_prompts as service
 
 class SafeValidationRoute(APIRoute):
     def get_route_handler(self):
@@ -78,14 +79,36 @@ def config_values(payload):
 
 
 class SettingsInput(BaseModel):
+    """两条偏好都是「面板上次用的是哪一颗」。没出现的字段一个字不动：
+
+    反推面板每点一次指令胶囊就要写一次 default_instruction_id，要是这里照旧整行覆写，
+    顺手就把默认服务商顶成空了——那种「我只选了个指令，默认模型怎么没了」最难查。
+    """
     default_model_id: int | None = None
-    instruction: str = Field(min_length=1, max_length=12000)
+    default_instruction_id: int | None = None
 
 
 class GenerateInput(BaseModel):
     model_config_id: int | None = None
     # 模型不再写死在配置里，所以请求可以指定用哪一个；不带就退回配置记住的那一个。
     model: str | None = Field(default=None, max_length=200)
+    # 用哪条反推指令。不带＝用面板上次记住的那条（和上面 model 同一口径）。
+    instruction_id: int | None = None
+
+
+class InstructionInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=instructions.MAX_NAME)
+    note: str = Field(default="", max_length=instructions.MAX_NOTE)
+    instruction: str = Field(min_length=1, max_length=instructions.MAX_INSTRUCTION)
+
+
+class InstructionPatch(BaseModel):
+    """改一条指令：没出现的字段一个字不动（和改服务商配置同一口径）。"""
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str | None = Field(default=None, min_length=1, max_length=instructions.MAX_NAME)
+    note: str | None = Field(default=None, max_length=instructions.MAX_NOTE)
+    instruction: str | None = Field(default=None, min_length=1, max_length=instructions.MAX_INSTRUCTION)
 
 
 class EditInput(BaseModel):
@@ -226,13 +249,41 @@ def get_settings():
 
 @router.put("/reverse-prompt-settings")
 def update_settings(payload: SettingsInput):
-    if not payload.instruction.strip():
-        raise HTTPException(422, "反推指令不能为空")
-    if payload.default_model_id is not None:
-        service.get_config(payload.default_model_id)
-    db.get_pool().main().execute("UPDATE reverse_prompt_settings SET default_model_id=?,instruction=? WHERE id=1",
-                               (payload.default_model_id, payload.instruction.strip()))
+    fields = payload.model_fields_set
+    if "default_model_id" in fields:
+        if payload.default_model_id is not None:
+            service.get_config(payload.default_model_id)
+        db.get_pool().main().execute("UPDATE reverse_prompt_settings SET default_model_id=? WHERE id=1",
+                                     (payload.default_model_id,))
+    if "default_instruction_id" in fields:
+        instructions.set_default(payload.default_instruction_id)
     return service.settings()
+
+
+@router.get("/reverse-prompt-instructions")
+def list_instructions():
+    """清单一次带回内置的出厂文案：管理弹窗那颗「恢复默认」不该再打第二次接口。"""
+    return instructions.list_items()
+
+
+@router.post("/reverse-prompt-instructions")
+def create_instruction(payload: InstructionInput):
+    return instructions.save_item({"name": payload.name, "note": payload.note, "instruction": payload.instruction})
+
+
+@router.patch("/reverse-prompt-instructions/{instruction_id}")
+def update_instruction(instruction_id: int, payload: InstructionPatch):
+    return instructions.save_item(payload.model_dump(exclude_none=True), instruction_id)
+
+
+@router.delete("/reverse-prompt-instructions/{instruction_id}")
+def delete_instruction(instruction_id: int):
+    return instructions.delete_item(instruction_id)
+
+
+@router.post("/reverse-prompt-instructions/{instruction_id}/restore-default")
+def restore_instruction(instruction_id: int):
+    return instructions.restore_default(instruction_id)
 
 
 @router.post("/images/{image_id}/reverse-prompts")
@@ -252,7 +303,9 @@ async def generate(image_id: int, payload: GenerateInput):
             raise HTTPException(422, "该服务商配置仅支持图片、视频或音频生成，不能用于提示词反推。")
         config = service.with_model(config, payload.model)
         key = service.key_for(config)
-        instruction = settings["instruction"]
+        # 指令从库里取，取的就是面板上点中的那一颗（没点过＝上次记住的那条）。
+        item = instructions.resolve(payload.instruction_id)
+        instruction = item["instruction"]
         if key:
             instruction = instruction.replace(key, "[已隐藏密钥]")
         data_url, fingerprint = await run_in_threadpool(service.prepare_image, path)
@@ -260,7 +313,8 @@ async def generate(image_id: int, payload: GenerateInput):
         zh, en, status = service.parse_text(text)
         return service.insert_record(image_id, prompt_zh=zh, prompt_en=en, raw_text=text, status=status,
                                      source="generated", parent_id=None, model_name=config["name"], model=config["model"],
-                                     instruction=instruction + service.OUTPUT_RULE, fingerprint=fingerprint)
+                                     instruction=instruction + service.OUTPUT_RULE, fingerprint=fingerprint,
+                                     instruction_id=item["id"], instruction_name=item["name"])
     finally:
         with _busy_lock:
             _busy.discard(image_id)
@@ -309,6 +363,9 @@ def edit(image_id: int, payload: EditInput):
         raise HTTPException(404, "原始版本不存在")
     if not payload.prompt_zh.strip() or not payload.prompt_en.strip():
         raise HTTPException(422, "中文和英文提示词均不能为空")
+    # 手动编辑只改正文，「这一版是怎么来的」整串照抄父版本：指令名也一样继承，
+    # 否则历史列表里会出现一版「不知道哪条指令跑出来的」。
     return service.insert_record(image_id, prompt_zh=payload.prompt_zh.strip(), prompt_en=payload.prompt_en.strip(),
                                  raw_text="", status="complete", source="edited", parent_id=row["id"],
-                                 model_name=row["model_name"], model=row["model"], instruction=row["instruction"], fingerprint=row["fingerprint"])
+                                 model_name=row["model_name"], model=row["model"], instruction=row["instruction"], fingerprint=row["fingerprint"],
+                                 instruction_id=row["instruction_id"], instruction_name=row["instruction_name"])

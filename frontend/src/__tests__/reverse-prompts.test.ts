@@ -5,6 +5,7 @@ import { render, fireEvent, waitFor, cleanup } from "@testing-library/svelte";
 import ReversePromptPanel from "../components/ReversePromptPanel.svelte";
 import ModelApiSettings from "../components/ModelApiSettings.svelte";
 import { autoPickModel, clearAutoModelCache, reverseApi, reverseJobs, modelConfigs, reverseSettings, generateReverse, refreshReverseConfig } from "../lib/reverse-prompts";
+import { reverseInstructionApi, reverseInstructionDefaultId, reverseInstructions } from "../lib/reverse-instructions";
 import { copyText } from "../lib/ws";
 import { toasts, clearToasts } from "../lib/toast";
 import { cloudApi } from "../lib/clone";
@@ -22,7 +23,16 @@ const cloudPreset = {
   id: "runninghub", name: "RunningHub", base_url: "https://llm.runninghub.cn/v1", models: [],
   default_timeout: 120, note: "一把 Key 走天下：这里的 Key 与云端生成共用同一把", credential_scope: "cloud", models_dynamic: true,
 };
-const settings = { default_model_id: 1, instruction: "描述画面", default_instruction: "默认描述" };
+const settings = { default_model_id: 1, default_instruction_id: 2 };
+/**
+ * 面板上那一排反推指令胶囊读的就是这份假数据：id 写死，断言才写得出「开始反推」的第 4 个参数。
+ * is_default 落在「忠实还原」上——它就是升级前那唯一一条指令的接班人。
+ */
+const instructionRows = [
+  { id: 1, name: "只要风格", note: "只看画面怎么拍的", instruction: "只写风格", builtin_key: "style_only", is_builtin: true, is_default: false, default_name: "只要风格", default_note: "只看画面怎么拍的", default_instruction: "只写风格", created_at: "2026-12-28T01:00:00Z" },
+  { id: 2, name: "忠实还原", note: "照着原图一样一样写", instruction: "忠实还原原图", builtin_key: "faithful", is_builtin: true, is_default: true, default_name: "忠实还原", default_note: "照着原图一样一样写", default_instruction: "忠实还原原图", created_at: "2026-12-28T01:00:00Z" },
+  { id: 3, name: "创意新生", note: "拿它另起一张", instruction: "另起一张同类型的", builtin_key: "creative", is_builtin: true, is_default: false, default_name: "创意新生", default_note: "拿它另起一张", default_instruction: "另起一张同类型的", created_at: "2026-12-28T01:00:00Z" },
+];
 /** 模型下拉右列当前显示的那几个名字。 */
 const rows = (panel: { container: HTMLElement }) =>
   Array.from(panel.container.querySelectorAll(".mp-mname")).map(n => n.textContent?.trim());
@@ -46,6 +56,9 @@ const record = { id: 10, image_id: 1, prompt_zh: "红色花朵", prompt_en: "red
 
 beforeEach(() => {
   reverseJobs.set({}); modelConfigs.set([model]); reverseSettings.set(settings); clearAutoModelCache();
+  // 指令清单是全局 store：先灌好，面板挂载时 loadReverseInstructions() 直接用缓存，不会去碰 fetch。
+  reverseInstructions.set(instructionRows); reverseInstructionDefaultId.set(2);
+  vi.spyOn(reverseInstructionApi, "list").mockResolvedValue({ items: instructionRows });
   vi.spyOn(reverseApi, "models").mockResolvedValue([model]);
   vi.spyOn(reverseApi, "settings").mockResolvedValue(settings);
   vi.spyOn(reverseApi, "providers").mockResolvedValue([preset]);
@@ -742,7 +755,7 @@ describe("reverse prompts", () => {
     await waitFor(() => expect(panel.queryByText(/没认出这家的语言模型/)).toBeNull());
     await waitFor(() => expect((panel.getByText("开始反推") as HTMLButtonElement).hasAttribute("disabled")).toBe(false));
     await fireEvent.click(panel.getByText("开始反推"));
-    await waitFor(() => expect(generate).toHaveBeenCalledWith(1, 1, "b/qwen2.5-vl"));
+    await waitFor(() => expect(generate).toHaveBeenCalledWith(1, 1, "b/qwen2.5-vl", 2));
     // 认过一家就只问一次清单，重挂载不该再敲它一遍
     const listed = vi.mocked(reverseApi.configModels);
     const before = listed.mock.calls.length;
@@ -771,7 +784,7 @@ describe("reverse prompts", () => {
     // 这家一张历史都没有，按钮此刻还是「开始反推」
     await waitFor(() => expect((panel.getByText("开始反推") as HTMLButtonElement).hasAttribute("disabled")).toBe(false));
     await fireEvent.click(panel.getByText("开始反推"));
-    await waitFor(() => expect(generate).toHaveBeenCalledWith(1, 1, "b/qwen2.5-vl"));
+    await waitFor(() => expect(generate).toHaveBeenCalledWith(1, 1, "b/qwen2.5-vl", 2));
   });
   it("反推下拉里不解释「另外报了 N 个模型」：这一列只列能反推的，不写为什么少列了", async () => {
     // 苏醒 2026-11-16 明确要删这句：清单干净比解释重要。数量还留在接口的 hidden 里，
@@ -881,7 +894,7 @@ describe("reverse prompts", () => {
     // 回落完就能直接按：这一家记得自己的模型
     await waitFor(() => expect((panel.getByText("开始反推") as HTMLButtonElement).hasAttribute("disabled")).toBe(false));
     await fireEvent.click(panel.getByText("开始反推"));
-    await waitFor(() => expect(generate).toHaveBeenCalledWith(1, qwen.id, "vision"));
+    await waitFor(() => expect(generate).toHaveBeenCalledWith(1, qwen.id, "vision", 2));
   });
   it("配着 Key 的那几家照常列，清了 Key 的那一家不占行、也不再补一句「另有 N 家」", async () => {
     const keyedRow = { ...model, id: 1, name: "测试视觉", has_api_key: true };

@@ -87,9 +87,9 @@ function history(runs: PromptRun[], extra: Partial<VideoPromptHistory> = {}): Vi
 beforeEach(() => {
   videoPromptJobs.set({}); translationJobs.set({}); segmentQueue.set(null); videoPromptSettings.set(prefs);
   modelConfigs.set([model]);
-  reverseSettings.set({ default_model_id: 1, instruction: "", default_instruction: "" });
+  reverseSettings.set({ default_model_id: 1, default_instruction_id: null });
   vi.spyOn(reverseApi, "models").mockResolvedValue([model]);
-  vi.spyOn(reverseApi, "settings").mockResolvedValue({ default_model_id: 1, instruction: "", default_instruction: "" });
+  vi.spyOn(reverseApi, "settings").mockResolvedValue({ default_model_id: 1, default_instruction_id: null });
   vi.spyOn(videoPromptApi, "settings").mockResolvedValue(prefs);
   vi.spyOn(videoPromptApi, "history").mockResolvedValue(history([makeRun()]));
   vi.spyOn(videoPromptApi, "versions").mockResolvedValue({ records: [], total: 0, limit: 50, offset: 0 });

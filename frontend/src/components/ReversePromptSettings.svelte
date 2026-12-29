@@ -4,11 +4,17 @@
   import type { ReverseSettings } from "../lib/reverse-prompts";
   import { H3_MODES, SEEDANCE_MODES, MODE_LABELS, videoPromptApi, videoPromptSettings, refreshVideoPromptSettings } from "../lib/video-prompts";
   import type { VideoPromptSettings } from "../lib/video-prompts";
+  import ReverseInstructionModal from "./ReverseInstructionModal.svelte";
+  import { builtinInstructions, customInstructions, loadReverseInstructions, reverseInstructions } from "../lib/reverse-instructions";
 
   /**
-   * 「反推指令」这一页只管两件事：默认服务商 + 两套指令怎么说。
-   * 选厂商、填 Key 都在隔壁「模型API配置」——那半动的是服务商与凭据，
-   * 这半动的只是话怎么说。混在一页时每次改个指令都要先滚过一整屏厂商卡片。
+   * 「反推指令」这一页管两件事：图片反推的两个默认（服务商 + 下次用哪条指令），
+   * 和视频反推那几套正文怎么说。
+   * 选厂商、填 Key 都在隔壁「模型API配置」——那半动的是服务商与凭据，这半动的只是话怎么说。
+   *
+   * 图片这一侧从 0.2.65 起不再有指令输入框：正文搬进了「反推指令库」（内置三套 + 自己建的），
+   * 反推面板上点一颗胶囊就换一套，天天要换的事不该留在设置页里。这一页因此只回答
+   * 「下次打开时默认用哪一套」；要改哪一套怎么写，点「打开指令库」，改完面板那排胶囊立刻跟着变。
    */
   let preferences = $state<ReverseSettings | null>(null);
   let videoPrefs = $state<VideoPromptSettings | null>(null);
@@ -16,6 +22,9 @@
   let error = $state("");
   let notice = $state("");
   const textConfigs = $derived(promptModelConfigs($modelConfigs));
+  /** 下拉的顺序和面板那排胶囊一致：内置三颗在前、自己建的在后，人在哪儿都认得出位置。 */
+  const instructionOptions = $derived([...builtinInstructions($reverseInstructions), ...customInstructions($reverseInstructions)]);
+  let manageOpen = $state(false);
   // 两份偏好在两张卡片里各自渲染，所以任一半读失败都单独标记，卡片给「重新加载」而不是卡在「正在读取…」。
   let loadFailed = $state(false);
   async function run(action: () => Promise<void>) {
@@ -23,6 +32,9 @@
     try { await action(); } catch (e) { error = errorMessage(e); } finally { busy = false; }
   }
   async function loadImagePart() {
+    // 清单和偏好各拉各的：清单读不到只让那颗下拉先空着并给一行提示，
+    // 不该让「默认服务商」跟着转圈、跟着把这一整卡标成读取失败。
+    void loadReverseInstructions().catch(() => { /* 不抢这一页的错误位，下拉自己会说还没读到 */ });
     await refreshReverseConfig();
     preferences = $reverseSettings ? { ...$reverseSettings } : null;
   }
@@ -45,12 +57,22 @@
    * 只认「store 自己变了」：人在这一页改了还没保存时，不许拿旧值把他的选择盖回去。
    */
   let lastDefault = $state<number | null | undefined>();
+  let lastInstruction = $state<number | null | undefined>();
   $effect(() => {
     const id = $reverseSettings?.default_model_id ?? null;
     if (lastDefault === undefined) { lastDefault = id; return; }
     if (id === lastDefault) return;
     lastDefault = id;
     if (preferences) preferences.default_model_id = id;
+  });
+  // 同一件事的第二根指针：在指令库里点「设为在用」，这一页的下拉得立刻跟着换成那颗新的。
+  // 只认 store 自己变了——人在这一页选了还没保存时，不许拿库里的旧值把他的选择盖回去。
+  $effect(() => {
+    const id = $reverseSettings?.default_instruction_id ?? null;
+    if (lastInstruction === undefined) { lastInstruction = id; return; }
+    if (id === lastInstruction) return;
+    lastInstruction = id;
+    if (preferences) preferences.default_instruction_id = id;
   });
   onMount(() => { void run(loadAll); });
 </script>
@@ -64,8 +86,15 @@
             <option value={null}>请选择服务商</option>
             {#each textConfigs as model}<option value={model.id}>{model.model ? model.name + " · " + model.model : model.name}</option>{/each}
           </select></label>
-          <label>反推指令<textarea aria-label="反推指令" rows="5" bind:value={preferences.instruction}></textarea></label>
-          <p class="settings-hint">可修改内容和风格偏好，程序始终要求输出中文与英文两个版本。</p>
+          {#if instructionOptions.length}
+            <label>默认反推指令<select aria-label="默认反推指令" bind:value={preferences.default_instruction_id}>
+              {#each instructionOptions as item}<option value={item.id}>{item.name}</option>{/each}
+            </select></label>
+          {:else}
+            <p class="settings-hint">正在读取反推指令清单…清单没读出来时这里先是空的，默认服务商照样能存。</p>
+          {/if}
+          <p class="settings-hint">这里只定「下次打开时用哪一套」。反推面板上那一排胶囊随时能换，换的那一下也会记到这里。中英两个版本由程序统一要求，不用写进指令正文。</p>
+          <button class="setting-button setting-button-ghost" onclick={() => { manageOpen = true; }}>打开指令库</button>
         </fieldset>
       {:else}
         <div class="settings-load-state" role="status"><p>{loadFailed ? "暂时读取不到图片反推设置，可以重试。" : "正在读取图片反推设置…"}</p>{#if loadFailed}<button class="setting-button" onclick={reloadSettings}>重新加载</button>{/if}</div>
@@ -73,8 +102,7 @@
     </div>
     {#if preferences}
       <div class="settings-card-footer">
-        <span class="settings-hint">默认服务商与指令一起保存</span>
-        <button class="setting-button" onclick={() => { if (preferences) preferences.instruction = preferences.default_instruction; }}>恢复默认（图片指令）</button>
+        <span class="settings-hint">默认服务商与默认反推指令一起保存</span>
         <button class="setting-button bg-accent text-bg" onclick={() => run(async () => { if (preferences) { preferences = await reverseApi.saveSettings(preferences); await refreshReverseConfig(); notice = "反推偏好已保存"; } })}>保存反推偏好</button>
       </div>
     {/if}
@@ -136,6 +164,8 @@
   {#if busy}<p class="settings-hint" role="status">处理中…</p>{/if}
   {#if error}<p class="model-error" role="alert">{error}</p>{/if}
   {#if notice}<p class="model-notice" role="status">{notice}</p>{/if}
+
+  <ReverseInstructionModal open={manageOpen} onClose={() => manageOpen = false} />
 </section>
 
 <style>

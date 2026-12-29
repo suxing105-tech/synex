@@ -81,7 +81,7 @@ const CLASH = [{ name: "电商视觉包", source_dir: "C:/skills/shop", existing
 
 const baseRoutes = () => ({
   // 脚下那句「现在吃的是哪家哪个模型」读的是反推那一份配置
-  "GET /api/reverse-prompt-settings": { default_model_id: 3, instruction: "", default_instruction: "" },
+  "GET /api/reverse-prompt-settings": { default_model_id: 3, default_instruction_id: null },
   "GET /api/model-configs": [
     { id: 3, name: "智谱", base_url: "https://api.example.com", model: "glm-4v", timeout: 60, provider: null, has_api_key: true, key_persistence: "encrypted" },
   ],

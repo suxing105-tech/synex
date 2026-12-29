@@ -160,6 +160,10 @@ class ConnectionPool:
             initialize_texts(self._main)
             from .reverse_prompts import initialize as initialize_reverse_prompts
             initialize_reverse_prompts(self._main)
+            # 反推指令库要在 reverse_prompt_settings 建好之后跑：它给那张表补默认指针列，
+            # 并把升级前那条单一的指令安置成一条自建指令。
+            from .reverse_instructions import initialize as initialize_reverse_instructions
+            initialize_reverse_instructions(self._main)
             from .video_prompts import initialize as initialize_video_prompts
             initialize_video_prompts(self._main)
             from .prompt_skills import initialize as initialize_prompt_skills

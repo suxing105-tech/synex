@@ -15,7 +15,7 @@ vi.mock('../lib/api', () => ({
     ]),
     restore: vi.fn(async () => ({ ok: true, archived: false })),
   },
-  http: vi.fn(async (path: string) => path === '/api/reverse-prompt-settings' ? { default_model_id: null, instruction: '', default_instruction: '' } : []),
+  http: vi.fn(async (path: string) => path === '/api/reverse-prompt-settings' ? { default_model_id: null, default_instruction_id: null } : []),
 }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });

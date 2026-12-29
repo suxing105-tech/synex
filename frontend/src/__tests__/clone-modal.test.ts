@@ -4107,7 +4107,7 @@ const skillRoutes = (over: Record<string, unknown> = {}) => ({
   ...baseRoutes(),
   '/api/prompt-skill-settings': { default_image_skill: 1, default_video_skill: 2 },
   '/api/model-configs': [],
-  '/api/reverse-prompt-settings': { default_model_id: null, instruction: '', default_instruction: '' },
+  '/api/reverse-prompt-settings': { default_model_id: null, default_instruction_id: null },
   ...over,
   '/api/prompt-skills': SKILLS,
 });
@@ -4346,7 +4346,7 @@ it('右键菜单里的「技能设置」开的是技能弹窗，脚下一句报�
     '/api/model-configs': [
       { id: 3, name: '智谱', base_url: 'https://api.example.com', model: 'glm-4v', timeout: 60, provider: null, has_api_key: true, key_persistence: 'encrypted' },
     ],
-    '/api/reverse-prompt-settings': { default_model_id: 3, instruction: '', default_instruction: '' },
+    '/api/reverse-prompt-settings': { default_model_id: 3, default_instruction_id: null },
   });
   const screen = await ready();
   await fireEvent.contextMenu(skillBtn(screen));

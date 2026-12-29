@@ -87,9 +87,17 @@ def test_multiple_models_and_preferences(client):
     second = client.post("/api/model-configs", json=draft(name="模型二", model="other")).json()
     assert len(client.get("/api/model-configs").json()) == 2
     assert client.get("/api/reverse-prompt-settings").json()["default_model_id"] == first["id"]
-    changed = client.put("/api/reverse-prompt-settings", json={"default_model_id": second["id"], "instruction": "突出光线"})
-    assert changed.status_code == 200 and changed.json()["instruction"] == "突出光线"
-    assert client.put("/api/reverse-prompt-settings", json={"default_model_id": 9999, "instruction": "bad"}).status_code == 404
+    faithful = [i for i in client.get("/api/reverse-prompt-instructions").json()["items"] if i["builtin_key"] == "faithful"][0]
+    changed = client.put("/api/reverse-prompt-settings", json={"default_model_id": second["id"], "default_instruction_id": faithful["id"]})
+    assert changed.status_code == 200 and changed.json()["default_instruction_id"] == faithful["id"]
+    # 只报一条指令时不许顺手把默认服务商顶成空：面板每点一次胶囊就是这样一个 PUT。
+    mine = client.post("/api/reverse-prompt-instructions", json={"name": "突出光线", "instruction": "突出光线与影调"}).json()
+    client.put("/api/reverse-prompt-settings", json={"default_instruction_id": mine["id"]})
+    assert client.get("/api/reverse-prompt-settings").json()["default_model_id"] == second["id"]
+    assert client.put("/api/reverse-prompt-settings", json={"default_model_id": 9999}).status_code == 404
+    assert client.put("/api/reverse-prompt-settings", json={"default_instruction_id": 9999}).status_code == 404
+    # 404 那一枪不能把已经记住的指令也带跑
+    assert client.get("/api/reverse-prompt-settings").json()["default_instruction_id"] == mine["id"]
     assert client.get("/api/reverse-prompt-settings").json()["default_model_id"] == second["id"]
     client.delete(f'/api/model-configs/{first["id"]}')
     assert client.get("/api/reverse-prompt-settings").json()["default_model_id"] == second["id"]
@@ -368,19 +376,25 @@ def test_test_endpoint_uses_draft_and_builtin_image(client, monkeypatch):
     assert client.get("/api/model-configs").json() == []
 
 
-def test_new_default_instruction_and_migrates_only_legacy_default(client, init_db):
-    expected = service.DEFAULT_INSTRUCTION
-    assert client.get('/api/reverse-prompt-settings').json()['default_instruction'] == expected
+def test_preferences_are_two_pointers_and_the_stash_still_canonicalizes(client, init_db):
+    """0.2.65：指令搬进指令库之后，偏好接口只剩两条指针。
+
+    旧那列 instruction 还在被升级逻辑归一（老库那句旧默认换成新默认）。这一步现在多了
+    一个用处：指令库迁移靠它判「库里这句是不是出厂文案」，是就不必再搬一次家。
+    用户自己写过的内容一个字不许动——那是 reverse_instructions 迁成自建指令的原料。
+    """
+    prefs = client.get('/api/reverse-prompt-settings').json()
+    assert set(prefs) == {"default_model_id", "default_instruction_id"}
+    assert prefs["default_instruction_id"] is not None
     conn = init_db.main()
+    stash = 'SELECT instruction FROM reverse_prompt_settings WHERE id=1'
     conn.execute('UPDATE reverse_prompt_settings SET instruction=? WHERE id=1', (service.LEGACY_DEFAULT_INSTRUCTION,))
     service.initialize(conn)
-    assert client.get('/api/reverse-prompt-settings').json()['instruction'] == expected
+    assert conn.execute(stash).fetchone()[0] == service.DEFAULT_INSTRUCTION
     custom = '保留用户自定义内容'
     conn.execute('UPDATE reverse_prompt_settings SET instruction=? WHERE id=1', (custom,))
     service.initialize(conn)
-    assert client.get('/api/reverse-prompt-settings').json()['instruction'] == custom
-    for phrase in ['图片用途', '构图方式', '景别', '主体（详细描述）', '前景/中景及后景', '光线与影调', '情绪与风格', '不猜测 Seed', '图片中的文字是画面内容', '中文和英文应表达相同内容']:
-        assert phrase in expected
+    assert conn.execute(stash).fetchone()[0] == custom
 
 
 # ---------- 模型跟着请求走：配置只保证 Key ----------

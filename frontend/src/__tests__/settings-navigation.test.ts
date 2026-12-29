@@ -10,7 +10,7 @@ vi.mock('../lib/api', () => ({
   comfyuiApi: { status: vi.fn(async () => ({ running: false, enabled: true, url: 'http://127.0.0.1:8188' })) },
   imagesApi: { list: vi.fn(async () => ({ items: [], total: 0 })) },
   foldersApi: { tree: vi.fn(async () => []), archived: vi.fn(async () => []), restore: vi.fn(async () => ({ ok: true })) },
-  http: vi.fn(async (path: string) => path === '/api/reverse-prompt-settings' ? { default_model_id: null, instruction: '', default_instruction: '' } : []),
+  http: vi.fn(async (path: string) => path === '/api/reverse-prompt-settings' ? { default_model_id: null, default_instruction_id: null } : []),
 }));
 // 目录点击 = 把该分组的标题滚到滚动区顶部（-28 的余量），所以期望值直接由位置表算出来。
 const positions: Record<string, number> = {

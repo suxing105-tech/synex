@@ -179,7 +179,7 @@ describe("external links in the real settings page", () => {
     models: [{ id: "glm-4v", label: "GLM-4V", recommended: true }], default_timeout: 120,
     capabilities: ["text"], console_url: "https://open.bigmodel.cn/usercenter/apikeys",
   };
-  const loaded = { default_model_id: 7, instruction: "描述画面", default_instruction: "默认描述" };
+  const loaded = { default_model_id: 7, default_instruction_id: 2 };
 
   it("那颗「获取 API Key」的点击被文档层接管，交给桌面壳去开系统默认浏览器", async () => {
     modelConfigs.set([modelRow]);

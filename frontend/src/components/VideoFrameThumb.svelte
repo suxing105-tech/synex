@@ -74,13 +74,13 @@
   .vt-thumb img.zoomed { object-fit: contain; background: #000; }
   .vt-empty {
     display: flex; align-items: center; justify-content: center;
-    font-size: var(--fs-2xs); color: #71717a; cursor: default;
+    font-size: var(--fs-2xs); color: var(--text-3); cursor: default;
   }
   .vt-caption { display: flex; flex-direction: column; gap: 3px; }
-  .vt-meta { font-size: var(--fs-2xs); color: #a1a1aa; }
+  .vt-meta { font-size: var(--fs-2xs); color: var(--text-2); }
   .vt-danger { color: var(--danger); }
   .vt-actions { display: flex; gap: var(--sp-1); flex-wrap: wrap; }
   .vt-button {
-    font-size: var(--fs-2xs); padding: 3px var(--sp-2); border: 1px solid #3f3f46; border-radius: var(--r-1); background: #202024;
+    font-size: var(--fs-2xs); padding: 3px var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-2);
   }
 </style>

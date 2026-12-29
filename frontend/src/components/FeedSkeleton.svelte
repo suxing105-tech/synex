@@ -53,13 +53,14 @@
     display: block;
     width: 100%;
     border-radius: var(--thumb-radius, var(--r-2));
-    /* 底色仍然共用卡片那份变量，但骨架得读得出来：叠一层 4%/2% 白 + 1px 内描边。
-       只提亮度不改色相，中性底不会变成「像一张图」；#1a1a1d 贴在 #0e0e10 上几乎隐形，
-       而「格子会落在这里」正是这套成形动画要说的事。 */
+    /* 底色仍然共用卡片那份变量，但骨架得读得出来：叠一层提亮 + 1px 内描边。
+       只提亮度不改色相，中性底不会变成「像一张图」；底色贴着底色几乎隐形，
+       而「格子会落在这里」正是这套成形动画要说的事。提亮走 --raise-* 而不是写死白：
+       深色身是 4%/2% 白，浅色身跟着换成 3%/2% 黑，不然白骨架贴在白卡片上就等于没有。 */
     background:
-      linear-gradient(180deg, #ffffff0a, #ffffff05),
-      var(--thumb-media-bg, #1a1a1d);
-    box-shadow: inset 0 0 0 1px #ffffff0f;
+      linear-gradient(180deg, var(--raise-1), var(--raise-1)),
+      var(--thumb-media-bg, var(--ink-2));
+    box-shadow: inset 0 0 0 1px var(--raise-2);
     animation: sk-in 280ms cubic-bezier(.22, .61, .36, 1) both;
     /* 入场按格错开，20 格封顶：再多也只是让后面的格子白等 */
     animation-delay: calc(min(var(--i), 20) * 16ms);

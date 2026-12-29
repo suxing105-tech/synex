@@ -427,7 +427,7 @@ import Icon from "./components/Icon.svelte";
     top: 0;
     bottom: 0;
     width: 1px;
-    background: #2e2e33;
+    background: var(--line);
     transform: translateX(-0.5px);
   }
   .app-grid.drawer-mode {
@@ -446,8 +446,8 @@ import Icon from "./components/Icon.svelte";
     right: 16px;
     bottom: 24px;
     z-index: 70;
-    background: #f24e4e;
-    color: #0e0e10;
+    background: var(--accent);
+    color: var(--accent-ink);
     padding: var(--sp-2) var(--sp-4);
     border-radius: var(--r-pill);
     font-size: var(--fs-xs);

@@ -28,8 +28,10 @@ describe("设置与反推使用底色交互", () => {
     const promptCss = read('components/ReversePromptSettings.svelte');
     expect(apiCss).toMatch(/\.model-settings fieldset \{ max-width: none; \}/);
     expect(promptCss).toMatch(/\.model-settings fieldset \{ max-width: none; \}/);
-    // 指令框只出现在「反推指令」那一页：文字压灰一档并加行距，白字压黑底太刺眼
-    expect(promptCss).toMatch(/\.model-settings textarea \{ color: #c2c2ca; line-height: var\(--lh-prose\)/);
+    // 指令框只出现在「反推指令」那一页：文字比正文压灰一档并加行距，白字压黑底太刺眼。
+    // 钉的是「比正文低一档」这个角色（--text-2），不是某颗具体灰：换成 token 之后
+    // 浅色身它跟着变成深灰，写死 hex 的旧断言反而在浅色身下是错的。
+    expect(promptCss).toMatch(/\.model-settings textarea \{ color: var\(--text-2\); line-height: var\(--lh-prose\)/);
     expect(apiCss).not.toMatch(/textarea \{ color: /);
     expect(source).not.toMatch(/max-w-\[94vw\]|88vh|bg-black\/75/);
   });

@@ -172,14 +172,14 @@
     gap: var(--sp-2);
     font-size: var(--fs-sm);
     cursor: pointer;
-    color: #e4e4e7;
+    color: var(--text-1);
   }
   .fp-item:hover {
-    background: #27272a;
+    background: var(--ink-3);
   }
   .fp-item.active {
-    background: #27272a;
-    color: #f24e4e;
+    background: var(--ink-3);
+    color: var(--accent-text);
   }
   .fp-icon {
     display: inline-flex;

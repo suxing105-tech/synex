@@ -18,8 +18,8 @@
 </div>
 
 <style>
-  .compare-mode-switch { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; gap:3px; padding:3px; border:1px solid #343438; border-radius:var(--r-2); background:#111113; }
-  .compare-mode-switch button { padding:var(--sp-1) var(--sp-3); border:0; border-radius:var(--r-1); color:#a1a1aa; background:transparent; font-size: var(--fs-xs); cursor:pointer; white-space:nowrap; }
-  .compare-mode-switch button:hover { color:#f4f4f5; }
-  .compare-mode-switch button.active { color:#fff; background:#3f3f46; }
+  .compare-mode-switch { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; gap:3px; padding:3px; border:1px solid var(--ink-4); border-radius:var(--r-2); background:var(--ink-0); }
+  .compare-mode-switch button { padding:var(--sp-1) var(--sp-3); border:0; border-radius:var(--r-1); color:var(--text-2); background:transparent; font-size: var(--fs-xs); cursor:pointer; white-space:nowrap; }
+  .compare-mode-switch button:hover { color:var(--text-1); }
+  .compare-mode-switch button.active { color:var(--text-1); background:var(--ink-5); }
 </style>

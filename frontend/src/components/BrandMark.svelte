@@ -26,6 +26,11 @@
 </span>
 
 <style>
+  /* 底色和字色两身都写死，不跟主题走（登记在 design-tokens.test.ts 的 THEME_INVARIANT 里）。
+     为什么：这块小盘子存在的唯一目的，是托住 public/brands 里那 8 张随包单色 SVG。它们是
+     <img> 加载的，CSS 够不着，而填充全是浅灰到白（openai 那张就是 #f4f4f5）。盘子一旦跟着
+     浅色身的墨阶变浅，openai / moonshot / zhipu 三张立刻隐形——实测掉到 1.03:1。
+     没有 LOGO 时兜底的字母块同理：盘子不跟着变浅，字也就不能跟着变深。 */
   .brand-mark {
     display: grid; place-items: center; width: 36px; height: 36px; flex: none;
     border-radius: var(--r-1); background: #26262c;

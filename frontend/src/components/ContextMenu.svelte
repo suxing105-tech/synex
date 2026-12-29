@@ -83,15 +83,15 @@
   </div>
 {/if}
 <style>
-  .context-menu { position: fixed; z-index: 100; width: 184px; max-width: calc(100vw - 8px); max-height: calc(100vh - 8px); overflow-y: auto; padding: var(--sp-1); border: 1px solid #3b3b40; border-radius: var(--r-1); background: #222225; box-shadow: 0 8px 28px #0007; font-size: var(--fs-xs); font-family: var(--font-sans); }
+  .context-menu { position: fixed; z-index: 100; width: 184px; max-width: calc(100vw - 8px); max-height: calc(100vh - 8px); overflow-y: auto; padding: var(--sp-1); border: 1px solid var(--line-strong); border-radius: var(--r-1); background: var(--ink-2); box-shadow: 0 8px 28px var(--shade-2); font-size: var(--fs-xs); font-family: var(--font-sans); }
   /* 卡片角标那种两三项的小菜单按内容收宽。固定 184 是给动辄七八项的右键菜单对齐用的，
      摊在两行四字的菜单上，右半截全是空白（苏醒 2026-12-01 点名）。挂在它后面的同类选择器才赢得过上面那条。 */
   .context-menu.context-menu--compact { width: max-content; }
-  .ctx-item { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); width: 100%; padding: var(--sp-2) var(--sp-2); text-align: left; color: #e4e4e7; border: 0; border-radius: var(--r-1); background: transparent; cursor: pointer; }
+  .ctx-item { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); width: 100%; padding: var(--sp-2) var(--sp-2); text-align: left; color: var(--text-1); border: 0; border-radius: var(--r-1); background: transparent; cursor: pointer; }
   .ctx-item span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .ctx-item:hover, .ctx-item:focus-visible, .ctx-item[aria-expanded="true"] { background: #38383d; outline: none; }
+  .ctx-item:hover, .ctx-item:focus-visible, .ctx-item[aria-expanded="true"] { background: var(--ink-4); outline: none; }
   .ctx-item:disabled { opacity: .45; cursor: default; }
   /* 当前选中那一条：只把字点亮，不画勾——勾是菜单项前面的噪音，字色已经足够说「是这条」。 */
   .ctx-item.active { color: var(--accent-strong); font-weight: 600; }
-  .danger { color: var(--danger); } .separator { border-top: 1px solid #3b3b40; margin: var(--sp-1) var(--sp-05); }
+  .danger { color: var(--danger); } .separator { border-top: 1px solid var(--line-strong); margin: var(--sp-1) var(--sp-05); }
 </style>

@@ -254,7 +254,9 @@
   /* transform 只准出现在这两层里。它创建 containing block——往外画一个 fixed 就错位。 */
   .cc-content { position: relative; transform-origin: 0 0; transition: transform 0.28s ease; }
   .cc-stage.is-dragging .cc-content { transition: none; }
-  .cc-card { position: absolute; border-radius: var(--r-3); overflow: hidden; background: #0c0c0e; }
+  /* 页脚那两枚浮控件的两身同色不是漏改：它们浮在生成出来的图片上，图片内容未知，
+     遮罩就得比任何图都暗，字也就得跟着留在浅侧。登记在 THEME_INVARIANT 的「遮罩上的读出」。 */
+  .cc-card { position: absolute; border-radius: var(--r-3); overflow: hidden; background: var(--ink-0); }
   /* 旧批变淡，最新那批才是这一轮的结果；聚焦哪张再补一圈环，放大态下也认得出在看谁。 */
   .cc-card.is-faded { opacity: 0.55; }
   .cc-card.is-focused { box-shadow: 0 0 0 2px rgb(255 255 255 / 26%); }
@@ -278,7 +280,7 @@
     opacity: 0; transition: opacity 0.16s ease;
   }
   .cc-card:hover .cc-open, .cc-open:focus-visible, .cc-card.is-focused .cc-open { opacity: 1; }
-  .cc-count { margin: 0; font-size: var(--fs-xs); color: #8a8a8e; }
+  .cc-count { margin: 0; font-size: var(--fs-xs); color: var(--text-3); }
 
   @media (prefers-reduced-motion: reduce) {
     /* 平移与缩放是本组件唯一的动效：要撤就整条撤，别留半条。 */

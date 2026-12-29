@@ -175,13 +175,13 @@
   /* 竖排表单铺满卡片：右边缘要和卡片、右下角保存条对齐（固定宽度会在右边留一条空白）。 */
   .model-settings fieldset { max-width: none; }
   /* 指令框里是长段文字：白字压黑底太刺眼，行距也偏挤，所以压灰一档、行距放到 1.9。 */
-  .model-settings textarea { color: #c2c2ca; line-height: var(--lh-prose); }
+  .model-settings textarea { color: var(--text-2); line-height: var(--lh-prose); }
   fieldset { margin-top: var(--sp-5); }
   fieldset:first-child { margin-top: 0; }
-  label { display: block; font-size: var(--fs-sm); color: #b8b8c3; }
-  input:not([type=checkbox]), textarea, select { display: block; width: 100%; margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); color: #e4e4e7; background: #18181b; border: 1px solid #3f3f46; border-radius: var(--r-1); }
+  label { display: block; font-size: var(--fs-sm); color: var(--text-2); }
+  input:not([type=checkbox]), textarea, select { display: block; width: 100%; margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); color: var(--text-1); background: var(--ink-1); border: 1px solid var(--line-strong); border-radius: var(--r-1); }
   button:disabled { opacity: .5; }
-  .model-error { margin-top: var(--sp-4); font-size: var(--fs-sm); color: #fb7185; }
-  .model-notice { margin-top: var(--sp-4); font-size: var(--fs-sm); color: #a1a1aa; }
+  .model-error { margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--danger); }
+  .model-notice { margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); }
   @media (max-width: 860px) { .settings-model-body { padding: var(--sp-4); } }
 </style>

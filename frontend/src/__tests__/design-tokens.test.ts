@@ -74,6 +74,41 @@ function rawHexHits() {
   return hits;
 }
 
+/**
+ * 两身必须同值的几处（0.2.67 外观这轮逐条定性）。棘轮要归零，但这几处不是「还没来得及换 token」，
+ * 是换了就坏。准入只有三条，每条都得在这儿写清为什么：
+ *  A 画布像素语义 —— 这个色是给像素/给模型看的，不是给人看的界面（外扩的灰、蒙版的黑白）。
+ *  B 压在图片上的遮罩与浮在它上面的读出 —— 图片内容未知，遮罩就得比任何图都暗，浅色身也一样；
+ *    遮罩不变，它上面的字就不能跟着主题变深，否则一起隐形。
+ *  C 随包的单色图片资源 —— <img> 加载，CSS 够不着它，只能让托它的盘子留在深侧。
+ * count 是精确值，不是上限：多一处（又写了一处不该跟主题的色）和少一处（那处删了或换成 token 了）
+ * 都直接红。这张表不会悄悄烂掉，也不用靠人记。
+ */
+const THEME_INVARIANT: Array<{ file: string; value: string; count: number; why: string }> = [
+  { file: "lib/outpaint.ts", value: "#808080", count: 1, why: "A 外扩垫灰：主指令里写死了「移除灰色区域」，换成主题色模型就不认识要扩哪里了" },
+  { file: "components/VideoPlayer.svelte", value: "#000", count: 1, why: "B 视频遮幅：视频画面自带亮度，letterbox 两身都得是黑，浅一条就变成画面在灰底上漂" },
+  { file: "components/VideoFrameThumb.svelte", value: "#000", count: 1, why: "B 同上：放大态是 object-fit: contain，两侧让出来的就是遮幅" },
+  { file: "components/CloneCanvas.svelte", value: "#fafafa", count: 2, why: "B 生成结果卡片上那两枚浮控件，底下是 rgb(0 0 0 / 55%|62%) 的黑遮罩，字跟着主题变深就压在黑底上没了" },
+  { file: "components/BrandMark.svelte", value: "#26262c", count: 1, why: "C public/brands 那 8 张随包 LOGO 是 <img>，填充全是浅灰到白；盘子跟浅色身变浅，openai/moonshot/zhipu 三张掉到 1.03:1" },
+  { file: "components/BrandMark.svelte", value: "#d4d4d8", count: 1, why: "C 没有 LOGO 时兜底的字母块：盘子留在深侧，字就得留在浅侧，两个得一起" },
+];
+
+/** 把白名单登记的次数从命中里扣掉；扣不齐的差额就是「还没销」或「登记过期」。 */
+function splitInvariant() {
+  const pool = new Map<string, number>();
+  for (const h of rawHexHits()) pool.set(h, (pool.get(h) ?? 0) + 1);
+  const drift: string[] = [];
+  for (const e of THEME_INVARIANT) {
+    const key = e.file + " " + e.value;
+    const have = pool.get(key) ?? 0;
+    if (have !== e.count) drift.push(key + " 登记 " + e.count + " 处、实际 " + have + " 处（" + e.why + "）");
+    pool.set(key, Math.max(0, have - e.count));
+  }
+  const left: string[] = [];
+  for (const [key, n] of pool) for (let i = 0; i < n; i++) left.push(key);
+  return { left, drift };
+}
+
 function channels(hex: string): string {
   let h = hex.slice(1);
   if (h.length === 3 || h.length === 4) h = h.split("").map((c: string) => c + c).join("");
@@ -165,16 +200,21 @@ describe("两身都得读得清", () => {
 describe("裸 hex 归零", () => {
   // 终点是 0：外观这一轮把存量按「外壳 → 卡片 → 弹窗 → 文本与设置」一批一批销掉，
   // 每清一批把这里的数字往下调。中途不调小就不算棘轮（存量摆在那儿，新增照样绿）。
-  // 数字只许降不许升；最后一次改成 0，那句提示同时收口成「一个都不留」。
-  const BASELINE = 619;
+  // 数字只许降不许升；最后一次改成 0，那句提示同时收口成「除白名单外一个不留」。
+  const BASELINE = 555;
+
+  it("两身同值白名单不许与代码分叉：登记的处数必须一处处对得上", () => {
+    const { drift } = splitInvariant();
+    expect(drift, "THEME_INVARIANT 该改了：" + drift.join(" ; ")).toEqual([]);
+  });
 
   it("token 与 lib/appearance.ts 之外，裸 hex 不超过基线", () => {
-    const hits = rawHexHits();
+    const { left } = splitInvariant();
     expect(
-      hits.length,
-      `裸 hex 从基线 ${BASELINE} 涨到 ${hits.length}：` + hits.slice(0, 12).join("、") +
+      left.length,
+      `裸 hex 从基线 ${BASELINE} 涨到 ${left.length}：` + left.slice(0, 12).join("、") +
         `。颜色一律引 app.css 的 :root token；要透明度用 --raise-* / --shade-*，` +
-        `或 rgb(var(--x-rgb) / n)。`,
+        `或 rgb(var(--x-rgb) / n)。确实两身都该同值，就加进 THEME_INVARIANT 并写清理由。`,
     ).toBeLessThanOrEqual(BASELINE);
   });
 });

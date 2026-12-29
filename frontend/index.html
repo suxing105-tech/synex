@@ -29,13 +29,13 @@
         inset: 0;
         z-index: 80;
         overflow: hidden;
-        background: radial-gradient(ellipse at 50% 44%, #1b1416 0%, #121012 42%, #0e0e10 78%);
+        background: radial-gradient(ellipse at 50% 44%, #1d1d22 0%, #141418 42%, #0e0e10 78%);
       }
       /* 亮色主题那一身。这一段必须留字面值：它比 app.css 先生效，:root 里的
          --ink-0 那时候还不存在，写成 var() 会整条声明作废，等于亮色下仍然是深色壳。
          深浅两身都在的时候由外观脚本给 <html> 挂 data-theme，这里跟着切。 */
       :root[data-theme="light"] #boot-shell {
-        background: radial-gradient(ellipse at 50% 44%, #ffffff 0%, #f1f1f3 42%, #ffffff 78%);
+        background: radial-gradient(ellipse at 50% 44%, #f0f1f1 0%, #f8f8f9 42%, #ffffff 78%);
       }
     </style>
     <script type="module" src="/src/appearance-init.ts"></script>

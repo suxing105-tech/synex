@@ -263,13 +263,17 @@ describe("reverse prompts", () => {
     });
   });
 
-  it("选中的厂商卡片文字不许被全局按钮配色涂黑：选中态自己声明浅色", async () => {
+  it("选中的厂商卡片文字不许被全局按钮配色涂黑：选中态自己声明随底色走的那一档", async () => {
     // 全局 .fill-interactions button[aria-pressed="true"] 是红底近黑字（给小胶囊用的）。
-    // 卡片只覆盖了背景，文字会跟着被涂成 #0e0e10，压在自己的深红底上完全读不出来。
+    // 卡片只覆盖了背景，文字会跟着被涂成近黑，压在自己的淡红底上完全读不出来。
+    // 0.2.67 外观这轮起这一对必须成对声明：底色是强调色叠一层（跟着种子色和主题走），
+    // 字色就必须是 --text-1 —— 深色身是浅字、浅色身是深字。写死浅色等于浅色身一塌，
+    // 所以这里反过来钉「不许出现字面浅色」，比原来那条只认 #[def] 更紧。
     const source = readFileSync("src/components/ModelApiSettings.svelte", "utf8").replace(/\r\n/g, "\n");
     const rule = source.match(/\.api-card\[aria-pressed="true"\]\s*\{([^}]*)\}/)?.[1] ?? "";
-    expect(rule).toContain("background");
-    expect(rule).toMatch(/color:\s*#[def]/);
+    expect(rule, "选中底色不再是强调色叠层").toMatch(/background:\s*rgb\(var\(--accent-rgb\) \/ [\d.]+\)/);
+    expect(rule, "选中态没有自己声明字色（会被全局红底近黑字涂掉）").toMatch(/(^|;)\s*color:\s*var\(--text-1\)/);
+    expect(rule, "字色写成了字面值：换主题或换种子色就不成立").not.toMatch(/(^|;)\s*color:\s*#/);
   });
 
   it("打开设置先落在已经配好 Key 的那家，但不自己拿真 Key 去拉清单", async () => {

@@ -96,10 +96,13 @@
     display: grid;
     place-items: center;
     overflow: hidden;
-    /* 外圈必须等于 tauri.conf 的窗口 backgroundColor 与 app 底色 #0e0e10，
-       否则首帧预挂载壳交给这里的那一刻会闪一下颜色。 */
-    background: radial-gradient(ellipse at 50% 44%, #1b1416 0%, #121012 42%, #0e0e10 78%);
-    color: #fafafa;
+    /* 外圈（78% 那一停）必须等于 app 底色 --ink-0；深色身的 --ink-0 就是 tauri.conf 的窗口
+       backgroundColor，也是 index.html 预挂载壳那一身的最外停。三处不同色，就在「窗口亮起 →
+       预挂载壳 → 启动页画出来」那一帧闪一下颜色。内两停只是同一墨阶往上走一档做出景深，
+       两身都要有，所以整条走 token；壳那两处比 app.css 先生效，只能写字面值，
+       字面值必须与这里三停在各自那一身逐档相等 —— boot-shell.test.ts 逐档对账。 */
+    background: radial-gradient(ellipse at 50% 44%, var(--ink-2) 0%, var(--ink-1) 42%, var(--ink-0) 78%);
+    color: var(--text-1);
     /* 这一层不能有淡入：index.html 的预挂载壳用的是同一份底色，mount() 之后同帧交接。
        整层从 opacity:0 起播的那 260ms 里，底色本身也是半透明的，等于把底下的真实界面
        透出来闪一下——底色对齐救不了它，因为糊在一起的是整层。 */
@@ -128,7 +131,7 @@
     margin: -310px 0 0 -310px;
     border-radius: var(--r-circle);
     pointer-events: none;
-    background: radial-gradient(circle, #f24e4e26 0%, #f24e4e0d 45%, transparent 70%);
+    background: radial-gradient(circle, rgb(var(--accent-rgb) / 0.15) 0%, rgb(var(--accent-rgb) / 0.05) 45%, transparent 70%);
     animation: splash-glow 8s ease-in-out infinite alternate;
   }
 
@@ -148,7 +151,7 @@
     position: relative;
     width: 96px;
     height: 96px;
-    background: #f24e4e;
+    background: var(--accent);
     -webkit-mask: url(/logo.png) center / contain no-repeat;
     mask: url(/logo.png) center / contain no-repeat;
     animation: splash-mark-in 240ms cubic-bezier(.22, .61, .36, 1) both;
@@ -184,7 +187,7 @@
     width: 100%;
     height: 4px;
     border-radius: var(--r-0);
-    background: #323237;
+    background: var(--ink-4);
   }
   /* 扫描头的光：只有 4px 高，被轨道框裁住，所以永远只在轨上走。
      overflow:hidden 负责切两端，动画就只剩 translateX，一帧主线程重绘都不欠。 */
@@ -204,7 +207,7 @@
     width: 56px;
     height: 100%;
     /* 两端对称淡出：来回扫不需要区分头尾 */
-    background: linear-gradient(90deg, transparent, #f24e4e 50%, transparent);
+    background: linear-gradient(90deg, transparent, var(--accent) 50%, transparent);
     animation: splash-scan 620ms cubic-bezier(.42, 0, .58, 1) 240ms infinite alternate both;
   }
   /* 扫描头本体：外层只管沿轨平移，圆头自己管入场缩放，两段动画各占一个 transform，不打架 */
@@ -221,9 +224,9 @@
     width: 14px;
     height: 14px;
     box-sizing: border-box;
-    border: 2px solid #18181b;
+    border: 2px solid var(--ink-1);
     border-radius: var(--r-circle);
-    background: #f24e4e;
+    background: var(--accent);
     box-shadow: 0 1px 3px rgba(0, 0, 0, .5), 0 0 0 1px rgb(var(--accent-rgb) / 0.4);
     animation: splash-thumb-in 220ms cubic-bezier(.34, 1.4, .64, 1) 60ms both;
   }
@@ -232,7 +235,7 @@
     margin-top: var(--sp-7);
     font-size: var(--fs-2xs);
     letter-spacing: var(--track-display);
-    color: #8a8e93;
+    color: var(--text-3);
     animation: splash-caption-in 180ms ease-out 140ms both;
   }
 
@@ -240,23 +243,23 @@
     margin-top: 40px;
     font-size: var(--fs-base);
     line-height: var(--lh-read);
-    color: #fb7185;
+    color: var(--danger);
     overflow-wrap: anywhere;
   }
-  .splash-hint { margin-top: var(--sp-3); font-size: var(--fs-xs); line-height: var(--lh-read); color: #a1a1aa; max-width: 380px; }
+  .splash-hint { margin-top: var(--sp-3); font-size: var(--fs-xs); line-height: var(--lh-read); color: var(--text-2); max-width: 380px; }
   .splash-retry {
     margin-top: var(--sp-5);
     padding: var(--sp-2) var(--sp-5);
-    border: 1px solid #3a3a41;
+    border: 1px solid var(--line);
     border-radius: var(--r-1);
-    background: #1c1c20;
-    color: #dcdce0;
+    background: var(--ink-2);
+    color: var(--text-1);
     font: inherit;
     font-size: var(--fs-sm);
     cursor: pointer;
     transition: background-color 140ms ease, border-color 140ms ease;
   }
-  .splash-retry:hover { background: #26262b; border-color: #4a4a52; }
+  .splash-retry:hover { background: var(--ink-3); border-color: var(--line-strong); }
 
   /* 出错就什么都别动了：动画还在跑，用户读到的却是「起不来」，两者互相拆台 */
   .has-error,
@@ -267,14 +270,14 @@
   .has-error .rule-runner,
   .has-error .rule-glow,
   .has-error .rule-thumb { animation: none; }
-  .has-error .splash-mark { background: #5a5a5f; }
+  .has-error .splash-mark { background: var(--text-3); }
   /* 动画停了得把终态补回来：扫描头与圆头都是「动画负责从隐藏走到可见」，
      只下 animation:none 会退回 scale(0)，地标整条消失。
      红也一并收掉——错误态什么都没在往前推，光带直接藏了。 */
   .has-error .rule-glow { opacity: 0; }
   .has-error .rule-runner { transform: translateX(0); }
   .has-error .rule-thumb {
-    background: #5a5a5f;
+    background: var(--text-3);
     opacity: 1;
     transform: scale(1);
     box-shadow: 0 1px 3px rgba(0, 0, 0, .5);

@@ -1929,8 +1929,8 @@ import { hoverPlay } from "../lib/hover-play";
       to right,
       rgb(var(--accent-rgb)) 0%,
       rgb(var(--accent-rgb)) calc((var(--value) - 4) * 100% / 8),
-      rgb(50 50 55) calc((var(--value) - 4) * 100% / 8),
-      rgb(50 50 55) 100%
+      var(--ink-4) calc((var(--value) - 4) * 100% / 8),
+      var(--ink-4) 100%
     );
   }
   .columns-slider:hover { opacity: 0.92; }
@@ -1943,7 +1943,7 @@ import { hoverPlay } from "../lib/hover-play";
     margin-top: calc(var(--sp-1) * -1);
     border-radius: var(--r-circle);
     background: rgb(var(--accent-rgb));
-    border: 2px solid rgb(24 24 27);
+    border: 2px solid var(--ink-1);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgb(var(--accent-rgb) / 0.4);
     cursor: grab;
     transition: transform 0.15s cubic-bezier(0.2, 0.6, 0.2, 1), box-shadow 0.15s ease;
@@ -1961,14 +1961,14 @@ import { hoverPlay } from "../lib/hover-play";
     height: 14px;
     border-radius: var(--r-circle);
     background: rgb(var(--accent-rgb));
-    border: 2px solid rgb(24 24 27);
+    border: 2px solid var(--ink-1);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgb(var(--accent-rgb) / 0.4);
     cursor: grab;
   }
   .columns-slider::-moz-range-track {
     height: 4px;
     border-radius: var(--r-0);
-    background: rgb(50 50 55);
+    background: var(--ink-4);
   }
   /* Firefox 不跑那条 calc 渐变，已走的部分交给它自己的 progress 伪元素 */
   .columns-slider::-moz-range-progress {

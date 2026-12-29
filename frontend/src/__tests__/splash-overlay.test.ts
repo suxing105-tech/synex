@@ -51,16 +51,21 @@ describe("启动引导页（画廊成形 · 品牌段）", () => {
     // 2026-11-11 无障碍那轮把 Feed 那枚的命中区抬到 24px，4px 只剩轨道伪元素，
     // 所以这里分开钉两处（原来一条懒正则跨块匹配，改完照样过，等于没在管）。
     expect(feed).toMatch(/\.columns-slider \{[^}]*height: 24px;[^}]*\}/);
-    expect(feed).toMatch(/::-webkit-slider-runnable-track \{[^}]*height: 4px;[^}]*rgb\(50 50 55\)/);
-    expect(feed).toMatch(/::-webkit-slider-thumb \{[^}]*width: 14px;[^}]*border: 2px solid rgb\(24 24 27\)/);
+    // 0.2.67 外观这轮起这两处走 token，所以钉的是「同一颗 token」而不是同一个字面值：
+    // 两身各自都成立。再写一份字面值就是第二份真源 —— 启动页和主界面各写一次、
+    // 后来漂成两个数，正是原来那种钉法的漏口。
+    const feedTrack = feed.match(/::-webkit-slider-runnable-track \{[^}]*\}/);
+    expect(feedTrack, "找不到 Feed 那枚滑块的轨道").toBeTruthy();
+    expect(feedTrack![0], "轨道不再是 --ink-4（浅色身会留一条黑轨）").toMatch(/height:\s*4px;[\s\S]*var\(--ink-4\) 100%/);
+    expect(feed).toMatch(/::-webkit-slider-thumb \{[^}]*width: 14px;[^}]*border: 2px solid var\(--ink-1\)/);
     const track = src.match(/\.rule-track \{[\s\S]*?\}/);
-    expect(track![0]).toContain("#323237");
+    expect(track![0]).toContain("background: var(--ink-4)");
     // 用 \s+ 而不是 \n：Windows 上检出的是 CRLF，钉死 \n 会让这台机器永远红、
     // Linux 上永远绿——断言的是排版关系，不该跟换行符走。
     expect(src).toMatch(/height:\s*4px;\s+border-radius:\s*var\(--r-0\);/);
     const thumb = src.match(/\.rule-thumb \{[\s\S]*?\}/);
     expect(thumb![0]).toContain("width: 14px");
-    expect(thumb![0]).toContain("border: 2px solid #18181b");
+    expect(thumb![0]).toContain("border: 2px solid var(--ink-1)");
   });
 
   it("扫描头一直在动：不许再出现「停在某个百分比不动」的进度条", () => {
@@ -147,7 +152,8 @@ describe("启动引导页（画廊成形 · 品牌段）", () => {
     const errThumb = src.match(/\.has-error \.rule-thumb \{[^}]*background[^}]*\}/);
     expect(errThumb, "找不到错误态滑块头规则").toBeTruthy();
     expect(errThumb![0]).toMatch(/transform:\s*scale\(1\)/);
-    expect(errThumb![0]).toMatch(/background:\s*#5a5a5f/);
+    // 错误态那颗灰头要在两身都看得见，所以走文字灰那一档，不是随手挑的一个中灰
+    expect(errThumb![0]).toMatch(/background:\s*var\(--text-3\)/);
     expect(errThumb![0]).not.toMatch(/242, 78, 78/);
     // 光带是「在扫」这件事本身，报错时它必须消失
     const errGlow = src.match(/\.has-error \.rule-glow \{[^}]*\}/);

@@ -93,6 +93,10 @@ const THEME_INVARIANT: Array<{ file: string; value: string; count: number; why: 
   { file: "components/ImageCompare.svelte", value: "#aaa", count: 1, why: "B 同一颗牌子（接缝上那颗胶囊）的描边，和它的底色一起留在浅侧" },
   { file: "components/BrandMark.svelte", value: "#26262c", count: 1, why: "C public/brands 那 8 张随包 LOGO 是 <img>，填充全是浅灰到白；盘子跟浅色身变浅，openai/moonshot/zhipu 三张掉到 1.03:1" },
   { file: "components/BrandMark.svelte", value: "#d4d4d8", count: 1, why: "C 没有 LOGO 时兜底的字母块：盘子留在深侧，字就得留在浅侧，两个得一起" },
+  { file: "components/VideoCompare.svelte", value: "#000", count: 3, why: "B 视频比对的遮幅与底板：视频画面自带亮度，letterbox 两身都得是黑，浅一条就变成画面在灰底上漂" },
+  { file: "components/VideoCompare.svelte", value: "#eee", count: 1, why: "B 比对时压在画面里的说明牌：底板是黑遮罩，字跟着主题变深就压在黑底上没了（同 ImageCompare 那颗牌）" },
+  { file: "components/VideoCompare.svelte", value: "#aaa", count: 1, why: "B 同一颗胶囊（接缝正中）的描边，和它的黑底一起留在浅侧" },
+  { file: "components/MediaPickerModal.svelte", value: "#fff", count: 3, why: "B 选片弹窗里浮在音频封面上的播放键：底下垫着 rgba(0,0,0,.34) 的黑胶片，盘、描边、符号三处两身都得是白；SVG 呈现属性不认 var()，只能写在 style 里由这条钉住" },
 ];
 
 /** 把白名单登记的次数从命中里扣掉；扣不齐的差额就是「还没销」或「登记过期」。 */
@@ -237,7 +241,7 @@ describe("裸 hex 归零", () => {
   // 终点是 0：外观这一轮把存量按「外壳 → 卡片 → 弹窗 → 文本与设置」一批一批销掉，
   // 每清一批把这里的数字往下调。中途不调小就不算棘轮（存量摆在那儿，新增照样绿）。
   // 数字只许降不许升；最后一次改成 0，那句提示同时收口成「除白名单外一个不留」。
-  const BASELINE = 285;
+  const BASELINE = 189;
 
   it("两身同值白名单不许与代码分叉：登记的处数必须一处处对得上", () => {
     const { drift } = splitInvariant();

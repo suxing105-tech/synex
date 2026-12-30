@@ -171,7 +171,7 @@ import VideoPromptPanel from "./VideoPromptPanel.svelte";
   let { active = true }: Props = $props();
 
   let detailScrollEl: HTMLDivElement | null = $state(null);
-  // 完整参数默认收起（2026-12-30 苏醒：「右侧栏的生成参数我希望默认收起」，把 12-28 那轮
+  // 完整参数默认收起（2026-12-29 当晚苏醒：「右侧栏的生成参数我希望默认收起」，把 12-28 那轮
   // 「两块一起默认打开」里属于生成参数的那一半掉回去；原始提示词是他天天读的那一块，仍旧
   // 挂上就展开）。展开只是用户在当前这张图上的手动选择，换一张回到默认收起，和 workflowOpen
   // 同一口径。收起态 summary 上留着 Seed，最常核对那一项不藏。

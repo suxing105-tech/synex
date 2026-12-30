@@ -10,15 +10,16 @@ import { selectedDetail } from "../lib/stores";
 import type { ImageDetail } from "../lib/types";
 
 /**
- * 右栏那两块默认就是打开的（2026-12-28 苏醒：「右侧栏的原始提示词和生成参数我希望
- * 默认就是打开状态」）。
+ * 右栏那两块的默认开合，口径以 2026-12-30 为准：原始提示词摊开、完整参数收起。
  *
- * 改之前两块都得先点一下才看得见：原始提示词默认只剩两行截断预览，完整参数收在
- * 「查看完整参数」那颗箭头后面，而且换一张图又收回去，等于每次都要重新点。右栏最该
- * 读的内容被压在点击后面，这一版把默认方向掉过来：挂上就展开，收起才是用户在这张图
- * 上的手动选择。
+ * - 2026-12-28 苏醒：「右侧栏的原始提示词和生成参数我希望默认就是打开状态」——两块一起掉成
+ *   挂上就展开。
+ * - 2026-12-30 苏醒：「右侧栏的生成参数我希望默认收起」——只把生成参数那一半掉回去。原始
+ *   提示词是他天天要读的那一块，仍旧挂上就展开；完整参数（采样 / 模型 / 尺寸 / 其他）是偶尔
+ *   核对的东西，整块摊开时把提示词和队列挤出首屏。收起态那一行上留着 Seed，最常看的一项不藏。
  *
- * 反向提示词不在点名范围里，仍旧默认折叠成两行预览——那一块也钉住，别下一轮顺手改掉。
+ * 展开是用户在这张图上的手动选择，换一张回到默认收起（和 workflowOpen 同一口径）。
+ * 反向提示词从来不在点名范围里，一直默认折叠成两行预览，这块也钉住，别下一轮顺手改掉。
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -83,6 +84,8 @@ function imageDetail(id: number): ImageDetail {
 /** 展开态那块是 384px 的滚动正文框，折叠态是两行预览。 */
 const OPEN_BOX = ".prompt-box.max-h-96";
 const CLAMPED_BOX = ".prompt-box.max-h-16";
+/** 完整参数那块是原生 details：收起时没有 open 属性，内容留在 DOM 里但不渲染。 */
+const PARAMS = "details.workbench-disclosure";
 
 afterEach(() => {
   cleanup();
@@ -112,8 +115,8 @@ describe("PromptCard 展开与否由调用方定", () => {
   });
 });
 
-describe("右栏挂上一张图片时默认就是打开的", () => {
-  it("原始提示词摊开、完整参数展开，展开记号的箭头跟着朝下", async () => {
+describe("右栏挂上一张图片时：提示词摊开、完整参数收起", () => {
+  it("原始提示词摊开；完整参数默认收起，Seed 仍旧写在收起那一行上", async () => {
     stubBackend();
     selectedDetail.set(imageDetail(7));
     const ui = render(DetailPanel, { active: false });
@@ -125,25 +128,33 @@ describe("右栏挂上一张图片时默认就是打开的", () => {
     // 反向提示词不在点名范围：仍旧默认折叠，整栏不至于被两块长文撑满
     expect(ui.container.querySelectorAll(CLAMPED_BOX)).toHaveLength(1);
 
-    const params = ui.container.querySelector("details.workbench-disclosure") as HTMLDetailsElement;
-    expect(params, "完整参数那块是 details，默认要带着 open").toBeTruthy();
-    expect(params.open).toBe(true);
+    const params = ui.container.querySelector(PARAMS) as HTMLDetailsElement;
+    expect(params, "完整参数那块是原生 details").toBeTruthy();
+    expect(params.hasAttribute("open"), "默认收起：别一挂上就把采样/模型/尺寸那一大坨摊在首屏").toBe(false);
+    const summary = params.querySelector("summary") as HTMLElement;
+    expect(summary.textContent).toContain("查看完整参数");
+    expect(summary.textContent, "收起态也要看得见 Seed").toContain("Seed 4242");
+
+    // 点一下才是那块参数表
+    await fireEvent.click(summary);
+    expect(params.open, "点 summary 要能展开").toBe(true);
     expect(params.textContent).toContain("euler_a");
-    // 箭头要跟着 open 转成朝下：默认打开时那颗记号不能再指着「没展开」
+    // 箭头跟着 open 走：收起朝右、展开朝下，两条规则缺一颗记号就开始骗人
+    expect(panelRaw).toMatch(/\.workbench-disclosure > summary::before \{[^}]*rotate\(-45deg\)/);
     expect(panelRaw).toMatch(/\.workbench-disclosure\[open\] > summary::before \{[^}]*rotate\(45deg\)/);
   });
 
-  it("手动收起之后换一张图：回到默认打开，不把上一张的收起带过去", async () => {
+  it("手动展开之后换一张图：回到默认收起，不把上一张的展开带过去", async () => {
     stubBackend();
     selectedDetail.set(imageDetail(7));
     const ui = render(DetailPanel, { active: false });
     await tick();
-    const params = ui.container.querySelector("details.workbench-disclosure") as HTMLDetailsElement;
+    const params = ui.container.querySelector(PARAMS) as HTMLDetailsElement;
     await fireEvent.click(params.querySelector("summary") as HTMLElement);
-    expect(params.open).toBe(false);
+    expect(params.open).toBe(true);
 
     selectedDetail.set(imageDetail(8));
     await tick();
-    expect(params.open).toBe(true);
+    expect(params.open, "换图回到默认收起").toBe(false);
   });
 });

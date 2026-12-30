@@ -1063,6 +1063,12 @@ import { hoverPlay } from "../lib/hover-play";
     if (matchesAction(e, "feedToTop")) {
       // 与右下角那颗悬浮钮同一个入口，回跳与作废的判断都在 lib/feed-to-top.ts 里。
       // 设置页、输入框、输入法由上面那三道守卫挡掉，这里不再另立一套判据。
+      // 多出来这一道是这条新键自己要的：下面这几层浮层是 Feed 自己渲染的，不在上面
+      // overlayOpen 那道里（那道只管 Lightbox / 视频 / 阅读层 / 设置 / 再次创作）。
+      // 右键菜单开着时 ↑ 归菜单项移焦点，这时候让背后这一列滚到顶，菜单就钉在一张
+      // 已经不在原处的卡上；几个弹窗里同理，人是对着弹窗打字的。
+      // 只给这一条新动作加闸——Delete / 空格沿用旧口径，要不要一起收是另一件事，不混进本轮。
+      if (menuOpen || textMenuOpen || upscaleMenuOpen || destinationOpen || textCreateOpen || textDialog !== "" || $associateTextPaths !== null) return;
       e.preventDefault();
       toggleTopJump();
       return;

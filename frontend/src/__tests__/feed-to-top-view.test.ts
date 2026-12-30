@@ -209,6 +209,26 @@ describe("Ctrl+↑ 与悬浮钮是同一个动作", () => {
     expect(scrollToCalls).toEqual([{ top: 0, behavior: "smooth" }]);
   });
 
+  it("右键菜单开着时不抢这一下；关掉之后同一键照常生效", async () => {
+    // 菜单项自己认 ↑ 移焦点。这时候再让背后那一列滚到顶，菜单就钉在一张已经不在原处的卡上。
+    const ui = renderFeed();
+    await tick();
+    await scrollToTop(ui, 2600);
+    const card = ui.getAllByRole("button").find((el) => el.classList.contains("media-card"))!;
+    fireEvent.contextMenu(card);
+    await tick();
+    expect(ui.getByRole("menu")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "ArrowUp", ctrlKey: true });
+    await tick();
+    expect(scrollToCalls).toEqual([]);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    await tick();
+    expect(ui.queryByRole("menu")).toBeNull();
+    fireEvent.keyDown(window, { key: "ArrowUp", ctrlKey: true });
+    await tick();
+    expect(scrollToCalls).toEqual([{ top: 0, behavior: "smooth" }]);
+  });
   it("把键清空：提示语不再挂一个空括号", async () => {
     saveShortcuts({ ...defaultShortcuts, feedToTop: "" });
     const ui = renderFeed();
@@ -259,6 +279,11 @@ describe("定位与避让的两条配对闸", () => {
     expect(feed).toMatch(/:global\(\.drawer-cue-open\) \.feed-to-top \{\s*bottom: calc\(var\(--sp-6\) \+ var\(--ctl-md\) \+ var\(--sp-3\)\);/);
   });
 
+  it("浮层闸点名了 Feed 自己渲染的那几层，一条不漏", () => {
+    // 这几层不在 App 传下来的 overlayOpen 里，闸只能按组件自己的状态认。
+    // 少一个名字（新增了一层浮层忘了登记）就红着提醒：那条键会在弹窗背后把列表滚走。
+    expect(feed).toContain('if (menuOpen || textMenuOpen || upscaleMenuOpen || destinationOpen || textCreateOpen || textDialog !== "" || $associateTextPaths !== null) return;');
+  });
   it("隐藏 = 看不见 + 点不到 + 不进 Tab，三件一起；减弱动效时不演", () => {
     expect(feed).toMatch(/\.feed-to-top \{[\s\S]*?opacity: 0;[\s\S]*?visibility: hidden;[\s\S]*?pointer-events: none;/);
     expect(feed).toMatch(/\.feed-to-top\.is-shown \{[\s\S]*?visibility: visible;[\s\S]*?pointer-events: auto;/);

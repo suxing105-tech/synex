@@ -72,7 +72,7 @@
           {#each g.entries as [k, v]}
             <li class="flex items-center gap-2 min-w-0" title={`${k}: ${v}`}>
               <span class="text-muted truncate min-w-0 flex-1">{k}</span>
-              <span class="font-mono tabular-nums whitespace-nowrap text-zinc-300">{v}</span>
+              <span class="font-mono tabular-nums whitespace-nowrap text-fg">{v}</span>
             </li>
           {/each}
         </ul>

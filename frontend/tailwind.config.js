@@ -57,6 +57,11 @@ export default {
         "surface-3": ink(3),
         border: chan("line"),
         muted: chan("text-3"),
+        // 正文色与前文色也要能从 class 侧点名。缺这两颗的时候，组件想「和正文一样深」
+        // 就只能去抓 Tailwind 的 zinc-*，而那是深色身的一档，浅色身下直接白底白字
+        // （0.2.67 右栏的生成参数值与 LoRA 强度就是这么糊掉的）。fg = --text-1，fg-2 = --text-2。
+        fg: chan("text-1"),
+        "fg-2": chan("text-2"),
         accent: chan("accent"),
         "accent-2": chan("accent-2"),
         // accent-read：强调色用作「读」的那一档（文字、图标描边），值来自 --accent-text。

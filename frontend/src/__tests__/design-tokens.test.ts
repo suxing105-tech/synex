@@ -486,3 +486,93 @@ describe("原生控件跟着两身翻面", () => {
     expect(/color-scheme:\s*light;/.test(lightBlock), "浅色身那一块里找不到 color-scheme: light").toBe(true);
   });
 });
+
+
+/**
+ * Tailwind 自带的灰阶 `text-zinc-*` 那一类不是 token（0.2.67 浅色身「白底白字」之后补的闸）。
+ *
+ * 为什么会专门立一条：正文色以前写在 index.html / App.svelte 根节点的 class 上，写的是
+ * `text-zinc-200`（#e4e4e7，深色身那一档的浅字）。于是所有「不写 color、靠继承」的元素 ——
+ * 右栏 `.prompt-box` 的原始提示词正文、ParamsCard 的 `<dd>` 参数值、ModelPicker 的
+ * `.mp-trigger`（它写的就是 `color: inherit`）、中间栏标题、右栏文件名 —— 切到浅色身就全变成
+ * 白底上的白字。三道对比度闸一道都抓不到它：配对闸看的是「同一条规则里既写 color 又写
+ * background」，继承来的颜色在任何一条规则里都不出现；hex 闸与黑白关键字闸扫的是字面量，
+ * `text-zinc-300` 这种 class 两边都不命中。**表现是「字变得很淡」，不报错、不掉版式、
+ * 不让任何测试变红，只有眼睛看得出来** —— 所以判据只能落在「灰阶 class 不许出现在界面上」。
+ *
+ * 界面上真需要的两处是压在视频画面上的（两身都是暗），逐条登记在下面。
+ * 要正文色用 `text-fg`（= --text-1）、次级用 `text-fg-2`（= --text-2），
+ * 和 `text-muted`（= --text-3）一样都从 tailwind.config.js 指回 app.css。
+ */
+const GRAY_TEXT = /(?<![\w-])text-(?:zinc|neutral|gray|slate|stone)-\d{2,3}(?![\w-])/g;
+const GRAY_TEXT_ALLOWED: Array<{ file: string; count: number; why: string }> = [
+  {
+    file: "components/VideoPlayer.svelte",
+    count: 2,
+    why: "B 播放器那块「该格式无法直接播放」的两行字：底下是 bg-black 的画面区，两身都浅，和白字那八处是同一块",
+  },
+];
+
+describe("灰阶 class 不许当界面文字色", () => {
+  const seen = new Map<string, number>();
+  for (const file of collectSourceFiles(srcRoot)) {
+    if (DEFINITION_FILES.has(file)) continue;
+    const src = stripComments(readFileSync(file, "utf8"));
+    for (const _hit of src.match(GRAY_TEXT) || []) {
+      const key = file.slice(srcRoot.length + 1).replace(/\\/g, "/");
+      seen.set(key, (seen.get(key) || 0) + 1);
+    }
+  }
+
+  it("每一处都登记在案，处数一处处对得上", () => {
+    const problems: string[] = [];
+    const allowed = new Map(GRAY_TEXT_ALLOWED.map((e) => [e.file, e]));
+    for (const [file, n] of seen) {
+      const entry = allowed.get(file);
+      if (!entry) problems.push(`${file}：${n} 处灰阶 text-*，名单里没有它（正文用 text-fg，次级 text-fg-2，第三级 text-muted）`);
+      else if (entry.count !== n) problems.push(`${file}：名单登记 ${entry.count} 处，实际 ${n} 处`);
+    }
+    for (const entry of GRAY_TEXT_ALLOWED) {
+      if (!seen.has(entry.file)) problems.push(`${entry.file}：名单还登记着 ${entry.count} 处，实际已经一处都没有了，删条目`);
+    }
+    expect(problems, "\n" + problems.join("\n")).toEqual([]);
+  });
+
+  it("正文色只有 app.css 那一个入口", () => {
+    // 根节点的 class 一旦再写灰阶，等于把正文色从 token 手上抢回去 —— 浅色身立刻白底白字
+    const html = readFileSync(resolve(srcRoot, "..", "index.html"), "utf8");
+    const app = readFileSync(resolve(srcRoot, "App.svelte"), "utf8");
+    const rootClasses = [...html.matchAll(/<body[^>]*class="([^"]*)"/g), ...app.matchAll(/<div[^>]*class="([^"]*)"/g)]
+      .map((m) => m[1])
+      .filter((c) => /\bbg-bg\b/.test(c));
+    expect(rootClasses.length, "找不到那个铺满全屏的根节点").toBeGreaterThan(0);
+    for (const cls of rootClasses) {
+      expect(cls, "根节点 class 上不许有文字色：" + cls).not.toMatch(GRAY_TEXT);
+      expect(cls, "根节点 class 上不许有黑白文字色：" + cls).not.toMatch(/(?<![\w-])text-(?:white|black)(?![\w-])/);
+    }
+    expect(appCss, "app.css 里 body 的正文色应当写 var(--text-1)").toMatch(/\nbody\s*\{\s*\n\s*color:\s*var\(--text-1\);/);
+  });
+
+  it("text-fg / text-fg-2 指回 app.css 的那两颗，不许自己带色值", () => {
+    expect(tailwindConfig).toMatch(/fg:\s*chan\("text-1"\)/);
+    expect(tailwindConfig).toMatch(/"fg-2":\s*chan\("text-2"\)/);
+  });
+});
+
+
+describe("继承来的正文色压得住每一层界面底", () => {
+  // 组件不写 color 时用的就是 app.css 里 body 那一颗 --text-1。它压不住哪一层，那一层上
+  // 所有「没写颜色的字」就一起糊掉 —— 0.2.67 浅色身那批（生成参数值、原始提示词正文、
+  // 反推模型下拉、中间栏标题、右栏文件名）正是这样。挨个组件补颜色永远补不完，
+  // 只能钉住这一颗。ink-0 那一层上面那条已经量过，这里补上另外三层。
+  const SURFACES = ["ink-1", "ink-2", "ink-3"];
+  for (const theme of PALETTE_THEMES) {
+    it(theme + "身：--text-1 压在面板底、抬起面、控件底上都 >= 4.5", () => {
+      const ink = tokenValue("text-1", theme);
+      const bad = SURFACES.filter((s) => contrast(ink, tokenValue(s, theme)) < 4.5).map(
+        (s) => `${s} 上只有 ${contrast(ink, tokenValue(s, theme)).toFixed(2)}`,
+      );
+      expect(bad, `--text-1 = ${ink}：\n` + bad.join("\n")).toEqual([]);
+    });
+  }
+});

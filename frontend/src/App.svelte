@@ -292,7 +292,7 @@ import Icon from "./components/Icon.svelte";
 
 <div class="app-shell" class:desktop-shell={desktop} style:--desktop-titlebar-height={desktop && !immersive ? (desktopMaximized ? "24px" : "28px") : "0px"}>
 {#if desktop && !immersive}<DesktopTitlebar bind:maximized={desktopMaximized} />{/if}
-<div class="h-full w-full flex flex-col bg-bg text-zinc-200" ondragover={swallowDrag} ondrop={swallowDrag} role="application">
+<div class="h-full w-full flex flex-col bg-bg" ondragover={swallowDrag} ondrop={swallowDrag} role="application">
   <ScanProgressBar />
   <div
     class="flex-1 min-h-0 grid app-grid"

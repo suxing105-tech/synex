@@ -142,7 +142,7 @@
       </div>
     </nav>
     <header class="px-4 py-3 border-b border-border bg-surface-2 flex items-start gap-3">
-      <div class="shrink-0 w-12 h-12 rounded-ctl bg-surface-3 border border-border flex items-center justify-center text-zinc-400 font-mono text-2xs" title="文本素材" aria-label="文本徽标">
+      <div class="shrink-0 w-12 h-12 rounded-ctl bg-surface-3 border border-border flex items-center justify-center text-fg-2 font-mono text-2xs" title="文本素材" aria-label="文本徽标">
         {textFormatLabel(it.format)}
       </div>
       <div class="min-w-0 flex-1">

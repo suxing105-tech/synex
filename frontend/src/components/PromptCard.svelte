@@ -46,7 +46,7 @@
   <header class="flex items-center gap-2 text-2xs">
     <button
       type="button"
-      class="flex items-center gap-1 text-muted hover:text-zinc-200"
+      class="flex items-center gap-1 text-muted hover:text-fg"
       onclick={toggle}
       aria-expanded={expanded}
       title={expanded ? "收起全文" : "展开全文"}
@@ -57,7 +57,7 @@
     <span class="ml-auto flex items-center gap-1">
       <button
         type="button"
-        class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-muted hover:bg-surface-3 hover:text-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent"
+        class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-muted hover:bg-surface-3 hover:text-fg disabled:opacity-40 disabled:hover:bg-transparent"
         onclick={copy}
         disabled={!text}
         title="复制"
@@ -82,7 +82,7 @@
   {:else}
     <button
       type="button"
-      class="prompt-box mt-2 rounded-ctl border border-border p-2 max-h-16 overflow-hidden text-left w-full text-muted hover:text-zinc-200"
+      class="prompt-box mt-2 rounded-ctl border border-border p-2 max-h-16 overflow-hidden text-left w-full text-fg"
       onclick={toggle}
       aria-expanded={expanded}
       title="展开全文"

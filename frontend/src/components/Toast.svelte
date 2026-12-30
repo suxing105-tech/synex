@@ -54,7 +54,7 @@
       </div>
       <button
         type="button"
-        class="text-muted hover:text-zinc-200 shrink-0"
+        class="text-muted hover:text-fg shrink-0"
         aria-label="关闭"
         onclick={() => dismissToast(t.id)}
       >

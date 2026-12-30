@@ -592,8 +592,11 @@ html[data-font="custom"] {
   color: var(--text-1);
   cursor: pointer;
   z-index: 2;
-  /* 白字 + 投影：缩略图有亮有暗，跟着主题变色会在那张白底产品图上直接看不见 */
-  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 72%));
+  /* 不给投影，也不给外发光：角标站在页脚那条不透明信息条上（--thumb-bg），
+     底色和图标色是同一身的一对（--thumb-bg 配 --text-1，对比度由 design-tokens
+     那道闸实算过），不需要再靠投影把自己从画面里分开。
+     原先这颗黑投影是给「白图标压在明暗不定的缩略图上」写的，而图标早就在页脚上了：
+     它在浅色身是一圈灰光、在深色身几乎看不见，只剩难看。 */
   opacity: 0.9;
   transition: color 140ms ease, opacity 140ms ease;
 }

@@ -92,7 +92,7 @@ it('角标的尺寸由页脚高度派生，位置是右下角，页脚让位公�
   expect(feedCss).not.toContain('--audio-btn');
 });
 
-it('角标不加边框也不加底色，悬停只是图标变品牌色，焦点环关掉', () => {
+it('角标不加边框、不加底色、也不加投影/外发光，悬停只是图标变品牌色，焦点环关掉', () => {
   const appCss = readFileSync('src/app.css', 'utf8');
   // 两颗角标（放大 + 再次创作）共用 .media-card-corner 那套长相，所以这里盯的是共用规则；
   // 各自只留一条 right，位置在下面的放大角标用例里单独钉。
@@ -103,11 +103,15 @@ it('角标不加边框也不加底色，悬停只是图标变品牌色，焦点�
   expect(base).not.toMatch(/border(?!-radius)/);
   expect(base).not.toMatch(/background/);
   expect(base).not.toMatch(/box-shadow/);
+  // 投影/外发光同样不许：角标站在不透明页脚上，图标色跟着主题走，多一颗黑色
+  // drop-shadow 在浅色身就是一圈灰光（深色身下又看不见），只剩难看。0.2.67 浅色身被点过一次。
+  expect(base).not.toMatch(/filter|drop-shadow|text-shadow/);
   // 悬停：只染颜色，不许放大、不许加底
   const hover = /\.media-card-corner:hover \{[^}]*\}/.exec(block)?.[0] ?? '';
   expect(hover).toContain('color: var(--thumb-accent)');
   expect(hover).not.toMatch(/transform/);
   expect(hover).not.toMatch(/background|border|box-shadow/);
+  expect(hover).not.toMatch(/filter|drop-shadow|text-shadow/);
   // 关掉弹窗后焦点退回图标时那圈默认焦点环必须压掉
   expect(/\.media-card-corner:focus,\s*\.media-card-corner:focus-visible \{\s*outline: none;/.test(block)).toBe(true);
 });

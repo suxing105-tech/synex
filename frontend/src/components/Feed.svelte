@@ -12,7 +12,8 @@
   import { footerHeightFor, footerMetaBits, footerTierFor, textCardHeightFor, parentFolderPath, isAcceptedMediaFile, THUMB_GAP, isPsdFilename, mediaKindOfFilename, thumbnailAspectRatio, thumbnailHeightToWidthRatio, thumbnailObjectFit } from "../lib/media-format";
   import { mediaSummary, selectionSummary } from "../lib/counts";
   import { isTextItem, itemUid, kindsIn } from "../lib/items";
-  import { matchesAction, shortcutBlocked } from "../lib/shortcut-settings";
+  import { matchesAction, shortcutBlocked, shortcutLabel, shortcutSettings } from "../lib/shortcut-settings";
+  import { createTopJump, type JumpState } from "../lib/feed-to-top";
   import { firstBox, nearestInDirection, previewTargetId, type GridBox, type GridDirection } from "../lib/grid-nav";
   import { backendUrl } from "../lib/backend-url";
   import { cardTitleMode, footerTitleFor } from "../lib/card-title";
@@ -1059,6 +1060,13 @@ import { hoverPlay } from "../lib/hover-play";
     // 焦点又锁在弹窗里——不挡的话在弹窗里按 Delete 会删掉背后选中的那张。
     if (overlayOpen || $cloneOpen) return;
     if (isTypingTarget(e.target) || lightboxOpen) return;
+    if (matchesAction(e, "feedToTop")) {
+      // 与右下角那颗悬浮钮同一个入口，回跳与作废的判断都在 lib/feed-to-top.ts 里。
+      // 设置页、输入框、输入法由上面那三道守卫挡掉，这里不再另立一套判据。
+      e.preventDefault();
+      toggleTopJump();
+      return;
+    }
     if (e.key === "Delete" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
       e.preventDefault();
       const ids = $multiSelectedIds.size ? $multiSelectedIds : new Set(selectedId === null ? [] : [selectedId]);
@@ -1150,7 +1158,43 @@ import { hoverPlay } from "../lib/hover-play";
   function onScrollerScroll(e: Event) {
     const el = e.currentTarget as HTMLElement;
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 320) void loadMoreFeed();
+    topJumpState = topJump.onScroll(el.scrollTop);
   }
+
+  // ---------- 右下角「回到顶部 / 回到刚才的位置」 ----------
+  //
+  // 判断（什么时候露、什么时候作废、怎么分清是按钮在滚还是人在滚）全在 lib/feed-to-top.ts。
+  // 这里只剩三件事：给它读写 scrollTop、把状态挂到那颗钮上、在列表被重置的几条路上清掉回跳标记。
+  const prefersReducedMotion = () =>
+    typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const topJump = createTopJump({
+    readTop: () => scrollerEl?.scrollTop ?? 0,
+    // smooth 只从这一处传进去。不给 .feed-body 写 CSS scroll-behavior：那一条是容器的属性，
+    // 一写上，Lightbox 关闭时恢复 scrollTop、方向键换卡时的 scrollIntoView({block:"nearest"})
+    // 会一起变成动画——本来就要「立刻落到位」的两条路被一颗按钮改了脾气。
+    writeTop: (top, behavior) => scrollerEl?.scrollTo({ top, behavior }),
+    viewport: () => scrollerEl?.clientHeight ?? 0,
+    reducedMotion: prefersReducedMotion,
+  });
+  let topJumpState = $state<JumpState>({ show: false, action: "toTop" });
+  /** 提示语 = 动作 + 当前绑的键。键从配置读，改键之后提示跟着改，不写死 Ctrl+↑。 */
+  let topJumpTitle = $derived.by(() => {
+    const label = topJumpState.action === "toMark" ? "回到刚才的位置" : "回到顶部";
+    const key = $shortcutSettings.feedToTop ? shortcutLabel($shortcutSettings.feedToTop) : "";
+    return key ? `${label}（${key}）` : label;
+  });
+  function toggleTopJump() {
+    topJump.toggle();
+    topJumpState = topJump.state();
+  }
+  // 换口径 / 换类型 / 换文件夹 / 换搜索词 / 换排序：这几条路本来就把列表拉回顶部，
+  // 留着回跳标记等于留一颗把人弹回上一份列表半腰的空按钮。实时刷新走 keepScroll、
+  // 列表不重置，不在这几条里，标记照旧留着。
+  $effect(() => {
+    void $scope; void $kindFilter; void $folderId; void $query; void $feedSort;
+    topJump.reset();
+    topJumpState = topJump.state();
+  });
 
 
   // 载入中且一格都没有时铺骨架（启动期无条件铺：这时候 feedLoading 可能还没来得及翻）。
@@ -1302,6 +1346,8 @@ import { hoverPlay } from "../lib/hover-play";
   ondragleave={onDragLeave}
   ondrop={onDrop}
   onscroll={onScrollerScroll}
+  onwheel={() => topJump.interrupt()}
+  onpointerdown={() => topJump.interrupt()}
   role="region"
   aria-label="素材流；可拖拽文件到此处导入，鼠标停在此处按 Ctrl+V 导入剪贴板内容"
 >
@@ -1598,6 +1644,25 @@ import { hoverPlay } from "../lib/hover-play";
     </div>
   {/if}
 </div>
+
+<!--
+  右下角「回到顶部 / 回到刚才的位置」。必须挂在 scroller 外面：.feed-body 自己就是那个
+  overflow-y-auto，把 absolute 的东西放进去，它要么跟着内容一起滚走、要么被裁半截
+  （MEMORY 里那条坑）。定位靠 App.svelte 的 <main class="relative … isolate">。
+  z-index 10 是挑过的：压得住卡片角标的 2/3，又低于内嵌层 Lightbox / TextReader /
+  VideoPlayer 的 z-20，也压不过设置弹窗。这颗在 data-tab-sidebar 那一列里面，
+  所以内嵌层开着时它跟着 inert，Tab 不会走到一颗看不见的控件上。
+-->
+<button
+  type="button"
+  class="feed-to-top backdrop-blur-sm"
+  class:is-shown={topJumpState.show}
+  onclick={toggleTopJump}
+  title={topJumpTitle}
+  aria-label={topJumpTitle}
+>
+  <Icon name={topJumpState.action === "toMark" ? "arrow-down" : "arrow-up"} size={20} />
+</button>
 
 <ContextMenu bind:open={menuOpen} x={menuX} y={menuY} items={menuItems} />
 <ContextMenu bind:open={textMenuOpen} x={textMenuX} y={textMenuY} items={textMenuItems} />
@@ -1977,5 +2042,67 @@ import { hoverPlay } from "../lib/hover-play";
   }
   .columns-slider:focus-visible::-webkit-slider-thumb {
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 4px rgb(var(--accent-rgb) / 0.35);
+  }
+
+  /* 右下角那颗「回到顶部 / 回到刚才的位置」。
+     底用 --shade-2（两身同值的黑玻璃）而不是界面底：这颗永远压在缩略图上，
+     界面底在浅色身是纸白，压在一张白图上就等于没有。
+     图标色因此不许跟着主题翻面（同一条理由登记在 design-tokens 的 THEME_INVARIANT）：
+     底板两身都是深色玻璃，字跟着浅色身变深就一起没了。最坏情况如实记着——
+     纯白缩略图上 #f4f4f5 约 3.5:1，过的是非文字控件 3:1 的地板（图标不是正文）。 */
+  .feed-to-top {
+    position: absolute;
+    right: var(--sp-4);
+    bottom: var(--sp-6);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--ctl-md);
+    height: var(--ctl-md);
+    padding: 0;
+    border: none;
+    border-radius: var(--r-circle);
+    background: var(--shade-2);
+    color: #f4f4f5;
+    box-shadow: 0 6px 24px var(--shade-2);
+    cursor: pointer;
+    /* 隐藏 = 看不见 + 点不到 + 不进 Tab：visibility 一把管掉这三件，只写 opacity 会留下
+       一颗看不见却能吃点击、能吃 Tab 的控件。命中区 24×24 的底线由 --ctl-md 的 32 给。 */
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(var(--sp-1));
+    transition: opacity 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+  }
+  .feed-to-top.is-shown {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+  }
+  /* 浮在图上的一层玻璃能给的反馈只有高度：底板两身都是 --shade-2，
+     再往深一档就没档了，再往亮一档就得新造叠加色。抬起 + 投影放大就够了。 */
+  .feed-to-top.is-shown:enabled:hover {
+    transform: translateY(calc(var(--sp-05) * -1));
+    box-shadow: 0 var(--sp-1) var(--sp-7) var(--shade-2);
+  }
+  /* 焦点环走 --accent：两身同一颗亮红，压在黑玻璃上两身都看得见。
+     不用 --accent-text（浅色身那颗是深红）——深红压黑玻璃正好糊进底里。 */
+  .feed-to-top.is-shown:enabled:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: var(--sp-05);
+  }
+  /* 窄窗口（<768px）右下角已经被「查看详情」那颗占了：App.svelte 的 .drawer-toggle 是
+     fixed / right 16 / bottom 24，两颗会叠在一起。这一颗抬到它头顶，中间留 --sp-3 的缝。
+     开关打在 app-grid 上（class:drawer-cue-open），口径和那颗的渲染条件逐字相同。 */
+  :global(.drawer-cue-open) .feed-to-top {
+    bottom: calc(var(--sp-6) + var(--ctl-md) + var(--sp-3));
+  }
+  /* 系统开了「减弱动效」：这颗自己不演淡入和抬起（滚动那段瞬移由 behaviorFor 管） */
+  @media (prefers-reduced-motion: reduce) {
+    .feed-to-top {
+      transition: none;
+    }
   }
 </style>

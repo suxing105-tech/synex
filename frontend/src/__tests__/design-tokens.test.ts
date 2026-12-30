@@ -103,6 +103,7 @@ const THEME_INVARIANT: Array<{ file: string; value: string; count: number; why: 
   { file: "components/CloneModal.svelte", value: "#6f6f78", count: 1, why: "B 同一组里最弱那一档：还没走到的台阶。深色玻璃上它只剩「还没轮到」这一层意思，换成 text-3 在浅色身会被读成已走过" },
   { file: "components/CloneModal.svelte", value: "#8f8f97", count: 1, why: "B 同一组：已经走过的台阶，比未走到的亮一档、比当前那格暗一档，三档关系必须留在同一套白字里" },
   { file: "components/CloneModal.svelte", value: "#f8a29a", count: 1, why: "B 同一组：正在走的那一格用的是品牌红提亮。底下是深色玻璃不是界面底，换成 accent-text（浅色身那颗是深红）就压在黑底上没了" },
+  { file: "components/Feed.svelte", value: "#f4f4f5", count: 1, why: "B 缩略图流右下角那颗「回到顶部 / 回到刚才的位置」的图标：它永远压在缩略图上，底板两身都是 --shade-2 的黑玻璃（换成界面底在浅色身就是纸白压白图，等于没有），字跟着浅色身变深就一起没了" },
 ];
 
 /** 把白名单登记的次数从命中里扣掉；扣不齐的差额就是「还没销」或「登记过期」。 */

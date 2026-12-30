@@ -95,6 +95,17 @@ export const ICON_PATHS: Record<string, string> = {
     '<line x1="19" y1="12" x2="5" y2="12"/>' +
     '<polyline points="12 19 5 12 12 5"/>',
 
+  // 向上箭头（缩略图流「回到顶部」那颗）。不用 chevron-up：那颗是「收起」的记号，
+  // 而这里是一个真的位移动作，箭头带杆才读得出「滚回去」，与 arrow-left 同一副长相。
+  "arrow-up":
+    '<line x1="12" y1="19" x2="12" y2="5"/>' +
+    '<polyline points="5 12 12 5 19 12"/>',
+
+  // 向下箭头（同一颗钮的回跳态：回到刚才的位置）。
+  "arrow-down":
+    '<line x1="12" y1="5" x2="12" y2="19"/>' +
+    '<polyline points="19 12 12 19 5 12"/>',
+
   // 圆形加斜线：表示"无 / 取消"
   "circle-slash":
     '<circle cx="12" cy="12" r="10"/>' +

@@ -294,6 +294,10 @@ import Icon from "./components/Icon.svelte";
 {#if desktop && !immersive}<DesktopTitlebar bind:maximized={desktopMaximized} />{/if}
 <div class="h-full w-full flex flex-col bg-bg" ondragover={swallowDrag} ondrop={swallowDrag} role="application">
   <ScanProgressBar />
+  <!-- drawer-cue-open 与下面那颗 .drawer-toggle 的渲染条件逐字相同：窄窗口里右下角有它，
+       Feed 的「回到顶部」就抬到它头顶上（避让规则在 Feed.svelte 的 .drawer-cue-open 那一条）。
+       开关只能打在这一层——那颗是 fixed 到视口的，不是 .feed-to-top 的祖先，选不上它。
+       （注释必须在开标签外：Svelte 的开标签里不接受注释，svelte-check 会直接报。） -->
   <div
     class="flex-1 min-h-0 grid app-grid"
     class:drawer-mode={narrowMode}
@@ -302,6 +306,7 @@ import Icon from "./components/Icon.svelte";
     class:picker-active={$pickerOpen}
     class:skill-modal-active={$skillModalOpen}
     class:immersive={immersive}
+    class:drawer-cue-open={narrowMode && !!$selectedDetail && !drawerOpen}
     style="--sidebar-width: {sidebarCollapsed ? 44 : 260}px; grid-template-columns: {immersive ? '1fr' : `var(--sidebar-width) 1fr ${detailHidden ? '0px 0px' : `6px ${detailWidth}px`}`};"
   >
     <aside class="border-r border-border bg-surface flex flex-col min-h-0">

@@ -15,6 +15,10 @@ export const shortcutActions = [
   { id: "preview", label: "预览图片 / 预览下一张", key: "space" },
   { id: "focusMode", label: "沉浸浏览：侧栏→最大化→全屏→还原", key: "f" },
   { id: "searchFocus", label: "定位到搜索框", key: "ctrl+f" },
+  // 缩略图流回顶：与右下角那颗悬浮钮同一个动作（点按钮 = 按键）。选 Ctrl+↑ 而不是 Home，
+  // 因为裸 Home 在滚动容器里本来就是「滚到顶」，抢过来会让键盘用户丢掉一个他熟悉的键；
+  // ↑ 的方向也和那颗钮的箭头一致。↑↓ 在 validKey 白名单里本来就有。
+  { id: "feedToTop", label: "回到缩略图顶部", key: "ctrl+arrowup" },
   { id: "previous", label: "预览上一张", key: "arrowleft" },
   { id: "next", label: "预览下一张", key: "arrowright" },
   // 预览顶栏那两个旋转按钮的键盘入口：裸方向键已经给上一张/下一张，旋转用 Alt 修饰。

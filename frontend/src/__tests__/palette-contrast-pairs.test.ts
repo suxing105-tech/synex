@@ -136,6 +136,7 @@ const MEDIA_SCRIM: Array<{ file: string; selector: string; why: string }> = [
   { file: "components/VideoCompare.svelte", selector: ".label", why: "同上，视频对比那一枚" },
   { file: "components/ImageCompare.svelte", selector: ".divider span", why: "拖缝正中那颗比例读数，压在两张图交界上" },
   { file: "components/VideoCompare.svelte", selector: ".divider span", why: "同上，视频对比那颗" },
+  { file: "components/Feed.svelte", selector: ".feed-to-top", why: "缩略图流右下角那颗「回到顶部 / 回到刚才的位置」：两端都不跟主题翻面（写死的 --shade-2 黑玻璃 + 固定亮字 #f4f4f5），底下是用户那张缩略图不是界面底。按 --ink-1 合成量到 3.79，界面上图一暗就有 8:1、最坏的纯白图也有 3.56，过的是图标那条 3:1 地板（1.4.11），不是正文的 4.5" },
 ];
 
 /**

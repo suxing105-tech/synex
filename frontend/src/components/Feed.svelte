@@ -1661,7 +1661,6 @@ import { hoverPlay } from "../lib/hover-play";
     padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--thumb-radius); overflow: hidden;
     background: var(--thumb-bg); color: var(--text-1);
     text-align: left; cursor: pointer; user-select: none;
-    transition: box-shadow 160ms ease;
   }
   /* hover 不描边：文本卡没有可放大的画面，只换一档底色 */
   .text-card:hover {
@@ -1669,10 +1668,9 @@ import { hoverPlay } from "../lib/hover-play";
   }
   /* 选中的文本卡与图片卡同一套 1px 内描边：环画在整卡 ::after 覆盖层上（为什么不能用 inset 阴影、
      outline 也不行，见 app.css 那段）。文本卡眼下没有定位子层，outline 也画得出来，但四类卡共用
-     一套画法，才不会换一类卡就看不见。右侧栏随之切换成文本详情 */
-  .text-card.is-selected {
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-  }
+     一套画法，才不会换一类卡就看不见。右侧栏随之切换成文本详情。
+     那一圈环就是选中的全部，卡片身上没有外投影（2026-12-29 苏醒：选中不要四周的投影）——
+     .text-card.is-selected 这条规则因此删掉了，也不许再写回来。 */
   .text-card::after {
     content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit;
     pointer-events: none; box-shadow: none; transition: box-shadow 160ms ease;
@@ -1872,7 +1870,8 @@ import { hoverPlay } from "../lib/hover-play";
        纵向交给父级 overflow-y-auto 处理 */
     overflow-x: auto;
     overflow-y: visible;
-    /* 选中描边与投影向外扩 1px + 阴影，不给这点余量就会被左右边缘裁掉 */
+    /* 四周留 2px 余量：选中的环现在收在卡面内侧不外溢，这点余量只是让最外侧那列卡
+       不贴着滚动条（2026-12-29 撤掉选中投影之前，它还是给那颗投影留的） */
     padding: var(--sp-05);
   }
   /* 骨架 -> 真卡：420ms 的窗口里刚挂载的卡片淡入。类会自动摘掉，不影响后续翻页。

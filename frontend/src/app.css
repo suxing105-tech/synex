@@ -410,7 +410,6 @@ html[data-font="custom"] {
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: box-shadow 160ms ease;
 }
 
 /* hover 刻意什么都不加：卡片不动、不描边，反馈全在画面放大上（见下面 scale）。
@@ -420,10 +419,10 @@ html[data-font="custom"] {
    只有页脚那截看得见（2026-11-15 苏醒：内描边不在最上层，内描边不可见）。
    ::after 是卡片最后一个绝对定位子层，树序排在图区之后，压在所有子层上面；inset 阴影再把
    这一圈收回内侧 1px：压在画面上、不占布局、不外溢进 8px 卡片间距，圆角跟着卡片走。
-   投影还留在盒子自己身上，那部分在框外面，没人挡。 */
-.media-card.is-selected {
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-}
+   选中到这一圈环为止，卡片盒子自己身上什么都不加：以前这儿还挂着一颗 0 4px 14px 的黑投影，
+   它落在框外面，浅色身等于在整张卡外围糊一圈灰光（2026-12-29 苏醒点名去掉）。所以
+   .media-card.is-selected 这条规则已经删掉，也不许再写回来：选中的信息全由那一圈环负责，
+   环色走 --thumb-ring（= --text-1），两身都压在卡面上看得见。 */
 /* 环的载体：一张贯穿整卡、不吃鼠标事件的覆盖层，常态不画环。
    z-index 3 压在「再次创作」角标（z-index 2）之上，pointer-events:none 保证点击照常落到卡上。 */
 .media-card::after {
@@ -708,8 +707,11 @@ html[data-font="custom"] {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 
+/* 选中的小图也只描那一圈 1px 环，不带外投影（2026-12-29 苏醒：选中不要四周的投影）。
+   这里用「偏移 0、模糊 0、只靠 spread 撑 1px」的写法而不是 inset：小图里没有独立绘制层
+   的图区，环画得出来；hover 那层很轻的投影留着，它是小图唯一的 hover 反馈。 */
 .media-chip.is-selected {
-  box-shadow: 0 0 0 1px var(--thumb-ring), 0 4px 14px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 1px var(--thumb-ring);
 }
 
 /* 素材选择器（文本工作区 / 阅读器插入素材）：共用卡片，页脚固定只显示文件名一行 */

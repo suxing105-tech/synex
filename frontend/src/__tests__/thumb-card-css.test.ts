@@ -60,13 +60,14 @@ it("唯一的 hover 反馈是画面推近，图片与 hover 播放的视频同�
   expect(decls(".media-card:hover .media-card-video").transform).toContain("scale(1.09)");
 });
 
-it("选中态是 1px 内描边，画在整卡 ::after 覆盖层上", () => {
-  const selected = decls(".media-card.is-selected");
-  // 卡片本体只留投影。inset 阴影算卡片自己背景层的一环，outline 也排在子层之前绘制，
+it("选中态只有画在 ::after 覆盖层上的那一圈 1px 描边，卡片身上什么都不加", () => {
+  // 环为什么必须走 ::after：inset 阴影算卡片自己背景层的一环、outline 排在子层之前绘制，
   // 而图区 .media-card-media 是 position:relative 的独立绘制层，两样都被它整个盖住——
   // 描边写了、只有页脚那截看得见（2026-11-15 苏醒：内描边不在最上层）。都不许换回去。
-  expect(selected["box-shadow"]).toBe("0 4px 14px rgba(0, 0, 0, 0.45)");
-  expect(selected["box-shadow"]).not.toMatch(/inset/);
+  // 卡片本体现在一颗阴影都没有：那颗 0 4px 14px 的黑投影落在框外，浅色身就是卡外围一圈
+  // 灰光（2026-12-29 苏醒点名去掉），也不许拿 inset 阴影或 outline 当替代品塞回来。
+  const selected = decls(".media-card.is-selected");
+  expect(selected["box-shadow"], "选中态不许再有外投影").toBeUndefined();
   expect(selected.outline).toBeUndefined();
   // 环的载体：铺满整卡、不吃鼠标、圆角跟卡片、压在「再次创作」角标（z-index:2）之上
   const layer = decls(".media-card::after");

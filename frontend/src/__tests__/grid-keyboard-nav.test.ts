@@ -284,11 +284,11 @@ describe("选中描边是内描边（2026-11-15 苏醒）", () => {
     expect(at, "选中环的 ::after 覆盖层规则没了").toBeGreaterThan(-1);
     const body = appCss.slice(at, appCss.indexOf("}", at));
     expect(body).toContain("box-shadow: inset 0 0 0 1px var(--thumb-ring)");
-    // 卡片本体只许留投影：inset 阴影 / outline 都在图区那一层之下，画了等于没画
-    const own = appCss.slice(appCss.indexOf(".media-card.is-selected {"));
-    const ownBody = own.slice(0, own.indexOf("}"));
-    expect(ownBody).not.toMatch(/outline/);
-    expect(ownBody).not.toMatch(/box-shadow:[^;]*inset/);
+    // 卡片本体一颗阴影都不许有（0.45 黑投影 2026-12-29 撤掉：浅色身就是卡外一圈灰光）。
+    // 规则整条删掉了，所以这里扫「这条规则里不许出现什么」而不是切片找它——
+    // 规则不存在时切片会得到一个空串，断言就静默失效了。
+    expect(appCss).not.toMatch(/\.media-card\.is-selected \{[^}]*box-shadow/);
+    expect(appCss).not.toMatch(/\.media-card\.is-selected \{[^}]*outline/);
   });
 
   it("文本卡同一条口径，四类卡不分家", () => {

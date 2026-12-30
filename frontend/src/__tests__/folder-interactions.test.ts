@@ -66,17 +66,66 @@ describe('真实文件夹组件交互', () => {
     expect(get(folderId)).toBe(22);
   });
 
-  it('单击收起子项，再次单击恢复；保留子节点自身的展开状态', async () => {
+  // 2026-12-30 苏醒：「点展开按钮展开，点文件夹名字不展开」。
+  // 折叠以前藏在「进文件夹」那一次点击里，所以这三条分别钉住拆开的两半：
+  // 名字只改选中、箭头只翻展开，且箭头不许把改名/选中一起带出来。
+  it('点文件夹名字只进文件夹：展开状态一点不许跟着动', async () => {
     const screen = render(FolderTree);
     const row = screen.getByRole('button', { name: '父目录' });
+    // 展开着点名字，不许收起来
     expect(screen.getByText('子目录')).toBeTruthy();
     await fireEvent.click(row, { detail: 1 });
     await vi.advanceTimersByTimeAsync(320); await tick();
+    expect(get(folderId)).toBe(1);
+    expect(screen.getByText('子目录')).toBeTruthy();
+    // 收起着点名字，也不许点开（先让箭头把它收掉）
+    await fireEvent.click(screen.getByRole('button', { name: '收起 父目录' })); await tick();
     expect(screen.queryByText('子目录')).toBeNull();
-    expect(row.getAttribute('aria-expanded')).toBe('false');
     await fireEvent.click(row, { detail: 1 });
     await vi.advanceTimersByTimeAsync(320); await tick();
-    expect(screen.getByText('子目录')).toBeTruthy();
+    expect(get(folderId)).toBe(1);
+    expect(screen.queryByText('子目录')).toBeNull();
+    // 行已经不负责展开，aria-expanded 归箭头那颗按钮，留着就是骗读屏
+    expect(row.hasAttribute('aria-expanded')).toBe(false);
+  });
+
+  it('点箭头收起/恢复子项，保留子节点自己的展开状态，也不把人带进文件夹', async () => {
+    folders.set([mine(1, '父目录', [mine(2, '子目录', [mine(4, '孙目录', [], 2)], 1)]), mine(3, '另一个目录')]);
+    const screen = render(FolderTree);
+    const before = get(folderId);
+    expect(screen.getByText('孙目录')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: '收起 父目录' })); await tick();
+    expect(screen.queryByText('子目录')).toBeNull();
+    expect(get(folderId)).toBe(before);
+    await fireEvent.click(screen.getByRole('button', { name: '展开 父目录' })); await tick();
+    // 收起父级不许把孙级那一档一起清掉：展开回来还在原来那里
+    expect(screen.getByText('孙目录')).toBeTruthy();
+  });
+
+  it('双击箭头不进改名：两颗按钮各管各的', async () => {
+    const screen = render(FolderTree);
+    const before = get(folderId);
+    const caret = screen.getByRole('button', { name: '收起 父目录' });
+    await fireEvent.click(caret, { detail: 1 });
+    await fireEvent.click(caret, { detail: 2 });
+    await fireEvent.doubleClick(caret);
+    await vi.advanceTimersByTimeAsync(300); await tick();
+    expect(screen.queryByRole('textbox', { name: '文件夹名称' })).toBeNull();
+    expect(screen.getByText('子目录')).toBeTruthy();   // 两下折叠互相抵消，回到展开态
+    expect(get(folderId)).toBe(before);
+  });
+
+  it('箭头是走得到的按钮：Tab 得到焦点、aria-expanded 跟着折叠翻面', async () => {
+    const screen = render(FolderTree);
+    const caret = screen.getByRole('button', { name: '收起 父目录' });
+    expect(caret.tagName).toBe('BUTTON');
+    expect(caret.hasAttribute('tabindex')).toBe(false);   // 原生按钮，Tab 自然走得到
+    expect(caret.getAttribute('aria-expanded')).toBe('true');
+    caret.focus();
+    expect(document.activeElement).toBe(caret);
+    await fireEvent.click(caret); await tick();
+    expect(screen.getByRole('button', { name: '展开 父目录' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByTitle('展开子文件夹')).toBeTruthy();
   });
 
   it('双击改名不会触发折叠；保存调用接口', async () => {

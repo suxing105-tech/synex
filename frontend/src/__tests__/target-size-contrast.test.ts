@@ -143,6 +143,13 @@ it("点击目标够 24×24 第二批：右栏操作、两处文字按钮、侧�
   const tree = readFileSync("src/components/FolderTree.svelte", "utf8");
   expect(px(decl(tree, ":global(.folder-item .menu-btn)", "min-height"))).toBeGreaterThanOrEqual(24);
 
+  // 侧栏那截展开箭头：2026-12-30 起它是一颗独立按钮（点它只展开，点名字才进文件夹），
+  // 所以命中区也得按 2.5.8 量。版面只占 12px，另外 16px 是左右各 8px 内衬借来的，
+  // 等量负外边距再把这 16px 还给行内边距和 8px gap —— 箭头没挪，行高也没被顶。
+  expect(decl(tree, ".folder-caret", "margin")).toBe("0 calc(var(--sp-2) * -1)");
+  expect(px(decl(tree, ".folder-caret", "width")) + px(tokenValue("--sp-2")) * 2).toBeGreaterThanOrEqual(24);
+  expect(px(decl(tree, ".folder-caret", "min-height"))).toBeGreaterThanOrEqual(24);
+
   const shortcuts = readFileSync("src/components/ShortcutSettings.svelte", "utf8");
   expect(px(decl(shortcuts, ".shortcut-clear", "min-height"))).toBeGreaterThanOrEqual(24);
 

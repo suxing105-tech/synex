@@ -69,9 +69,15 @@
   let suppressClick = false;
   let saving = $state(false);
 
+  // 箭头只管展开/收起，名字只管进文件夹（2026-12-30 苏醒：点文件夹名字不许展开）。
+  // 这两件事以前挤在同一次点击里：进一个目录必然顺手把它的子树翻一面，侧栏跟着抖，
+  // 「只想换个目录看看」都做不到。拆成两个入口，各自只做一件事。
   function pickFolder(f: FolderNode) {
     // 走 selectFolder：进了文件夹就把类型轴交给工具栏菜单，菜单才不会整条消失
     selectFolder(f.id);
+  }
+
+  function toggleFolder(f: FolderNode) {
     const next = new Set(collapsed);
     if (next.has(f.id)) next.delete(f.id);
     else next.add(f.id);
@@ -557,7 +563,6 @@
     style="margin-left: {depth * 12}px"
     role="button" tabindex="0"
     aria-label={folder.name}
-    aria-expanded={folder.children.length ? !collapsed.has(folder.id) : undefined}
     onclick={(e) => clickFolder(folder, e)}
     ondblclick={(e) => doubleClickFolder(folder, e)}
     onpointerdown={(e) => pressFolder(folder, e)}
@@ -568,11 +573,21 @@
       if (e.key === 'F2') { e.preventDefault(); startRename(folder.id, folder.name); }
     }}
   >
-    <span class="folder-caret">
-      {#if folder.children.length}
+    {#if folder.children.length}
+      <!-- 箭头是一颗独立按钮（PickerFolderTree 同一口径）：只翻展开状态，不进文件夹。
+           两颗按钮并列，点箭头不许被外层行读成一次选中或一次改名双击，click/dblclick 都到此为止。
+           pointerdown 不拦：pressFolder 见 closest('button, input') 直接放行，长按拖动不会在箭头上起手。 -->
+      <button class="folder-caret"
+        aria-label={collapsed.has(folder.id) ? `展开 ${folder.name}` : `收起 ${folder.name}`}
+        aria-expanded={!collapsed.has(folder.id)}
+        title={collapsed.has(folder.id) ? "展开子文件夹" : "收起子文件夹"}
+        onclick={(e) => { e.stopPropagation(); toggleFolder(folder); }}
+        ondblclick={(e) => e.stopPropagation()}>
         <Icon name={collapsed.has(folder.id) ? 'chevron-right' : 'chevron-down'} size={12} />
-      {/if}
-    </span>
+      </button>
+    {:else}
+      <span class="folder-caret-spacer"></span>
+    {/if}
     <span class="icon"><Icon name="folder-solid" size={14} /></span>
     {#if renameFor === folder.id}
       <input class="folder-name-input" aria-label="文件夹名称" bind:value={renameValue}
@@ -798,7 +813,28 @@
     letter-spacing: var(--track-label);
     color: var(--text-3);
   }
-  .folder-caret { width: 12px; height: 14px; display: flex; align-items: center; flex-shrink: 0; color: var(--text-3); }
+  /* 展开箭头是一颗按钮，不是一截装饰。版面占位仍是那 12px：没有子项的行用 .folder-caret-spacer
+     顶同一个宽度，系统行的 .caret-spacer 也是 12px，三处一起才让文件夹图标成一列（MEMORY 3069e09）。
+     命中区按 WCAG 2.5.8 要到 24×24，靠左右各 8px 内衬 + 等量负外边距借出来——负边距正好把借的宽度
+     还给行的 12px 内边距和 8px gap，所以箭头一像素没挪，行高也还是 32（24 + 4×2）。 */
+  .folder-caret {
+    width: 12px;
+    min-height: 24px;
+    box-sizing: content-box;
+    padding: 0 var(--sp-2);
+    margin: 0 calc(var(--sp-2) * -1);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-3);
+    cursor: pointer;
+    border-radius: var(--r-0);
+  }
+  .folder-caret:hover { color: var(--text-1); }
+  .folder-caret-spacer { width: 12px; flex-shrink: 0; }
   :global(.folder-item:focus-visible) { outline: none; background: var(--raise-2); }
   :global(.folder-item.dragging) { opacity: .45; cursor: grabbing; }
   :global(.folder-item.drop-before) { box-shadow: 0 -2px var(--accent); }

@@ -248,6 +248,93 @@ export function groupParams(
   return groups;
 }
 
+// LoRA 来源键：extractLoras 已经把它们读成 LoRA 组了，不该再作为原始键重复
+// 出现在「其他」里（used_loras 是唯一会漏进 other 的那一个）。
+const LORA_SOURCE_KEYS = new Set(["used_loras", "loras"]);
+
+// ParamsCard 真正的入口：分组结果 + LoRA 组合并成一份。放在 lib 而不是组件里，
+// 是为了能被单测直接打到（组件里那一版只能靠眼睛验收）。
+// - loras 来自 extractLoras（后端 used_loras 优先），是权威：有就覆盖 groupParams
+//   从原始键凑出来的那一组，而不是再插一组 —— 两组同 id 会让 ParamsCard 的
+//   each 撞 key。
+// - 抽不出 LoRA（不认识的形态）时保留原样，此时 other 里那一行仍然有价值。
+export function buildParamGroups(
+  parameters: Record<string, unknown>,
+  detail: Parameters<typeof groupParams>[1] = {},
+  loras: LoraItem[] = [],
+): ParamGroup[] {
+  const base = groupParams(parameters, detail);
+  if (!loras.length) return base;
+  const loraGroup: ParamGroup = {
+    id: "lora",
+    label: "LoRA",
+    entries: loras.map(
+      (l) => [l.name, formatWeight(l.weight)] as [string, string],
+    ),
+  };
+  const next: ParamGroup[] = [];
+  let placed = false;
+  for (const g of base) {
+    if (g.id === "lora") {
+      next.push(loraGroup);
+      placed = true;
+      continue;
+    }
+    const entries = g.entries.filter(([k]) => !LORA_SOURCE_KEYS.has(k));
+    if (entries.length) next.push({ ...g, entries });
+  }
+  if (!placed) {
+    const at = next.findIndex((g) => g.id === "sampler");
+    next.splice(at + 1, 0, loraGroup);
+  }
+  return next;
+}
+
+// 未知键的兜底展示。parameters 里除了标量还常有对象和数组（used_loras、
+// 节点配置、refiner 设置等），原来这里直接 String(v)，对象就变成
+// "[object Object]" —— 那一行在界面上等于被删掉，复制到剪贴板上也一样。
+// 口径：能读成人话就读成人话，读不出退回紧凑 JSON，循环引用那种才放弃。
+export function formatParamValue(v: unknown, depth = 0): string {
+  if (v === null || v === undefined) return "—";
+  if (typeof v === "string") return v;
+  if (typeof v === "number" || typeof v === "boolean" || typeof v === "bigint")
+    return String(v);
+  if (typeof v === "function" || typeof v === "symbol") return "—";
+  if (Array.isArray(v)) {
+    if (depth >= 2) return asJson(v);
+    const parts = v.map((it) => formatParamValue(it, depth + 1));
+    return parts.length ? parts.join(", ") : "—";
+  }
+  if (depth >= 2) return asJson(v);
+  const o = v as Record<string, unknown>;
+  // {name, strength} 这种 LoRA 形态读成 name@0.80，和 LoRA 组同一套写法
+  const name = o.name ?? o.lora ?? o.lora_name ?? o.model_name;
+  const w = firstNumber([
+    o.strength,
+    o.model_strength,
+    o.strength_model,
+    o.weight,
+    o.clip_strength,
+  ]);
+  if (typeof name === "string" && name.trim() && w !== null) {
+    return name.trim() + "@" + formatWeight(w);
+  }
+  const parts = Object.entries(o).map(
+    ([k, val]) => k + "=" + formatParamValue(val, depth + 1),
+  );
+  return parts.length ? parts.join(", ") : "—";
+}
+
+// JSON.stringify 会因循环引用抛错，也会给 undefined 返回 undefined。
+function asJson(v: unknown): string {
+  try {
+    const s = JSON.stringify(v);
+    return s === undefined ? "—" : s;
+  } catch {
+    return "…";
+  }
+}
+
 function push(
   k: string,
   v: unknown,
@@ -266,7 +353,7 @@ function push(
         : LORA_KEYS.has(k)
           ? loras
           : other;
-  target.push([k, String(v)]);
+  target.push([k, formatParamValue(v)]);
 }
 
 // LoRA 强度统一保留 2 位小数（如 "1.00" / "0.80"），让列表右对齐列宽统一。

@@ -3,6 +3,7 @@ import { removeImageFromFeed, markNew, refreshFolders, refreshFeed, refreshScanP
 import { eventsUrl } from "./backend-url";
 import { applyCloneProgress } from "./clone";
 import { pushToast } from "./toast";
+import { formatParamValue } from "./params";
 
 let socket: WebSocket | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -136,7 +137,7 @@ export function formatDate(mtime: number): string {
 }
 
 export function paramsToKv(params: Record<string, unknown>): [string, string][] {
-  return Object.entries(params).map(([k, v]) => [k, String(v)]);
+  return Object.entries(params).map(([k, v]) => [k, formatParamValue(v)]);
 }
 
 export function allParamsText(detail: {
@@ -159,7 +160,7 @@ export function allParamsText(detail: {
   if (detail.cfg !== null) extras.push(`CFG scale: ${detail.cfg}`);
   if (detail.model) extras.push(`Model: ${detail.model}`);
   for (const [k, v] of Object.entries(detail.parameters)) {
-    extras.push(`${k}: ${v}`);
+    extras.push(k + ": " + formatParamValue(v));
   }
   if (extras.length) lines.push(extras.join(", "));
   return lines.join("\n");

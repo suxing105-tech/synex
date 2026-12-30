@@ -9,7 +9,7 @@
    */
   import { copyText } from "../lib/ws";
   import Icon from "./Icon.svelte";
-  import { groupParams, truncateValue, formatWeight, type ParamGroup } from "../lib/params";
+  import { buildParamGroups, truncateValue, type ParamGroup } from "../lib/params";
 
   interface Props {
     /** detail.parameters */
@@ -31,31 +31,12 @@
 
   let { parameters, detail, loras, onCopy }: Props = $props();
 
-  const groups = $derived<ParamGroup[]>(buildGroups(parameters, detail, loras));
+  const groups = $derived<ParamGroup[]>(buildParamGroups(parameters, detail, loras));
 
   async function copy(text: string) {
     if (!text) return;
     const ok = await copyText(text);
     onCopy?.(ok);
-  }
-
-  function buildGroups(
-    parameters: Record<string, unknown>,
-    detail: Props["detail"],
-    loras: Props["loras"],
-  ): ParamGroup[] {
-    const base = groupParams(parameters, detail);
-    if (loras.length === 0) return base;
-    // 插入 LoRA 组到 sampler 之后
-    const idx = base.findIndex((g) => g.id === "sampler");
-    const loraGroup: ParamGroup = {
-      id: "lora",
-      label: "LoRA",
-      entries: loras.map((l) => [l.name, formatWeight(l.weight)]),
-    };
-    const next = [...base];
-    next.splice(idx + 1, 0, loraGroup);
-    return next;
   }
 
 </script>

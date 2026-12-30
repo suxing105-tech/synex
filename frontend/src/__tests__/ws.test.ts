@@ -40,6 +40,25 @@ describe("工具函数", () => {
     expect(txt).toContain("steps: 20");
   });
 
+  // 同一条坑的第二处：复制全部参数时对象值以前进剪贴板是 [object Object]。
+  it("paramsToKv / allParamsText 不许把对象写成 [object Object]", () => {
+    expect(paramsToKv({ used_loras: [{ name: "foo", strength: 0.5 }] })).toEqual(
+      [["used_loras", "foo@0.50"]],
+    );
+    const txt = allParamsText({
+      positive_prompt: "",
+      negative_prompt: "",
+      parameters: { used_loras: [{ name: "foo", strength: 0.5 }] },
+      seed: null,
+      model: null,
+      sampler: null,
+      steps: null,
+      cfg: null,
+    });
+    expect(txt).toContain("used_loras: foo@0.50");
+    expect(txt).not.toContain("[object Object]");
+  });
+
   it("copyText 在没有 clipboard API 时仍返回 boolean", async () => {
     // happy-dom 没有真实 clipboard，这里只验证返回类型
     const r = await copyText("hello");

@@ -363,6 +363,18 @@ html[data-font="custom"] {
   background: var(--ink-3);
 }
 
+/* 弹层 root 自己那一圈浏览器默认焦点环：全站只在这一颗标记上关。
+   use:modalFocus 的 14 处面板（图片查看层 / 视频 / 文本阅读层 / 各类弹窗）打开时把焦点收进
+   面板 root 好锁 Tab，键盘路径（按 Space 放大缩略图）会让浏览器判定 :focus-visible 命中，
+   于是给整块面板补一圈 UA 默认环（outline-style: auto）——浅色身上是近黑色，环正好铺满
+   中间栏，被读成「图片多了一条黑边线」；鼠标双击时 :focus-visible 不命中，所以只有键盘那条路有。
+   面板不是控件，这一圈环只会被读成内容自带的边框。只管带标记的这颗 root：Tab 到面板里
+   真正的按钮、输入框、开关时，那圈可见焦点环（含下面 .settings-switch 那颗 accent 环）一律照旧。 */
+[data-modal-focus]:focus,
+[data-modal-focus]:focus-visible {
+  outline: none;
+}
+
 
 @keyframes livePulse {
   0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0.5); }

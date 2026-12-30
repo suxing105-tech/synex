@@ -6,6 +6,10 @@
  */
 export function modalFocus(node: HTMLElement) {
   const previous = document.activeElement as HTMLElement | null;
+  // 给这颗 root 打标记：app.css 靠它只关掉「面板自己」那一圈浏览器默认焦点环。
+  // 键盘打开弹层时 :focus-visible 命中，浏览器给整块面板画一圈 auto 环，浅色身是近黑色，
+  // 会被读成图片自带黑边线（2026-12-29 苏醒点名按 Space 放大缩略图的那圈黑线）。
+  node.dataset.modalFocus = "";
   node.focus();
   function keys(e: KeyboardEvent) {
     if (e.key !== 'Tab') return;

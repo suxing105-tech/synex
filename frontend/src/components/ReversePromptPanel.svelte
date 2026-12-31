@@ -317,13 +317,19 @@
   .language-label.language-active:enabled:hover,
   .language-label.language-active:enabled:focus-visible { background:var(--accent-strong); color:var(--accent-ink); }
   /* 反推方式那排胶囊：和上面两颗语种是同一套长相——未选中压一档控件底（--ink-3），
-     在用那一颗整颗品牌红。五颗（四颗内置 + 最后一颗三点）在右栏常态宽度下摆成一排；
-     拖到最窄放不下才换行，间距走档位，不新挑数。 */
+     在用那一颗整颗品牌红。五颗（四颗内置 + 最后那颗三点）摆成一排是苏醒明确要的（2026-12-31：
+     「不要变成2排」），所以这一排的横向账要算得出来，不能靠「看着够宽」：右栏最窄 320（App.svelte
+     的 DETAIL_MIN）减滚动条留位 8、正文左右各 12（class 侧 p-3）、分区左右各 2，剩 284；四颗内置各
+     4 字 × 11（--fs-2xs，CJK 全角＝1em）加左右各一档 --sp-1 加 1px 描边 = 54，四段 --sp-1 间距 = 16，
+     三点那颗 24，一共 256，富余 28。左右内边距取 --sp-1 而不是语种那档 --sp-2 就是这笔账买来的：
+     换成 --sp-2 要 288，比可用的多 4px，正是上一版掉成两排的原因。算术钉在
+     reverse-instructions.test.ts 那条「摆得下一排」的用例上——改字号、改内边距、改右栏最小宽都会
+     撞它。名字被人在管理弹窗里改长的内置（最长截到 8 字加省略号）确实摆不下，那种才换行。 */
   .instruction-pick { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-1); }
-  .instruction-pick button.mode-pill { display:inline-flex; align-items:center; gap:var(--sp-05); color:var(--text-2); background:var(--ink-3); border-color:transparent; }
-  /* 三点那颗收到最窄：左右各一档 --sp-1，加 14 的图标正好 24px 命中区（WCAG 2.5.8 的地板），
+  .instruction-pick button.mode-pill { display:inline-flex; align-items:center; gap:var(--sp-05); padding-inline:var(--sp-1); color:var(--text-2); background:var(--ink-3); border-color:transparent; }
+  /* 三点那颗：横向内边距跟着上面那档 --sp-1，加 14 的图标正好 24px 命中区（WCAG 2.5.8 的地板），
      flex:none 让它在窄面板里不被压扁——被压扁先掉的就是那颗点的命中区。 */
-  .instruction-pick button.mode-pill--more { flex:none; padding-inline:var(--sp-1); }
+  .instruction-pick button.mode-pill--more { flex:none; }
   .instruction-pick button.mode-pill:enabled:hover,
   .instruction-pick button.mode-pill:enabled:focus-visible { background:var(--ink-4); color:var(--text-1); }
   /* 选中态要在本文件里自己写一遍，不能只写 aria-pressed 属性、把上色交给全局那条

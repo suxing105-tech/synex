@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/svelte";
 import { get } from "svelte/store";
 import ReversePromptPanel from "../components/ReversePromptPanel.svelte";
 import ReverseInstructionModal from "../components/ReverseInstructionModal.svelte";
-import { reverseInstructionDefaultId, reverseInstructions } from "../lib/reverse-instructions";
+import { BUILTIN_ORDER, reverseInstructionDefaultId, reverseInstructions } from "../lib/reverse-instructions";
 import type { ReverseInstruction } from "../lib/reverse-instructions";
 import type { ReverseRecord } from "../lib/reverse-prompts";
 import { clearToasts, toasts } from "../lib/toast";
@@ -285,7 +285,55 @@ describe("反推面板上那一排指令胶囊", () => {
     expect(compiledCss).toContain("button.mode-pill--more");
     const rule = ((compiledCss.match(/mode-pill--more[^{]*\{([^}]*)\}/) ?? [])[1] ?? "").replace(/\s+/g, " ");
     expect(rule, "三点那颗没了自己的规则").toMatch(/flex:\s*none/);
-    expect(rule).toContain("var(--sp-1)");
+  });
+
+  /**
+   * 「五颗摆成一排」的算术闸（2026-12-31 苏醒第二次反馈「为什么还是在2排」之后补的）。
+   * 上一版不是 CSS 写错，是没人把这笔加法算过：需要的宽度比可用的多 4px，肉眼看截图看不出来，
+   * 人就只看到「又换行了」。所以这里把两边各自算出来再比——需要那侧逐项从真源取（字号、内边距、
+   * 描边、图标尺寸、间距），可用那侧从右栏最小宽一层层扣。谁动了其中之一都会撞这条，撞了要回来
+   * 重算，不许把它删了了事。
+   */
+  it("五颗（四颗内置 + 三点）在右栏最窄处摆得下一排，不靠换行", () => {
+    const appCss = readFileSync("src/app.css", "utf8");
+    // token 用找标记再 parseFloat，不拼正则：拼正则要在字符串里再套一层转义，最容易写歪
+    const token = (name: string) => {
+      const marker = "--" + name + ":";
+      const at = appCss.indexOf(marker);
+      if (at < 0) throw new Error("app.css 里读不到 --" + name);
+      const value = Number.parseFloat(appCss.slice(at + marker.length).replace(/^ +/, ""));
+      if (!Number.isFinite(value)) throw new Error("--" + name + " 不是像素值");
+      return value;
+    };
+    const glyph = token("fs-2xs"); // 胶囊名字的字号：CJK 全角字宽 = 1em
+    const pad = token("sp-1");    // 胶囊左右内边距（比语种那档 --sp-2 收一档，见组件里那笔账）
+    const gap = token("sp-1");    // 胶囊之间的间距
+    const border = 1;             // 面板里的 button 都带 1px 描边，描边透明的也算宽度
+    const icon = Number((panelSource.match(/name="more-vertical" size=\{(\d+)\}/) ?? [])[1]);
+    expect(Number.isFinite(icon), "没读到三点那颗的图标尺寸").toBe(true);
+    // 先确认这笔账算的东西真在 CSS 里：横向内边距没写进胶囊自己的规则，下面的数字就是自欺欺人
+    const baseRule = (compiledCss.match(/button\.mode-pill(?!--)[^{]*\{[^}]*\}/g) ?? [])
+      .find((one) => one.includes("inline-flex")) ?? "";
+    expect(baseRule, "胶囊没了自己的横向内边距").toContain("padding-inline:var(--sp-1)");
+    // 名字用本文件钉住的四套出厂名（上面有条用例保证胶囊显示的就是这四个）
+    const names = BUILTIN_ORDER.map((key) => BUILTIN_SPECS[key].name);
+    const needed = names.reduce((sum, name) => sum + name.length * glyph + pad * 2 + border * 2, 0)
+      + gap * names.length + icon + pad * 2 + border * 2;
+    // 可用宽度 = 右栏最小宽 − 滚动条留位 − 正文左右内边距 − 分区左右内边距。
+    // 后两个数写在 DetailPanel 里，先把它们钉住再参与减法，改了那边这条立刻红。
+    const detail = readFileSync("src/components/DetailPanel.svelte", "utf8");
+    expect(detail, "正文内边距不再是 p-3，重算这一排的可用宽度").toContain("overflow-y-auto p-3");
+    expect(detail, "正文不再给滚动条留位，重算这一排的可用宽度").toContain("scrollbar-gutter:stable");
+    expect(detail, "分区横向内边距变了，重算这一排的可用宽度").toContain("padding:var(--sp-3) var(--sp-05);");
+    const detailMin = Number((readFileSync("src/App.svelte", "utf8").match(/const DETAIL_MIN = (\d+)/) ?? [])[1]);
+    expect(Number.isFinite(detailMin), "没读到右栏最小宽").toBe(true);
+    const scrollbar = Number((appCss.match(/::-webkit-scrollbar\s*\{\s*width:\s*(\d+)px/) ?? [])[1]);
+    expect(Number.isFinite(scrollbar), "没读到滚动条宽度").toBe(true);
+    const available = detailMin - scrollbar - 12 * 2 - token("sp-05") * 2;
+    // 再要一档 --sp-2 的富余：150% 缩放下每条边界都会凑整，贴着算会来回假红假绿
+    expect(needed, `五颗要 ${needed}px，右栏最窄处只有 ${available}px，会掉成两排`).toBeLessThanOrEqual(
+      available - token("sp-2"),
+    );
   });
 
   it("自己建的那条在「更多」里，正在用的那一条在菜单里是亮的", async () => {

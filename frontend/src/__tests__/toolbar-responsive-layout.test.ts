@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/svelte";
 import { get } from "svelte/store";
 import Feed from "../components/Feed.svelte";
-import { feedItems, feedLoading, scope, targetColumns } from "../lib/stores";
+import { feedItems, feedLoading, folderId, scope, targetColumns } from "../lib/stores";
 
 /**
  * 「打开右侧详情栏就把工具栏裁掉」的回归测试。
@@ -24,10 +24,11 @@ vi.mock("../lib/api", () => ({
 }));
 
 // vitest 里 import.meta.url 是 http，只能按 cwd（frontend/）拼源码路径
-const read = (name: string) => readFileSync(resolve(process.cwd(), "src/components", name), "utf8");
-const FEED_SOURCE = read("Feed.svelte");
-const CHIPS_SOURCE = read("TypeChips.svelte");
-const SEARCH_SOURCE = read("GallerySearch.svelte");
+const read = (name: string) => readFileSync(resolve(process.cwd(), "src", name), "utf8");
+const FEED_SOURCE = read("components/Feed.svelte");
+const CHIPS_SOURCE = read("components/TypeChips.svelte");
+const SEARCH_SOURCE = read("components/GallerySearch.svelte");
+const STORES_SOURCE = read("lib/stores.ts");
 
 const items = [1, 2].map((id) => ({
   id, item_type: "media", kind: "image", filename: `${id}.jpg`, path: `D:/${id}.jpg`,
@@ -107,7 +108,60 @@ describe("工具栏布局契约：宽列居中、窄列不裁切", () => {
 
   it("窄容器（详情栏打开、窗口变小）回退成可换行 flex，整组换行不裁切", () => {
     expect(FEED_SOURCE).toMatch(/@container \(max-width: 1280px\) \{\s*\.gallery-toolbar \{ display: flex; flex-wrap: wrap; \}/);
-    expect(FEED_SOURCE).toMatch(/:global\(\.gallery-toolbar \.gallery-search\) \{ flex: 0 1 268px; \}/);
+    expect(FEED_SOURCE).toMatch(/:global\(\.gallery-toolbar \.gallery-search\) \{ flex: 0 1 200px; \}/);
+  });
+
+  it("窄列把计数副标题让给 chips，标题不再 grow 抢位（单行门槛从 ≈860 降到 ≈684）", () => {
+    // 让位规则写在 1280 那一档里，宽列（网格档）不受影响：那两侧轨道有富余，副标题留着更好读。
+    expect(FEED_SOURCE).toMatch(/\.has-chips \.toolbar-counts \{ display: none; \}/);
+    expect(FEED_SOURCE).toMatch(/\.toolbar-info \{ flex: 0 1 110px; min-width: 0; \}/);
+    expect(FEED_SOURCE).toMatch(/\.toolbar-info > div \{ min-width: 0; \}/);
+    expect(FEED_SOURCE).toMatch(/\.toolbar-info h1 \{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; \}/);
+    // 旧的 grow 抢位口径不许复活：它把搜索框顶到行尾、把控件挤下第二行
+    expect(FEED_SOURCE).not.toMatch(/\.toolbar-info \{ flex: 1 1 150px; \}/);
+  });
+
+  it("单行门槛对得上账：出厂 1280 窗口的中间列 694 排得下", () => {
+    // 三颗实测值：左栏 260 + 分隔条 6 + 右栏默认最小 320 = 586（App.svelte / DETAIL_MIN）
+    const centerAtFactoryWindow = 1280 - (260 + 6 + 320);
+    expect(centerAtFactoryWindow).toBe(694);
+    // 控件组 ≈350 是截图量的：chips 230 + gap 8 + 滑块 80 + gap 8 + 右栏钮 24
+    const oneRow = 110 + 12 + 200 + 12 + 350;
+    expect(oneRow).toBeLessThanOrEqual(centerAtFactoryWindow);
+    // 改之前：150 + 12 + 268 + 12 + 350 = 801 > 694，出厂窗口必折两行（0.2.68 的截图就是它）
+    expect(150 + 12 + 268 + 12 + 350).toBeGreaterThan(centerAtFactoryWindow);
+  });
+
+  it("chips 的出现条件只有一份：Feed 与 TypeChips 读同一颗 derived", () => {
+    expect(CHIPS_SOURCE).toContain("{#if $typeChipsVisible}");
+    expect(CHIPS_SOURCE).not.toContain('$scope === "all" || $folderId !== null');
+    expect(STORES_SOURCE).toContain("export const typeChipsVisible = derived(");
+    expect(FEED_SOURCE).toContain("class:has-chips={$typeChipsVisible}");
+  });
+
+  it("计数单独一层：让位不能把选区的「清空」一起藏掉，chips 不在时也不让位", () => {
+    const { container } = render(Feed, { selectedId: null, lightboxOpen: false, lightboxIndex: 0 });
+    const toolbar = container.querySelector(".gallery-toolbar")!;
+    expect(container.querySelector(".toolbar-counts")).not.toBeNull();
+    // 统一流：chips 在 → 副标题可以让位
+    expect(toolbar.classList.contains("has-chips")).toBe(true);
+    cleanup();
+
+    // 单一口径又没选文件夹：chips 不在，这一屏唯一的计数就是副标题，不许让位
+    scope.set("video");
+    const single = render(Feed, { selectedId: null, lightboxOpen: false, lightboxIndex: 0 });
+    expect(single.container.querySelector(".type-chips")).toBeNull();
+    expect(single.container.querySelector(".gallery-toolbar")!.classList.contains("has-chips")).toBe(false);
+    expect(single.container.querySelector(".toolbar-counts")).not.toBeNull();
+    cleanup();
+
+    // 选了文件夹：chips 回来，让位条件跟着回来
+    scope.set("video");
+    folderId.set(7);
+    const foldered = render(Feed, { selectedId: null, lightboxOpen: false, lightboxIndex: 0 });
+    expect(foldered.container.querySelector(".type-chips")).not.toBeNull();
+    expect(foldered.container.querySelector(".gallery-toolbar")!.classList.contains("has-chips")).toBe(true);
+    folderId.set(null);
   });
 
   it("控件组整组贴右（宽列靠 justify-content，窄列再加 margin-left:auto，chips 始终挨着滑块）", () => {

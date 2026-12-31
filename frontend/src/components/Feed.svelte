@@ -27,7 +27,7 @@
     applySelection, clearSelection, removeIdsFromSelection,
     comfyuiStatus, scope, kindFilter, mediaItems, playAudio, playingAudio, stopAudio, audioProgress,
     selectedText, selectTextItem, openTextReader, associateTextPaths, query, selectKind,
-    appBooting,
+    appBooting, typeChipsVisible,
   } from "../lib/stores";
   
   import { imagesApi, comfyuiApi, videosApi, audioApi } from "../lib/api";
@@ -1287,13 +1287,16 @@ import { hoverPlay } from "../lib/hover-play";
 <!-- display:contents：壳子不参与布局，工具栏仍然是这一列的 flex item。 -->
 <div class="toolbar-slot" style="display:contents">
   {#if !immersive}
-<div class="gallery-toolbar px-4 py-3 items-center border-b border-border bg-surface shrink-0">
+<div
+  class="gallery-toolbar px-4 py-3 items-center border-b border-border bg-surface shrink-0"
+  class:has-chips={$typeChipsVisible}
+>
   <div class="toolbar-info flex items-center gap-3 min-w-0">
   <div>
     <!-- 全站原来一个标题都没有：读屏按 H 找内容是空的。当前口径名就是这一页的标题。 -->
     <h1 class="text-md font-medium">{$activeFolderName}</h1>
     <div class="text-xs text-muted mt-0">
-      {totalLabel}
+      <span class="toolbar-counts">{totalLabel}</span>
       {#if selectedCount > 0}
         <span class="ml-2 inline-flex items-center gap-1 text-accent-read">
           <span>{selectedLabel}</span>
@@ -1909,7 +1912,7 @@ import { hoverPlay } from "../lib/hover-play";
   }
   .feed-more { text-align: center; padding: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
   .feed-more-hint { color: var(--text-3); }
-  /* 工具栏两段式布局。
+  /* 工具栏两段式布局（单行门槛 2026-12-30 从 ≈860 压到 ≈684，见下面 1280 那一档）。
      宽列（≥1280px）：三段网格，左右两条轨道都是 minmax(0,1fr) —— 两侧严格等宽，
      中列才是几何居中，搜索框不再因为「左边标题短、右边控件长」被拽偏。
      侧轨 min 必须留 0：0.2.22 的裁切事故就是网格侧列设了 min 下限，撑破容器把控件整段切掉。
@@ -1925,9 +1928,24 @@ import { hoverPlay } from "../lib/hover-play";
      再窄就退回可换行 flex（0.2.22 的行为），不为了居中把滑块挤到第二行。 */
   @container (max-width: 1280px) {
     .gallery-toolbar { display: flex; flex-wrap: wrap; }
-    .toolbar-info { flex: 1 1 150px; }
+    /* 窄列三件让位事（2026-12-30 苏醒「按建议做」），一条一条算过账：
+       ① 计数副标题让给 chips：那串「272 张图片 · 131 个视频」与 chips 上的数是同一批，
+          窄列里摆两份就是把整组控件挤到第二行的主因。只在 chips 真在屏上时让位
+          （单一口径又没选文件夹时 chips 不在，副标题是这屏唯一的计数，必须留着）；
+          选区那颗「已选 N · 清空」在另一个 span 里，不跟着让位。
+       ② 标题块不再 flex-grow 去抢剩余空间：定宽 110 + 超出省略号。它 grow 的时候
+          把搜索框顶到行尾，看着像搜索框靠右是设计，其实是在挤控件的位置。
+       ③ 搜索框基准 268 → 200（组件里的 max-w 268 不动，宽列那档不受影响；
+          placeholder 会被裁几个字，但输入框的无障碍名是 aria-label，不靠这句提示）。
+       账：110 + 12 + 200 + 12 + 控件组约 350 ≈ 684 → 出厂 1280 窗口（中间列 694）排得下；
+       改之前是 150 + 12 + 268 + 12 + 350 ≈ 801，出厂窗口必折两行。
+       计数涨到五位数时 chips 变宽，还是会让给第二行 —— 那是设计里的退路，不裁切。 */
+    .toolbar-info { flex: 0 1 110px; min-width: 0; }
+    .toolbar-info > div { min-width: 0; }
+    .toolbar-info h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .has-chips .toolbar-counts { display: none; }
     /* GallerySearch 是另一个组件，样式拿不到作用域类，只能用 :global 命中 */
-    :global(.gallery-toolbar .gallery-search) { flex: 0 1 268px; }
+    :global(.gallery-toolbar .gallery-search) { flex: 0 1 200px; }
     /* 整组贴右：不占剩余空间，靠 margin-left:auto 顶到滑块那一侧，chips 与滑块之间只留一个 gap */
     .toolbar-actions { flex: 0 1 auto; margin-left: auto; justify-content: flex-end; min-width: 0; column-gap: var(--sp-2); row-gap: var(--sp-2); }
   }

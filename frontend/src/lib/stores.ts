@@ -110,6 +110,18 @@ export const activeKind = derived([scope, kindFilter], ([$scope, $kind]) =>
 );
 
 /**
+ * 类型 chips 在这一屏会不会出现 —— 渲染条件的真源。
+ *
+ * TypeChips 和 Feed 都要读它：窄窗口下顶栏要把计数让给 chips（见 Feed 的 1280 那一档），
+ * 而副标题那串数与 chips 上的数是同一批。两边各写一遍条件迟早分叉：副标题先没了、
+ * chips 又不在，这一屏就一个计数都看不到了。
+ */
+export const typeChipsVisible = derived(
+  [scope, folderId],
+  ([$scope, $folderId]) => $scope === "all" || $folderId !== null,
+);
+
+/**
  * 单选：再点已选中的那一类不取消 —— 过滤条件为空没有意义。
  *
  * chips 是统一流的类型轴，所以点它一定把口径落回统一流：还停在单一口径时

@@ -9,9 +9,10 @@
    * 只有「没选文件夹的纯全库口径」才继续让位给侧栏那五行。
    * 高亮读 activeKind（不是 kindFilter）：混合态下网格由口径决定，菜单得跟着网格走。
    * 再点已选中的那一类不取消：空过滤没有意义。
+   * 出现条件写在 stores 的 typeChipsVisible，不写在这里 —— Feed 窄窗口让位也要读同一份。
    */
   import Icon from "./Icon.svelte";
-  import { activeKind, feedCounts, folderId, scope, selectKind } from "../lib/stores";
+  import { activeKind, feedCounts, selectKind, typeChipsVisible } from "../lib/stores";
   import type { ItemKind } from "../lib/types";
 
   type Choice = ItemKind | "all";
@@ -34,7 +35,7 @@
   }
 </script>
 
-{#if $scope === "all" || $folderId !== null}
+{#if $typeChipsVisible}
   <nav class="type-chips" aria-label="素材类型过滤">
     {#each chips as chip (chip.kind)}
       {@const on = $activeKind === chip.kind}

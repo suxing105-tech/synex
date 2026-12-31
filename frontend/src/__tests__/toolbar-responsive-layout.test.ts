@@ -115,16 +115,23 @@ describe("工具栏布局契约：宽列居中、窄列不裁切", () => {
     );
   });
 
-  it("窄列把计数副标题让给 chips，标题不再 grow 抢位（单行门槛从可用 ≈818 降到 ≈606）", () => {
+  it("窄列把计数副标题让给 chips，标题不再 grow 抢位（单行门槛从可用 ≈818 降到 ≈646）", () => {
     // 让位规则写在 1280 那一档里，宽列（网格档）不受影响：那两侧轨道有富余，副标题留着更好读。
     expect(FEED_SOURCE).toMatch(/\.has-chips \.toolbar-counts \{ display: none; \}/);
-    expect(FEED_SOURCE).toMatch(/\.toolbar-info \{ flex: 0 1 110px; min-width: 0; \}/);
+    expect(FEED_SOURCE).toMatch(/\.toolbar-info \{ flex: 0 1 auto; max-width: 150px; min-width: 0; \}/);
     expect(FEED_SOURCE).toMatch(/\.toolbar-info > div \{ min-width: 0; \}/);
     expect(FEED_SOURCE).toMatch(/\.toolbar-info h1 \{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; \}/);
     // 旧的 grow 抢位口径不许复活：它把搜索框顶到行尾、把控件挤下第二行
     expect(FEED_SOURCE).not.toMatch(/\.toolbar-info \{ flex: 1 1 150px; \}/);
     // v1 写死的 200 也不许复活：真机 1280 窗口下 710 > 662，出厂照样折两行
     expect(FEED_SOURCE).not.toMatch(/\.gallery-search\) \{ flex: 0 1 200px; \}/);
+  });
+
+  it("标题块按需占位并封顶 150：定宽会把选区那行压成两行，grow 会抢搜索框", () => {
+    // 110 定宽是 v4 真机截图暴露的另一半：「已选 7 张图片 · 清空」要 130，被压成两行
+    expect(FEED_SOURCE).not.toMatch(/\.toolbar-info \{ flex: 0 1 110px/);
+    // 回到 grow（0.2.68 之前）也不行：它把搜索框顶到行尾、把控件挤下第二行
+    expect(FEED_SOURCE).not.toMatch(/\.toolbar-info \{ flex: 1 /);
   });
 
   it("单行门槛按实测值算账：出厂 1280 窗口的中间列排得下", () => {
@@ -136,19 +143,22 @@ describe("工具栏布局契约：宽列居中、窄列不裁切", () => {
     expect(usable).toBe(662);
     // 控件组 376 是 1280 截图量的（chips 左沿 561 → 右栏钮右沿 937）。v1 估成 350
     const actions = 376;
-    // 现在按搜索框的弹性下限进账：606 ≤ 662，多出的 56 全长在搜索框上 → 实排 152
-    const floor = 110 + 12 + 96 + 12 + actions;
-    expect(floor).toBe(606);
-    expect(floor).toBeLessThanOrEqual(usable);
-    expect(usable - floor + 96).toBe(152);
-    // v1（搜索框写死 200）：710 > 662 → 出厂窗口必折，v3 预览包验收失败就是这一条
+    // 最坏进账：标题块顶到上限 150 + 搜索框缩到弹性下限 96 → 646 ≤ 662，仍是一行
+    const worst = 150 + 12 + 96 + 12 + actions;
+    expect(worst).toBe(646);
+    expect(worst).toBeLessThanOrEqual(usable);
+    // 常态：副标题让给 chips，标题块只剩标题 64 → 富余全给搜索框
+    expect(usable - (64 + 12 + 12 + actions)).toBe(198);
+    // 有选区：「已选 N 张图片 · 清空」≈130，一行排完，搜索框 132
+    expect(usable - (130 + 12 + 12 + actions)).toBe(132);
+    // v1（标题定宽 110 + 搜索框写死 200）：710 > 662 → 出厂窗口必折，v3 预览包验收失败就是它
     expect(110 + 12 + 200 + 12 + actions).toBe(710);
     expect(110 + 12 + 200 + 12 + actions).toBeGreaterThan(usable);
     // 再往前（标题 grow 150 + 搜索框 268）：818 > 662，0.2.68 的截图就是它
     expect(150 + 12 + 268 + 12 + actions).toBe(818);
     expect(150 + 12 + 268 + 12 + actions).toBeGreaterThan(usable);
-    // 搜索框长满 268 需要中间列 ≥ 810：出厂窗口排不到，所以进账只能用它下限
-    expect(110 + 12 + 268 + 12 + actions + 32).toBe(810);
+    // 搜索框长满 268 需要中间列 ≥ 764：出厂窗口排不到，所以进账只能用它下限
+    expect(64 + 12 + 268 + 12 + actions + 32).toBe(764);
   });
 
   it("chips 的出现条件只有一份：Feed 与 TypeChips 读同一颗 derived", () => {

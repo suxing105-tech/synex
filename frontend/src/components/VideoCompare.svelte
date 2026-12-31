@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { backendUrl } from "../lib/backend-url";
   import { compareMode, registerCompareToggle } from "../lib/compare-mode";
+  import { containFrame, splitWithinFrame } from "../lib/letterbox";
   import type { ImageSummary } from "../lib/types";
 
   interface Props {
@@ -34,9 +35,33 @@
   let synced = $state(true);
   let menu = $state<{ x: number; y: number } | null>(null);
 
+  // 信合与画面各量各的：两层都是 object-fit:contain，信合比画面宽或高就留黑边，
+  // 分割线和说明牌只许画在画面那一圈里（算法在 lib/letterbox.ts，与图片对比共用一份）。
+  let stageSize = $state({ w: 0, h: 0 });
+  let mediaSize = $state({ w: 0, h: 0 });
+  const frame = $derived(containFrame(stageSize, mediaSize));
+
+  function sync() {
+    const rect = stage?.getBoundingClientRect();
+    if (rect?.width) stageSize = { w: rect.width, h: rect.height };
+    // 底板是 B，框就按 B 的画幅算；元数据没来时按「框＝信合」画，不挡着先看画面。
+    if (bEl?.videoWidth) mediaSize = { w: bEl.videoWidth, h: bEl.videoHeight };
+  }
+
+  // 对比开着的时候窗口被拉大拉小都得重算，所以信合尺寸靠 ResizeObserver 跟着量。
+  // 单测环境（happy-dom）没有 RO、也没有排版，量到 0 就是旧画法，不影响别的断言。
+  $effect(() => {
+    if (!stage) return;
+    sync();
+    if (typeof ResizeObserver !== "function") return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  });
+
   function update(e: PointerEvent) {
     const rect = stage!.getBoundingClientRect();
-    if (rect.width) split = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    if (rect.width) split = splitWithinFrame(frame, e.clientX - rect.left);
   }
 
   function clampTime(t: number): number {
@@ -167,23 +192,29 @@
         playsinline
         muted
         class="base-video"
+        onloadedmetadata={sync}
         ontimeupdate={onTimeA}
       ></video>
-      <div class="compare-overlay" style:clip-path={`inset(0 0 0 ${split}%)`}>
-        <video
-          bind:this={aEl}
-          src={backendUrl(a.play_url!)}
-          autoplay
-          playsinline
-          class="base-video"
-          ontimeupdate={onTimeA}
-          onplay={onPlayState}
-          onpause={onPlayState}
-        ></video>
+      <!-- 画面实际落位那一圈：分割线、A/B 说明牌都挂在它身上，线到画面上下沿就停，
+           不再往信合的黑边里各拖一截。拖拽仍旧由整块透明的 .compare-control 接。 -->
+      <div class="compare-frame" style:left={`${frame.left}px`} style:top={`${frame.top}px`}
+        style:width={`${frame.width}px`} style:height={`${frame.height}px`}>
+        <div class="compare-overlay" style:clip-path={`inset(0 0 0 ${split}%)`}>
+          <video
+            bind:this={aEl}
+            src={backendUrl(a.play_url!)}
+            autoplay
+            playsinline
+            class="base-video"
+            ontimeupdate={onTimeA}
+            onplay={onPlayState}
+            onpause={onPlayState}
+          ></video>
+        </div>
+        <span class="label left">A · {a.filename}</span>
+        <span class="label right">B · {b.filename}</span>
+        <div class="divider" style:left={`${split}%`}><span>‹ ›</span></div>
       </div>
-      <span class="label left">A · {a.filename}</span>
-      <span class="label right">B · {b.filename}</span>
-      <div class="divider" style:left={`${split}%`}><span>‹ ›</span></div>
       <input
         class="compare-control"
         type="range"
@@ -247,6 +278,7 @@
   .video-compare { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; gap: var(--sp-2); }
   .compare-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; border-radius: var(--r-2); }
   .base-video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .compare-frame { position: absolute; pointer-events: none; }
   .compare-overlay { position: absolute; inset: 0; background: #000; }
   .label { position: absolute; top: 10px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-1); background: var(--shade-2); color: #eee; font-size: var(--fs-2xs); z-index: 3; }
   .left { left: 10px; } .right { right: 10px; }

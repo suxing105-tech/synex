@@ -1912,7 +1912,7 @@ import { hoverPlay } from "../lib/hover-play";
   }
   .feed-more { text-align: center; padding: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
   .feed-more-hint { color: var(--text-3); }
-  /* 工具栏两段式布局（单行门槛 2026-12-30 从 ≈860 压到 ≈684，见下面 1280 那一档）。
+  /* 工具栏两段式布局（单行门槛 2026-12-30 从可用 ≈818 压到 ≈606，见下面 1280 那一档）。
      宽列（≥1280px）：三段网格，左右两条轨道都是 minmax(0,1fr) —— 两侧严格等宽，
      中列才是几何居中，搜索框不再因为「左边标题短、右边控件长」被拽偏。
      侧轨 min 必须留 0：0.2.22 的裁切事故就是网格侧列设了 min 下限，撑破容器把控件整段切掉。
@@ -1928,26 +1928,36 @@ import { hoverPlay } from "../lib/hover-play";
      再窄就退回可换行 flex（0.2.22 的行为），不为了居中把滑块挤到第二行。 */
   @container (max-width: 1280px) {
     .gallery-toolbar { display: flex; flex-wrap: wrap; }
-    /* 窄列三件让位事（2026-12-30 苏醒「按建议做」），一条一条算过账：
+    /* 窄列三件让位事（2026-12-30 苏醒「按建议做」；v2 拿截图实测值把账重算了一遍）：
        ① 计数副标题让给 chips：那串「272 张图片 · 131 个视频」与 chips 上的数是同一批，
           窄列里摆两份就是把整组控件挤到第二行的主因。只在 chips 真在屏上时让位
           （单一口径又没选文件夹时 chips 不在，副标题是这屏唯一的计数，必须留着）；
           选区那颗「已选 N · 清空」在另一个 span 里，不跟着让位。
        ② 标题块不再 flex-grow 去抢剩余空间：定宽 110 + 超出省略号。它 grow 的时候
           把搜索框顶到行尾，看着像搜索框靠右是设计，其实是在挤控件的位置。
-       ③ 搜索框基准 268 → 200（组件里的 max-w 268 不动，宽列那档不受影响；
-          placeholder 会被裁几个字，但输入框的无障碍名是 aria-label，不靠这句提示）。
-       账：110 + 12 + 200 + 12 + 控件组约 350 ≈ 684 → 出厂 1280 窗口（中间列 694）排得下；
-       改之前是 150 + 12 + 268 + 12 + 350 ≈ 801，出厂窗口必折两行。
-       计数涨到五位数时 chips 变宽，还是会让给第二行 —— 那是设计里的退路，不裁切。 */
+       ③ 搜索框是这一档里唯一的弹性元素：基准 96 是它能缩到的下限，最长仍由组件自己的
+          max-w 268 封顶，中间列多出来的富余全部长在它身上。v1 这里写死 200 并据它算出
+          「684 排得下」，真机 1280 窗口照样折两行 —— 控件组实测 376（估成了 350），
+          px-4 的左右 32 也没进账。改成弹性后不用猜常数：有多少空间长多少，
+          长到 96 还不够才让控件组整段换行。placeholder 会被裁几个字，但输入框的
+          无障碍名是 aria-label，不靠这句提示。
+       账（出厂 1280 窗口 + 详情栏打开，全是 CSS px，按 DPI 1.5 截图量的）：
+         可用 = 中间列 694 − px-4 左右各 16 = 662
+         需要 = 110（标题）+ 12 + 96（搜索框下限）+ 12 + 376（控件组）= 606 ≤ 662 ✓
+         多出的 56 全给搜索框 → 实排 152；它要长满 268 得可用 ≥ 778（中间列 ≥ 810）
+       退路：控件组涨到 ≈420 以上（五位数计数、文本口径那两个按钮）或中间列窄到
+       放不下 606，整段换到第二行，不裁切。650 那一档标题整块隐掉，门槛再降一档。 */
     .toolbar-info { flex: 0 1 110px; min-width: 0; }
     .toolbar-info > div { min-width: 0; }
     .toolbar-info h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .has-chips .toolbar-counts { display: none; }
-    /* GallerySearch 是另一个组件，样式拿不到作用域类，只能用 :global 命中 */
-    :global(.gallery-toolbar .gallery-search) { flex: 0 1 200px; }
-    /* 整组贴右：不占剩余空间，靠 margin-left:auto 顶到滑块那一侧，chips 与滑块之间只留一个 gap */
-    .toolbar-actions { flex: 0 1 auto; margin-left: auto; justify-content: flex-end; min-width: 0; column-gap: var(--sp-2); row-gap: var(--sp-2); }
+    /* GallerySearch 是另一个组件，样式拿不到作用域类，只能用 :global 命中。
+       margin-inline:0 关掉组件自带的 mx-auto：搜索框长到 max-w 268 封顶以后，
+       剩下的富余会被左右自动外边距分走，不会继续加宽框 —— 宽度只留 flex 一个口径。 */
+    :global(.gallery-toolbar .gallery-search) { flex: 1 1 96px; max-width: 268px; min-width: 0; margin-inline: 0; }
+    /* 控件组不参与压缩：压它只会把 chips 内部挤成两行，看着还是「折了」。
+       放不下交给 flex-wrap 把整组挪到第二行，margin-left:auto 保证它在哪一行都贴右。 */
+    .toolbar-actions { flex: 0 0 auto; margin-left: auto; justify-content: flex-end; min-width: 0; column-gap: var(--sp-2); row-gap: var(--sp-2); }
   }
   @container (max-width: 650px) {
     .gallery-toolbar { padding-inline: var(--sp-3); }

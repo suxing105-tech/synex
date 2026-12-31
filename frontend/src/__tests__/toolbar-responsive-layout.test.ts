@@ -108,10 +108,14 @@ describe("工具栏布局契约：宽列居中、窄列不裁切", () => {
 
   it("窄容器（详情栏打开、窗口变小）回退成可换行 flex，整组换行不裁切", () => {
     expect(FEED_SOURCE).toMatch(/@container \(max-width: 1280px\) \{\s*\.gallery-toolbar \{ display: flex; flex-wrap: wrap; \}/);
-    expect(FEED_SOURCE).toMatch(/:global\(\.gallery-toolbar \.gallery-search\) \{ flex: 0 1 200px; \}/);
+    // 搜索框是窄列里唯一的弹性元素：96 是能缩到的下限，268 是上限（组件自己 max-w 那颗）。
+    // 写死宽度（v1 的 200）不算出真实门槛，只会让下一次改动继续靠估。
+    expect(FEED_SOURCE).toMatch(
+      /:global\(\.gallery-toolbar \.gallery-search\) \{ flex: 1 1 96px; max-width: 268px; min-width: 0; margin-inline: 0; \}/,
+    );
   });
 
-  it("窄列把计数副标题让给 chips，标题不再 grow 抢位（单行门槛从 ≈860 降到 ≈684）", () => {
+  it("窄列把计数副标题让给 chips，标题不再 grow 抢位（单行门槛从可用 ≈818 降到 ≈606）", () => {
     // 让位规则写在 1280 那一档里，宽列（网格档）不受影响：那两侧轨道有富余，副标题留着更好读。
     expect(FEED_SOURCE).toMatch(/\.has-chips \.toolbar-counts \{ display: none; \}/);
     expect(FEED_SOURCE).toMatch(/\.toolbar-info \{ flex: 0 1 110px; min-width: 0; \}/);
@@ -119,17 +123,32 @@ describe("工具栏布局契约：宽列居中、窄列不裁切", () => {
     expect(FEED_SOURCE).toMatch(/\.toolbar-info h1 \{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; \}/);
     // 旧的 grow 抢位口径不许复活：它把搜索框顶到行尾、把控件挤下第二行
     expect(FEED_SOURCE).not.toMatch(/\.toolbar-info \{ flex: 1 1 150px; \}/);
+    // v1 写死的 200 也不许复活：真机 1280 窗口下 710 > 662，出厂照样折两行
+    expect(FEED_SOURCE).not.toMatch(/\.gallery-search\) \{ flex: 0 1 200px; \}/);
   });
 
-  it("单行门槛对得上账：出厂 1280 窗口的中间列 694 排得下", () => {
-    // 三颗实测值：左栏 260 + 分隔条 6 + 右栏默认最小 320 = 586（App.svelte / DETAIL_MIN）
+  it("单行门槛按实测值算账：出厂 1280 窗口的中间列排得下", () => {
+    // 左栏 260 + 分隔条 6 + 右栏默认最小 320（DETAIL_MIN）→ 中间列
     const centerAtFactoryWindow = 1280 - (260 + 6 + 320);
     expect(centerAtFactoryWindow).toBe(694);
-    // 控件组 ≈350 是截图量的：chips 230 + gap 8 + 滑块 80 + gap 8 + 右栏钮 24
-    const oneRow = 110 + 12 + 200 + 12 + 350;
-    expect(oneRow).toBeLessThanOrEqual(centerAtFactoryWindow);
-    // 改之前：150 + 12 + 268 + 12 + 350 = 801 > 694，出厂窗口必折两行（0.2.68 的截图就是它）
-    expect(150 + 12 + 268 + 12 + 350).toBeGreaterThan(centerAtFactoryWindow);
+    // 顶栏 px-4：左右各 16。v1 漏的就是这 32
+    const usable = centerAtFactoryWindow - 16 * 2;
+    expect(usable).toBe(662);
+    // 控件组 376 是 1280 截图量的（chips 左沿 561 → 右栏钮右沿 937）。v1 估成 350
+    const actions = 376;
+    // 现在按搜索框的弹性下限进账：606 ≤ 662，多出的 56 全长在搜索框上 → 实排 152
+    const floor = 110 + 12 + 96 + 12 + actions;
+    expect(floor).toBe(606);
+    expect(floor).toBeLessThanOrEqual(usable);
+    expect(usable - floor + 96).toBe(152);
+    // v1（搜索框写死 200）：710 > 662 → 出厂窗口必折，v3 预览包验收失败就是这一条
+    expect(110 + 12 + 200 + 12 + actions).toBe(710);
+    expect(110 + 12 + 200 + 12 + actions).toBeGreaterThan(usable);
+    // 再往前（标题 grow 150 + 搜索框 268）：818 > 662，0.2.68 的截图就是它
+    expect(150 + 12 + 268 + 12 + actions).toBe(818);
+    expect(150 + 12 + 268 + 12 + actions).toBeGreaterThan(usable);
+    // 搜索框长满 268 需要中间列 ≥ 810：出厂窗口排不到，所以进账只能用它下限
+    expect(110 + 12 + 268 + 12 + actions + 32).toBe(810);
   });
 
   it("chips 的出现条件只有一份：Feed 与 TypeChips 读同一颗 derived", () => {
@@ -164,9 +183,11 @@ describe("工具栏布局契约：宽列居中、窄列不裁切", () => {
     folderId.set(null);
   });
 
-  it("控件组整组贴右（宽列靠 justify-content，窄列再加 margin-left:auto，chips 始终挨着滑块）", () => {
+  it("控件组整组贴右且不参与压缩（宽列靠 justify-content，窄列 margin-left:auto 兜住换行）", () => {
     expect(FEED_SOURCE).toMatch(/\.toolbar-actions \{ min-width: 0; justify-content: flex-end/);
-    expect(FEED_SOURCE).toMatch(/\.toolbar-actions \{ flex: 0 1 auto; margin-left: auto; justify-content: flex-end/);
+    expect(FEED_SOURCE).toMatch(/\.toolbar-actions \{ flex: 0 0 auto; margin-left: auto; justify-content: flex-end/);
+    // 「可压缩」那版会把 chips 内部挤成两行，看着还是折了两行；放不下应该是整组换行
+    expect(FEED_SOURCE).not.toMatch(/\.toolbar-actions \{ flex: 0 1 auto; margin-left: auto/);
   });
 
   it("滑块不参与压缩，也不再自己 margin-left:auto 撑出空档", () => {
@@ -182,5 +203,15 @@ describe("工具栏布局契约：宽列居中、窄列不裁切", () => {
   it("搜索框带上可被外层命中的类（跨组件样式需要 :global）", () => {
     expect(SEARCH_SOURCE).toContain("gallery-search");
     expect(FEED_SOURCE).toMatch(/:global\(\.gallery-toolbar \.gallery-search\) \{ flex: /);
+  });
+
+  it("搜索框的上限只有一个口径：组件 max-w-[268px] 与窄列 max-width 同值", () => {
+    const comp = SEARCH_SOURCE.match(/max-w-\[(\d+)px\]/);
+    const tier = FEED_SOURCE.match(/:global\(\.gallery-toolbar \.gallery-search\) \{[^}]*max-width: (\d+)px/);
+    expect(comp).not.toBeNull();
+    expect(tier).not.toBeNull();
+    expect(tier![1]).toBe(comp![1]);
+    // mx-auto 在窄列里被关掉：留着它，搜索框长满 268 之后的富余会被边距分走而不是留在框里
+    expect(FEED_SOURCE).toMatch(/\.gallery-search\) \{[^}]*margin-inline: 0/);
   });
 });

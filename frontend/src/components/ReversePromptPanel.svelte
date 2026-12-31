@@ -85,8 +85,15 @@
    */
   const chosenInstruction = $derived(resolveInstruction(instructionList, $reverseInstructionDefaultId));
   const instructionId = $derived(chosenInstruction?.id ?? null);
-  /** 自建的那条被选中时，「更多」那颗跟着写它的名字：不然人看不出这一版是谁跑出来的。 */
-  const moreLabel = $derived(chosenInstruction && !chosenInstruction.is_builtin ? chosenInstruction.name : "更多");
+  /**
+   * 最后那颗「更多」收成三个点、不带字（2026-12-31 苏醒：做成三个点，别把这一排顶成两排——
+   * 它是低频入口，不该和每天点好几次的四颗内置胶囊抢同一行的宽度）。
+   * 正在用的是自建那一条时，名字改由 title 说清楚，胶囊本身亮红＝这一版是自建指令跑的。
+   */
+  const chosenCustomName = $derived(chosenInstruction && !chosenInstruction.is_builtin ? chosenInstruction.name : "");
+  const moreTitle = $derived(chosenCustomName
+    ? "正在用的是自建指令「" + chosenCustomName + "」，点开可以换一条或管理这些指令"
+    : "自己建的反推指令收在这里，底下可以新建、改和删");
   /** 菜单＝自建的几条 + 「管理反推指令…」。一条自建都没有时，菜单里也还剩管理那颗。 */
   const moreItems = $derived<ContextMenuItem[]>([
     ...customPills.map(item => ({
@@ -213,11 +220,13 @@
         <button class="mode-pill" aria-pressed={item.id === instructionId} title={item.note || item.name}
           disabled={running || editing} onclick={() => void chooseInstruction(item.id)}>{shortInstructionName(item.name)}</button>
       {/each}
-      <button class="mode-pill" bind:this={moreBtnEl} aria-haspopup="menu"
-        aria-pressed={Boolean(chosenInstruction && !chosenInstruction.is_builtin)}
-        aria-label="更多反推指令" title="自己建的反推指令收在这里，底下可以新建、改和删"
+      <!-- 三点菜单不带字，五颗摆在一排；三点本身就是「这儿有菜单」，原来那颗 chevron-down 撤了。
+           这颗只点菜单不选指令，aria-pressed 报的是「在用的这条是自建的吗」。 -->
+      <button class="mode-pill mode-pill--more" bind:this={moreBtnEl} aria-haspopup="menu" aria-expanded={moreMenu}
+        aria-pressed={Boolean(chosenCustomName)}
+        aria-label="更多反推指令" title={moreTitle}
         disabled={running || editing} onclick={openMoreMenu}>
-        {moreLabel}<Icon name="chevron-down" size={12} />
+        <Icon name="more-vertical" size={14} />
       </button>
     </div>
     {#if instructionError}<p class="text-xs text-danger" role="alert">{instructionError}</p>{/if}
@@ -308,9 +317,13 @@
   .language-label.language-active:enabled:hover,
   .language-label.language-active:enabled:focus-visible { background:var(--accent-strong); color:var(--accent-ink); }
   /* 反推方式那排胶囊：和上面两颗语种是同一套长相——未选中压一档控件底（--ink-3），
-     在用那一颗整颗品牌红。一排放不下就换行（自建的第 4、第 5 条也在这排里），间距走档位，不新挑数。 */
+     在用那一颗整颗品牌红。五颗（四颗内置 + 最后一颗三点）在右栏常态宽度下摆成一排；
+     拖到最窄放不下才换行，间距走档位，不新挑数。 */
   .instruction-pick { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-1); }
   .instruction-pick button.mode-pill { display:inline-flex; align-items:center; gap:var(--sp-05); color:var(--text-2); background:var(--ink-3); border-color:transparent; }
+  /* 三点那颗收到最窄：左右各一档 --sp-1，加 14 的图标正好 24px 命中区（WCAG 2.5.8 的地板），
+     flex:none 让它在窄面板里不被压扁——被压扁先掉的就是那颗点的命中区。 */
+  .instruction-pick button.mode-pill--more { flex:none; padding-inline:var(--sp-1); }
   .instruction-pick button.mode-pill:enabled:hover,
   .instruction-pick button.mode-pill:enabled:focus-visible { background:var(--ink-4); color:var(--text-1); }
   /* 选中态要在本文件里自己写一遍，不能只写 aria-pressed 属性、把上色交给全局那条

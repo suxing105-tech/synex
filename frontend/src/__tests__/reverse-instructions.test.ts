@@ -42,6 +42,12 @@ const SETTINGS = "/api/reverse-prompt-settings";
 const HISTORY = "/api/images/1/reverse-prompts?offset=0";
 const GENERATE = "POST /api/images/1/reverse-prompts";
 const bodyOf = (init?: RequestInit) => JSON.parse(String(init?.body));
+/**
+ * 面板源码与它编译出的 CSS：那颗三点「更多」要钉的是形状本身（不带字、不许被压扁），
+ * DOM 里量不到宽度，只能读编译产物。同一个文件在这里读一次，底下两组用例共用。
+ */
+const panelSource = readFileSync("src/components/ReversePromptPanel.svelte", "utf8");
+const compiledCss = compile(panelSource, { filename: "ReversePromptPanel.svelte", generate: "client" }).css?.code ?? "";
 const keyOf = (entry: unknown[]) => ((entry[1] as RequestInit | undefined)?.method ?? "GET") + " " + entry[0];
 const callsOf = (key: string) => http.mock.calls.filter((entry) => keyOf(entry) === key);
 /** 内置那四颗的出厂口径照 BUILTINS 抄：四件事必须还是四件事，名字也不能在这儿改口。 */
@@ -175,12 +181,17 @@ const baseRecord = (extra: Partial<ReverseRecord> = {}): ReverseRecord => ({
   instruction_id: 1, instruction_name: "图片风格", ...extra,
 });
 
-/** 面板那一排胶囊（含最后那颗「更多」）。 */
+/** 面板那一排胶囊（含最后那颗三点的「更多」）。 */
 const pillsIn = (scope: HTMLElement) => [...scope.querySelectorAll<HTMLButtonElement>(".instruction-pick button.mode-pill")];
-const pillNames = (scope: HTMLElement) => pillsIn(scope).map((b) => b.textContent?.trim());
+/**
+ * 一颗胶囊叫什么：胶囊上是名字，最后那颗「更多」是三个点没有字，就拿它的 aria-label 认。
+ * 这样那一排的五颗在断言里始终各有一个名字，不会因为我把它改成图标就凭空少一颗。
+ */
+const pillLabel = (b: HTMLButtonElement) => b.textContent?.trim() || b.getAttribute("aria-label") || "";
+const pillNames = (scope: HTMLElement) => pillsIn(scope).map(pillLabel);
 /** 找不到就直接点名「现有哪几颗」：比一句 undefined 好查，也不会把「胶囊没渲染出来」读成「断言没对上」。 */
 const pillOf = (scope: HTMLElement, name: string): HTMLButtonElement => {
-  const node = pillsIn(scope).find((b) => b.textContent?.trim() === name);
+  const node = pillsIn(scope).find((b) => pillLabel(b) === name);
   if (!node) throw new Error("没有这颗胶囊：" + name + "（现有：" + pillNames(scope).join("、") + "）");
   return node;
 };
@@ -221,7 +232,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe("反推面板上那一排指令胶囊", () => {
   it("内置四套按固定顺序摆着，记住的那一颗是亮的", async () => {
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "主体描述", "图片还原", "创意新生", "更多"]));
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "主体描述", "图片还原", "创意新生", "更多反推指令"]));
     expect(pillOf(panel.container, "图片还原").getAttribute("aria-pressed")).toBe("true");
     expect(pillOf(panel.container, "图片风格").getAttribute("aria-pressed")).not.toBe("true");
     // 悬停能看见这套是干什么的：胶囊上只有名字，说明必须有个地方读得到
@@ -255,12 +266,37 @@ describe("反推面板上那一排指令胶囊", () => {
     await waitFor(() => expect(subtitleLines(panel.container)).toEqual([]));
   });
 
+  it("那颗「更多」是三个点不带字：五颗摆成一排，不靠文字撑宽", async () => {
+    const panel = render(ReversePromptPanel, { imageId: 1 });
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "主体描述", "图片还原", "创意新生", "更多反推指令"]));
+    const more = pillOf(panel.container, "更多反推指令");
+    // 不带字（Icon 画出来的那颗三点：三个 circle，取自 lib/icons.ts 的 more-vertical，不是手画 svg）
+    expect(more.textContent?.trim()).toBe("");
+    expect(more.querySelectorAll("circle")).toHaveLength(3);
+    // 「这儿有菜单」由三点自己说，不再挂下拉箭头：整个面板都不该再用到那颗 chevron-down
+    // （认 name="…" 而不是认这个词：上面那句注释里也写着这个词）
+    expect(panelSource.match(/name="chevron-down"/g)).toBeNull();
+    expect(more.getAttribute("aria-haspopup")).toBe("menu");
+    // 名字挪进 title：没有自建在用时是那句说明，有自建在用时把名字带上
+    expect(more.getAttribute("title")).toContain("自己建的反推指令收在这里");
+    // 三点那颗不许被压扁，也不许留文字那侧的宽（这两条是「摆成一排」的真实原因）
+    // 编译出的选择器带 Svelte 的哈希类（...button.mode-pill--more:where(.svelte-x)），
+    // 所以只认「这颗自己的那条规则里写了什么」，不去拼整条选择器
+    expect(compiledCss).toContain("button.mode-pill--more");
+    const rule = ((compiledCss.match(/mode-pill--more[^{]*\{([^}]*)\}/) ?? [])[1] ?? "").replace(/\s+/g, " ");
+    expect(rule, "三点那颗没了自己的规则").toMatch(/flex:\s*none/);
+    expect(rule).toContain("var(--sp-1)");
+  });
+
   it("自己建的那条在「更多」里，正在用的那一条在菜单里是亮的", async () => {
     defaultId = 4;
     const panel = render(ReversePromptPanel, { imageId: 1 });
     await waitFor(() => expect(pillNames(panel.container).length).toBe(5));
     const more = panel.getByLabelText("更多反推指令") as HTMLButtonElement;
-    expect(more.textContent?.trim()).toBe("线稿专用");
+    // 那颗只有三个点：名字不摆在胶囊上（2026-12-31 苏醒：做成三个点，别占宽度），
+    // 但「正在用的是自建哪一条」还得有个地方读得到 —— title
+    expect(more.textContent?.trim()).toBe("");
+    expect(more.getAttribute("title")).toContain("线稿专用");
     expect(more.getAttribute("aria-pressed")).toBe("true");
     await fireEvent.click(more);
     await waitFor(() => expect(menuLabels(panel.container)).toEqual(["线稿专用", "管理反推指令…"]));
@@ -272,7 +308,7 @@ describe("反推面板上那一排指令胶囊", () => {
   it("一条自建都没有时，「更多」里也还剩管理那颗入口", async () => {
     rows = rows.filter((row) => row.is_builtin);
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "主体描述", "图片还原", "创意新生", "更多"]));
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "主体描述", "图片还原", "创意新生", "更多反推指令"]));
     await fireEvent.click(panel.getByLabelText("更多反推指令"));
     await waitFor(() => expect(menuLabels(panel.container)).toEqual(["管理反推指令…"]));
     expect(panel.container.querySelector('[role="separator"]')).toBeNull();
@@ -327,7 +363,7 @@ describe("反推面板上那一排指令胶囊", () => {
     // 正用的那条没了、指针还停在旧 id 上：面板要自己找到落点，把指针修好，并说一声
     rows = rows.filter((row) => row.builtin_key !== "faithful");
     reverseInstructions.set(withDefault());
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "主体描述", "创意新生", "更多"]));
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "主体描述", "创意新生", "更多反推指令"]));
     expect(pillOf(panel.container, "图片风格").getAttribute("aria-pressed")).toBe("true");
     await waitFor(() => expect(get(toasts).some((t) => t.message.includes("已经不在清单里"))).toBe(true));
     // 指针要跟着修好：不写回去，下一张图还会再回落一次、再敲一遍
@@ -340,7 +376,7 @@ describe("反推面板上那一排指令胶囊", () => {
     await waitFor(() => expect(pillNames(panel.container).length).toBe(5));
     rows = rows.map((row) => (row.builtin_key === "style_only" ? { ...row, name: "只看味道" } : row));
     reverseInstructions.set(withDefault());
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "主体描述", "图片还原", "创意新生", "更多"]));
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "主体描述", "图片还原", "创意新生", "更多反推指令"]));
   });
 });
 
@@ -403,7 +439,7 @@ describe("反推指令库管理弹窗", () => {
     await fireEvent.click(panel.getByText("保存修改"));
     await waitFor(() => expect(callsOf("PATCH " + LIST + "/1").length).toBe(1));
     expect(bodyOf(callsOf("PATCH " + LIST + "/1")[0][1])).toMatchObject({ name: "只看味道" });
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "主体描述", "图片还原", "创意新生", "更多"]));
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "主体描述", "图片还原", "创意新生", "更多反推指令"]));
   });
 
   it("把内置那套改坏了就点恢复出厂：名字、说明、正文一起回来", async () => {

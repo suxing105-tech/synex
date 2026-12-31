@@ -1298,7 +1298,11 @@ import { hoverPlay } from "../lib/hover-play";
     <div class="text-xs text-muted mt-0">
       <span class="toolbar-counts">{totalLabel}</span>
       {#if selectedCount > 0}
-        <span class="toolbar-selection ml-2 inline-flex items-center gap-1 text-accent-read">
+        <!-- 这一行的正文色由外层 text-muted 给，这里不再改成品牌红：红是这一行里最亮的东西，
+             比上面的标题还抢眼，「已选几张」只是句状态读出（2026-12-30 苏醒：字体再统一暗一点，
+             这样有主次）。选中本身该有的反馈在卡面上那圈环，不靠这一截字发红。
+             ml-2 留着：chips 不在时它还是「计数 · 选区」两截之间该有的间隔。 -->
+        <span class="toolbar-selection ml-2 inline-flex items-center gap-1">
           <span>{selectedLabel}</span>
           <button
             type="button"

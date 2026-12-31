@@ -308,3 +308,41 @@ it("品牌红当文字/图标用只许引 --accent-text（那颗是按「压在�
   }
   expect(offenders, "这些红字要换 --accent-text：" + offenders.join("；")).toEqual([]);
 });
+
+it("顶栏的计数与选区、右栏的提示词正文都退到次级：亮的是标题，不是读出（2026-12-30 苏醒）", () => {
+  // 他的原话：「字体再统一暗一点，这样有主次」，红框圈了三处 —— 顶栏右上那一排计数、
+  // 左上「已选 N 张图片」那一截、右栏两块提示词正文。三处原先都比标题抢眼或一样抢眼。
+  const chips = readFileSync("src/components/TypeChips.svelte", "utf8");
+  const feed = readFileSync("src/components/Feed.svelte", "utf8");
+  const card = readFileSync("src/components/PromptCard.svelte", "utf8");
+  const appCss = readFileSync("src/app.css", "utf8");
+
+  // ① 计数：没选中的那几颗退到地板那一档；选中的那颗仍旧是正文那一档，且这不是漏改——
+  //    它压在自己那层 14% 红淡底上，浅色身换 --text-2 只有 4.44:1（palette-contrast-pairs
+  //    会点名），暗到那儿就是极限。下面那条断言把「亮着的那颗是选中的那颗」钉住。
+  expect(decl(chips, ".chip", "color")).toBe("var(--text-3)");
+  expect(decl(chips, ".chip.on", "color")).toBe("var(--text-1)");
+  // 数字自己压 opacity 那把刀收掉：3.9:1 比地板还低一档，而同一颗里的图标仍旧 6.5:1
+  expect(chips).not.toMatch(/\.chip \.n \{[^}]*opacity/);
+  expect(chips).not.toMatch(/\.chip\.on \.n/);
+
+  // ② 选区那一截不再自己发红：这一行的正文色由外层 text-muted 给，红是这一行里最亮的东西
+  expect(feed).toMatch(/<span class="toolbar-selection ml-2 inline-flex items-center gap-1">/);
+  expect(feed).not.toMatch(/toolbar-selection[^"]*text-accent-read/);
+
+  // ③ 提示词正文退到次级；折叠态那处 text-fg 一起摘了，否则它会反过来盖住这条声明
+  expect(decl(appCss, ".prompt-box", "color")).toBe("var(--text-2)");
+  expect(card).not.toMatch(/class="prompt-box[^"]*\btext-fg/);
+
+  for (const theme of PALETTE_THEMES) {
+    // 退档不许退到读不出来：三处都仍站在正文 4.5:1 以上
+    expect(contrast(tokenValue("--text-3", theme), tokenValue("--ink-2", theme)), theme + " 身未选中的计数").toBeGreaterThanOrEqual(4.5);
+    // 常态必须比「当前那一类」暗：整排同深就等于这一轮白做
+    expect(contrast(tokenValue("--text-3", theme), tokenValue("--ink-2", theme)))
+      .toBeLessThan(contrast(tokenValue("--text-1", theme), tokenValue("--ink-2", theme)));
+    expect(contrast(tokenValue("--text-2", theme), tokenValue("--ink-1", theme)), theme + " 身提示词正文").toBeGreaterThanOrEqual(4.5);
+    // 「退一档」要真的退了一档：和标题同深就等于这三条声明白写
+    expect(tokenValue("--text-2", theme)).not.toBe(tokenValue("--text-1", theme));
+    expect(tokenValue("--text-3", theme)).not.toBe(tokenValue("--text-2", theme));
+  }
+});

@@ -72,9 +72,15 @@
     border-radius: var(--r-1);
     background: var(--ink-2);
   }
+  /* 这一排是读出，不是正文：没选中的那几颗退到 --text-3（压在轨道底 --ink-2 上是 4.9:1，
+     正好落在 §3.1 说的那块地板上）。原先常态是 --text-2，图标那半 6.5:1，整排在顶栏里
+     和标题一样亮，主次是倒的（2026-12-30 苏醒：「字体再统一暗一点，这样有主次」）。
+     选中的那一颗留在 --text-1，暗不下去了：它压在自己那层 14% 红淡底上，浅色身换 --text-2
+     实测 4.44:1，被 palette-contrast-pairs 直接点名 —— 那是「当前在看哪一类」的读出，
+     也是侧栏当前项同一套语言，再暗就不合格也不成体系。要让它也退一档，得先动那颗淡底。 */
   .chip {
     display: inline-flex; align-items: center; gap: var(--sp-1); height: 24px; padding: 0 var(--sp-2);
-    border: 0; border-radius: var(--r-0); background: transparent; color: var(--text-2);
+    border: 0; border-radius: var(--r-0); background: transparent; color: var(--text-3);
     font-size: var(--fs-2xs); cursor: pointer; white-space: nowrap;
     transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
   }
@@ -84,8 +90,10 @@
     color: var(--text-1);
     box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 38%);
   }
-  .chip .n { font-variant-numeric: tabular-nums; opacity: .7; }
-  .chip.on .n { opacity: 1; }
+  /* 数字不再单独压 opacity：老写法把 --text-2 压到实测 3.9:1（低于 4.5 的正文地板），
+     而同一颗里的图标还是 6.5:1 —— 一颗 chip 里两种深浅，谁都不像主导，淡的还不是该淡的那半。
+     现在一颗 chip 一个颜色，深浅只从 token 走，不再靠透明度现场搓。 */
+  .chip .n { font-variant-numeric: tabular-nums; }
   @media (prefers-reduced-motion: reduce) {
     .chip { transition: none; }
   }

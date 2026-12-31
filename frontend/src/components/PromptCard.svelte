@@ -82,7 +82,7 @@
   {:else}
     <button
       type="button"
-      class="prompt-box mt-2 rounded-ctl border border-border p-2 max-h-16 overflow-hidden text-left w-full text-fg"
+      class="prompt-box mt-2 rounded-ctl border border-border p-2 max-h-16 overflow-hidden text-left w-full"
       onclick={toggle}
       aria-expanded={expanded}
       title="展开全文"

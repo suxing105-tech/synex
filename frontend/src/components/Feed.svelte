@@ -1298,7 +1298,7 @@ import { hoverPlay } from "../lib/hover-play";
     <div class="text-xs text-muted mt-0">
       <span class="toolbar-counts">{totalLabel}</span>
       {#if selectedCount > 0}
-        <span class="ml-2 inline-flex items-center gap-1 text-accent-read">
+        <span class="toolbar-selection ml-2 inline-flex items-center gap-1 text-accent-read">
           <span>{selectedLabel}</span>
           <button
             type="button"
@@ -1956,6 +1956,13 @@ import { hoverPlay } from "../lib/hover-play";
     .toolbar-info > div { min-width: 0; }
     .toolbar-info h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .has-chips .toolbar-counts { display: none; }
+    /* 副标题让位以后，选区那截自带的 ml-2 就从「与计数的间隔」变成相对标题的缩进：
+       真机 1280 窗口量到 h1 左沿 CSS 559、副标题左沿 566，差的正是那颗 8。计数都
+       不在了，间隔也就没有对象，跟着归零，两行才左对齐。
+       类必须挂在这截 span 自己身上：写成 .toolbar-counts 加兄弟选择器命不中模板里的
+       元素，Svelte 的 css-unused-selector 会静默删掉整条规则，不报错也不让测试变红。
+       ml-2 留在模板里不许删：chips 不在（副标题留着）时它仍是两截之间的间隔。 */
+    .has-chips .toolbar-selection { margin-left: 0; }
     /* GallerySearch 是另一个组件，样式拿不到作用域类，只能用 :global 命中。
        margin-inline:0 关掉组件自带的 mx-auto：搜索框长到 max-w 268 封顶以后，
        剩下的富余会被左右自动外边距分走，不会继续加宽框 —— 宽度只留 flex 一个口径。 */

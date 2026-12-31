@@ -193,6 +193,19 @@ describe("工具栏布局契约：宽列居中、窄列不裁切", () => {
     folderId.set(null);
   });
 
+  it("副标题让位时选区那截跟着去掉 ml-2，标题与副标题才左对齐", () => {
+    // 真机 1280 窗口量的：h1 左沿 CSS 559、副标题左沿 566，差的 7~8px 就是选区 span 自带的 ml-2。
+    // 计数让位以后那颗左边距没有对象了，只剩「第二行比第一行缩进一档」这一个效果。
+    expect(FEED_SOURCE).toMatch(/\.has-chips \.toolbar-selection \{ margin-left: 0; \}/);
+    // 类挂在 span 自己身上，不写兄弟选择器：命不中模板元素的规则会被 Svelte 静默删掉
+    expect(FEED_SOURCE).toMatch(/<span class="toolbar-selection ml-2 inline-flex/);
+    expect(FEED_SOURCE).not.toMatch(/\.toolbar-counts \+ span/);
+    // 归零只许待在 1280 那一档里：宽列副标题还留着，那颗间距仍有对象
+    const tier = FEED_SOURCE.match(/@container \(max-width: 1280px\) \{([\s\S]*?)\r?\n  \}/);
+    expect(tier).not.toBeNull();
+    expect(tier![1]).toContain(".has-chips .toolbar-selection { margin-left: 0; }");
+  });
+
   it("控件组整组贴右且不参与压缩（宽列靠 justify-content，窄列 margin-left:auto 兜住换行）", () => {
     expect(FEED_SOURCE).toMatch(/\.toolbar-actions \{ min-width: 0; justify-content: flex-end/);
     expect(FEED_SOURCE).toMatch(/\.toolbar-actions \{ flex: 0 0 auto; margin-left: auto; justify-content: flex-end/);

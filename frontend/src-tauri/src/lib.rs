@@ -13,6 +13,7 @@ mod window_style;
 mod image_drag;
 mod comfyui;
 mod reveal;
+mod window_geometry;
 
 use sidecar::{SidecarConfig, SidecarState};
 
@@ -36,10 +37,17 @@ pub fn run() {
             // 外观镜像：先按上一次那一身把窗口刷出来，再让网页那边报它的当前值。
             // 顺序反过来会白闪一下深色 —— 这份文件的存在就是为了「网页还没醒」那一段。
             let mirror = appearance::Mirror::new(&cfg.data_dir);
+            // 窗口尺寸：首启按那块屏算一圈，之后恢复用户自己调过的那一圈（详 window_geometry 顶注）。
+            // 和外观镜像排在同一段：都是「网页还没醒」时候该定下来的事，这之后再改就是看得见的一跳。
+            let frames = Arc::new(window_geometry::Tracker::new(window_geometry::Store::new(
+                &cfg.data_dir,
+            )));
             if let Some(window) = app.get_webview_window("main") {
                 appearance::apply_saved(&window, &mirror);
+                frames.apply_initial(&window);
             }
             app.manage(mirror);
+            app.manage(Arc::clone(&frames));
             let state = Arc::new(SidecarState::new(cfg.clone()));
             app.manage(state.clone());
 
@@ -84,7 +92,27 @@ pub fn run() {
             if window.label() != "main" {
                 return;
             }
+            // 拖窗口、拉大小都要记下来：以前每次开机都被拽回出厂那一圈，等于每轮重做一遍同样的拖动。
+            if matches!(
+                event,
+                tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_)
+            ) {
+                if let Some(tracker) = window
+                    .app_handle()
+                    .try_state::<Arc<window_geometry::Tracker>>()
+                {
+                    tracker.remember(window);
+                }
+                return;
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                // 延时写可能还没到点，退出前补一次。
+                if let Some(tracker) = window
+                    .app_handle()
+                    .try_state::<Arc<window_geometry::Tracker>>()
+                {
+                    tracker.flush();
+                }
                 if window.app_handle().state::<updates::Updates>().installing() {
                     api.prevent_close();
                     return;

@@ -138,6 +138,44 @@ fn to_screen(monitor: &Monitor) -> Screen {
     }
 }
 
+/// `set_position` 定的是**外框**左上角，而落盘记的是 `inner_position`（客户区左上角）。
+/// 两者差一条隐形缩放边框（`decorations:false` 也有，Windows 留它做拖拽抓手，
+/// 这台机器实测左右共 15、上下共 8 物理像素）。直接拿记录值去调 `set_position`，
+/// 定位的是外框，客户区因此往右挪一个边框宽；下次记的又是这个挪后的客户区，
+/// 于是每开一次机往右下漂一次（实测 +7px），搭久就贴到屏右边。
+/// 所以定完读一次真实客户区，把差的那点补回来 —— 边框宽不随位置变，一次就够。
+fn apply_inner_position(window: &WebviewWindow, want_x: i32, want_y: i32) {
+    if window
+        .set_position(LogicalPosition::new(f64::from(want_x), f64::from(want_y)))
+        .is_err()
+    {
+        return;
+    }
+    let Some(scale) = window.scale_factor().ok().filter(|s| *s > 0.0) else {
+        return;
+    };
+    let Ok(actual) = window.inner_position() else {
+        return;
+    };
+    let (dx, dy) = position_correction(
+        (want_x, want_y),
+        (
+            (actual.x as f64 / scale).round() as i32,
+            (actual.y as f64 / scale).round() as i32,
+        ),
+    );
+    if dx != 0 || dy != 0 {
+        let _ = window
+            .set_position(LogicalPosition::new(f64::from(want_x + dx), f64::from(want_y + dy)));
+    }
+}
+
+/// 想要的客户区左上角与实际落点的差：补这一笔，记录值才不会被边框一路推着走。
+/// 已经准了就返回 (0,0)，不再白挪一次窗口。
+fn position_correction(wanted: (i32, i32), actual: (i32, i32)) -> (i32, i32) {
+    (wanted.0 - actual.0, wanted.1 - actual.1)
+}
+
 /// 当前这些屏，换算成逻辑像素。当前那块排第一（首启按它规划、还原也以它为准），
 /// 其余排在后面，只参与「窗口还在不在某块屏里」的判断。
 fn screens_of(window: &WebviewWindow) -> Vec<Screen> {
@@ -228,7 +266,7 @@ impl Tracker {
             {
                 return;
             }
-            let _ = window.set_position(LogicalPosition::new(f64::from(frame.x), f64::from(frame.y)));
+            apply_inner_position(window, frame.x, frame.y);
             if frame.maximized {
                 let _ = window.maximize();
             }
@@ -440,6 +478,14 @@ mod tests {
         let left = restore_frame(frame(-4000, -900, 1400, 900), &screens).unwrap();
         assert_eq!((left.x, left.y), (-1280, 0));
         assert_eq!(overlap_width(left, primary), GRAB_STRIP);
+    }
+
+    #[test]
+    fn position_correction_cancels_the_invisible_border_offset() {
+        // 实测：般望客户区在 407，`set_position(407)` 定的是外框，客户区落到 414。
+        assert_eq!(position_correction((407, 251), (414, 251)), (-7, 0));
+        // 已经准了就别再动，否则每次启动白挪一次窗口。
+        assert_eq!(position_correction((407, 251), (407, 251)), (0, 0));
     }
 
     #[test]

@@ -31,7 +31,8 @@ const settings = { default_model_id: 1, default_instruction_id: 2 };
 const instructionRows = [
   { id: 1, name: "图片风格", note: "只看画面怎么拍的", instruction: "只写风格", builtin_key: "style_only", is_builtin: true, is_default: false, default_name: "图片风格", default_note: "只看画面怎么拍的", default_instruction: "只写风格", created_at: "2026-12-28T01:00:00Z" },
   { id: 2, name: "图片还原", note: "照着原图一样一样写", instruction: "图片还原原图", builtin_key: "faithful", is_builtin: true, is_default: true, default_name: "图片还原", default_note: "照着原图一样一样写", default_instruction: "图片还原原图", created_at: "2026-12-28T01:00:00Z" },
-  { id: 3, name: "创意新生", note: "拿它另起一张", instruction: "另起一张同类型的", builtin_key: "creative", is_builtin: true, is_default: false, default_name: "创意新生", default_note: "拿它另起一张", default_instruction: "另起一张同类型的", created_at: "2026-12-28T01:00:00Z" },
+  { id: 3, name: "主体描述", note: "只写主体长什么样", instruction: "主体为：一个穿灰外套的女性", builtin_key: "subject_only", is_builtin: true, is_default: false, default_name: "主体描述", default_note: "只写主体长什么样", default_instruction: "主体为：一个穿灰外套的女性", created_at: "2026-12-28T01:00:00Z" },
+  { id: 4, name: "创意新生", note: "拿它另起一张", instruction: "另起一张同类型的", builtin_key: "creative", is_builtin: true, is_default: false, default_name: "创意新生", default_note: "拿它另起一张", default_instruction: "另起一张同类型的", created_at: "2026-12-28T01:00:00Z" },
 ];
 /** 模型下拉右列当前显示的那几个名字。 */
 const rows = (panel: { container: HTMLElement }) =>

@@ -12,7 +12,7 @@
    * 和视频反推那几套正文怎么说。
    * 选厂商、填 Key 都在隔壁「模型API配置」——那半动的是服务商与凭据，这半动的只是话怎么说。
    *
-   * 图片这一侧从 0.2.65 起不再有指令输入框：正文搬进了「反推指令库」（内置三套 + 自己建的），
+   * 图片这一侧从 0.2.65 起不再有指令输入框：正文搬进了「反推指令库」（内置四套 + 自己建的），
    * 反推面板上点一颗胶囊就换一套，天天要换的事不该留在设置页里。这一页因此只回答
    * 「下次打开时默认用哪一套」；要改哪一套怎么写，点「打开指令库」，改完面板那排胶囊立刻跟着变。
    */
@@ -22,7 +22,7 @@
   let error = $state("");
   let notice = $state("");
   const textConfigs = $derived(promptModelConfigs($modelConfigs));
-  /** 下拉的顺序和面板那排胶囊一致：内置三颗在前、自己建的在后，人在哪儿都认得出位置。 */
+  /** 下拉的顺序和面板那排胶囊一致：内置四颗在前、自己建的在后，人在哪儿都认得出位置。 */
   const instructionOptions = $derived([...builtinInstructions($reverseInstructions), ...customInstructions($reverseInstructions)]);
   let manageOpen = $state(false);
   // 两份偏好在两张卡片里各自渲染，所以任一半读失败都单独标记，卡片给「重新加载」而不是卡在「正在读取…」。

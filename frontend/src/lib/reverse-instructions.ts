@@ -10,7 +10,7 @@ import type { ReverseSettings } from "./reverse-prompts";
  * 图片还原、还是拿它另起一张。以前每换一次都要回设置页把整段话重打一遍，改完还得记得改回来；
  * 现在面板上点一颗就换，全局只剩「上次用的是哪一条」这一件事要记。
  *
- * 三套内置（style_only / faithful / creative）的正文真源在后端 reverse_instructions.py，
+ * 四套内置（style_only / subject_only / faithful / creative）的正文真源在后端 reverse_instructions.py，
  * 这边只认它们的 builtin_key：名字会被改，key 不会。
  */
 export interface ReverseInstruction {
@@ -33,8 +33,8 @@ export const INSTRUCTION_NAME_MAX = 60;
 export const INSTRUCTION_NOTE_MAX = 200;
 export const INSTRUCTION_TEXT_MAX = 12000;
 
-/** 面板上那三颗胶囊的固定顺序（后端建库也是这个顺序，但 id 会随删建变化，顺序不能跟着跳）。 */
-export const BUILTIN_ORDER = ["style_only", "faithful", "creative"];
+/** 面板上那四颗胶囊的固定顺序（后端建库也是这个顺序，但 id 会随删建变化，顺序不能跟着跳）。 */
+export const BUILTIN_ORDER = ["style_only", "subject_only", "faithful", "creative"];
 /** 记住的那条被删了、或者库里什么都没记住时的落点：图片还原＝升级前那条单一指令的接班人。 */
 export const FALLBACK_BUILTIN = "faithful";
 
@@ -85,7 +85,7 @@ export function loadReverseInstructions(force = false): Promise<ReverseInstructi
   return loading;
 }
 
-/** 内置那三颗按固定顺序排；库里顺序变了（改过名字、恢复默认）面板也不该跟着跳。 */
+/** 内置那四颗按固定顺序排；库里顺序变了（改过名字、恢复默认）面板也不该跟着跳。 */
 export function builtinInstructions(list: readonly ReverseInstruction[]): ReverseInstruction[] {
   return BUILTIN_ORDER.map((key) => list.find((item) => item.builtin_key === key)).filter(
     (item): item is ReverseInstruction => Boolean(item),

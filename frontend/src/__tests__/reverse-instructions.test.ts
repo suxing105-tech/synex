@@ -44,9 +44,10 @@ const GENERATE = "POST /api/images/1/reverse-prompts";
 const bodyOf = (init?: RequestInit) => JSON.parse(String(init?.body));
 const keyOf = (entry: unknown[]) => ((entry[1] as RequestInit | undefined)?.method ?? "GET") + " " + entry[0];
 const callsOf = (key: string) => http.mock.calls.filter((entry) => keyOf(entry) === key);
-/** 内置那三颗的出厂口径照 BUILTINS 抄：三件事必须还是三件事，名字也不能在这儿改口。 */
+/** 内置那四颗的出厂口径照 BUILTINS 抄：四件事必须还是四件事，名字也不能在这儿改口。 */
 const BUILTIN_SPECS: Record<string, { name: string; note: string; text: string }> = {
   style_only: { name: "图片风格", note: "只学画面怎么拍的", text: "只写风格，不要写画面里有什么" },
+  subject_only: { name: "主体描述", note: "只写主体长什么样", text: "只写主体长什么样" },
   faithful: { name: "图片还原", note: "原图有什么写什么", text: "按原图一样一样写清楚" },
   creative: { name: "创意新生", note: "拿它另起一张", text: "同类型但换一个场景" },
 };
@@ -72,6 +73,8 @@ function seed() {
     { id: 2, name: "图片还原", note: "原图有什么写什么", instruction: "按原图一样一样写清楚", builtin_key: "faithful", is_builtin: true, is_default: false, default_name: "图片还原", default_note: "原图有什么写什么", default_instruction: "按原图一样一样写清楚", created_at: "2026-12-28T01:00:00Z" },
     { id: 3, name: "创意新生", note: "拿它另起一张", instruction: "同类型但换一个场景", builtin_key: "creative", is_builtin: true, is_default: false, default_name: "创意新生", default_note: "拿它另起一张", default_instruction: "同类型但换一个场景", created_at: "2026-12-28T01:00:00Z" },
     { id: 4, name: "线稿专用", note: "只画黑白线稿", instruction: "只写线稿与笔触", builtin_key: null, is_builtin: false, is_default: false, default_name: null, default_note: null, default_instruction: null, created_at: "2026-12-28T01:00:00Z" },
+    // 「主体描述」是 0.2.70 才加的那一行，id 排在最后＝老库补种后的样子（清单按 id 回）。胶囊顺序因此必须由 BUILTIN_ORDER 定、不跟着 id 走，这颗 fixture 就是在测这件事。
+    { id: 5, name: "主体描述", note: "只写主体长什么样", instruction: "只写主体长什么样", builtin_key: "subject_only", is_builtin: true, is_default: false, default_name: "主体描述", default_note: "只写主体长什么样", default_instruction: "只写主体长什么样", created_at: "2026-12-28T01:00:00Z" },
   ];
   defaultId = 2;
   nextId = 10;
@@ -216,9 +219,9 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("反推面板上那一排指令胶囊", () => {
-  it("内置三套按固定顺序摆着，记住的那一颗是亮的", async () => {
+  it("内置四套按固定顺序摆着，记住的那一颗是亮的", async () => {
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "图片还原", "创意新生", "更多"]));
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "主体描述", "图片还原", "创意新生", "更多"]));
     expect(pillOf(panel.container, "图片还原").getAttribute("aria-pressed")).toBe("true");
     expect(pillOf(panel.container, "图片风格").getAttribute("aria-pressed")).not.toBe("true");
     // 悬停能看见这套是干什么的：胶囊上只有名字，说明必须有个地方读得到
@@ -229,7 +232,7 @@ describe("反推面板上那一排指令胶囊", () => {
 
   it("点一颗胶囊就换一套，写回服务端的只有「用哪一条」这一根指针", async () => {
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(5));
     await fireEvent.click(pillOf(panel.container, "图片风格"));
     await waitFor(() => expect(callsOf("PUT " + SETTINGS).length).toBe(1));
     expect(bodyOf(callsOf("PUT " + SETTINGS)[0][1])).toEqual({ default_instruction_id: 1 });
@@ -239,7 +242,7 @@ describe("反推面板上那一排指令胶囊", () => {
 
   it("换完胶囊再按开始反推，发给后端的就是刚点的那一套", async () => {
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(5));
     await fireEvent.click(pillOf(panel.container, "创意新生"));
     await waitFor(() => expect(pillOf(panel.container, "创意新生").getAttribute("aria-pressed")).toBe("true"));
     const go = panel.getByText("开始反推") as HTMLButtonElement;
@@ -255,7 +258,7 @@ describe("反推面板上那一排指令胶囊", () => {
   it("自己建的那条在「更多」里，正在用的那一条在菜单里是亮的", async () => {
     defaultId = 4;
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(5));
     const more = panel.getByLabelText("更多反推指令") as HTMLButtonElement;
     expect(more.textContent?.trim()).toBe("线稿专用");
     expect(more.getAttribute("aria-pressed")).toBe("true");
@@ -269,7 +272,7 @@ describe("反推面板上那一排指令胶囊", () => {
   it("一条自建都没有时，「更多」里也还剩管理那颗入口", async () => {
     rows = rows.filter((row) => row.is_builtin);
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "图片还原", "创意新生", "更多"]));
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "主体描述", "图片还原", "创意新生", "更多"]));
     await fireEvent.click(panel.getByLabelText("更多反推指令"));
     await waitFor(() => expect(menuLabels(panel.container)).toEqual(["管理反推指令…"]));
     expect(panel.container.querySelector('[role="separator"]')).toBeNull();
@@ -279,7 +282,7 @@ describe("反推面板上那一排指令胶囊", () => {
     records = [baseRecord()];
     running = true;   // 上一轮还没跑完就再点一颗，等于让两版结果盖在同一张图上
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(5));
     await waitFor(() => expect(pillsIn(panel.container).every((b) => b.hasAttribute("disabled"))).toBe(true));
   });
 
@@ -289,7 +292,7 @@ describe("反推面板上那一排指令胶囊", () => {
     await waitFor(() => expect(panel.getByText("红色花朵")).toBeTruthy());
     expect(subtitleLines(panel.container)).toEqual([]);
     // 落点仍然能用：老记录不影响现在这一排胶囊，指针照旧落在图片还原上
-    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(5));
     await fireEvent.click(panel.getByText("历史版本（1）"));
     await waitFor(() => expect(historyText(panel.container)).toContain("未记指令"));
   });
@@ -320,11 +323,11 @@ describe("反推面板上那一排指令胶囊", () => {
 
   it("正在用的那条被删掉，面板落到真的存在的一条并说一声", async () => {
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(5));
     // 正用的那条没了、指针还停在旧 id 上：面板要自己找到落点，把指针修好，并说一声
     rows = rows.filter((row) => row.builtin_key !== "faithful");
     reverseInstructions.set(withDefault());
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "创意新生", "更多"]));
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["图片风格", "主体描述", "创意新生", "更多"]));
     expect(pillOf(panel.container, "图片风格").getAttribute("aria-pressed")).toBe("true");
     await waitFor(() => expect(get(toasts).some((t) => t.message.includes("已经不在清单里"))).toBe(true));
     // 指针要跟着修好：不写回去，下一张图还会再回落一次、再敲一遍
@@ -334,10 +337,10 @@ describe("反推面板上那一排指令胶囊", () => {
 
   it("清单里的名字改了，胶囊跟着改口", async () => {
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(5));
     rows = rows.map((row) => (row.builtin_key === "style_only" ? { ...row, name: "只看味道" } : row));
     reverseInstructions.set(withDefault());
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "图片还原", "创意新生", "更多"]));
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "主体描述", "图片还原", "创意新生", "更多"]));
   });
 });
 
@@ -388,7 +391,7 @@ describe("反推指令库管理弹窗", () => {
 
   it("改名字并保存：面板那颗胶囊立刻跟着改口", async () => {
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(5));
     await fireEvent.click(panel.getByLabelText("更多反推指令"));
     await fireEvent.click(panel.getByText("管理反推指令…"));
     await waitFor(() => expect(rowButton(panel.container, "图片风格")).toBeTruthy());
@@ -400,7 +403,7 @@ describe("反推指令库管理弹窗", () => {
     await fireEvent.click(panel.getByText("保存修改"));
     await waitFor(() => expect(callsOf("PATCH " + LIST + "/1").length).toBe(1));
     expect(bodyOf(callsOf("PATCH " + LIST + "/1")[0][1])).toMatchObject({ name: "只看味道" });
-    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "图片还原", "创意新生", "更多"]));
+    await waitFor(() => expect(pillNames(panel.container)).toEqual(["只看味道", "主体描述", "图片还原", "创意新生", "更多"]));
   });
 
   it("把内置那套改坏了就点恢复出厂：名字、说明、正文一起回来", async () => {
@@ -434,12 +437,12 @@ describe("反推指令库管理弹窗", () => {
     expect(defaultId).toBe(2);
     expect(input(modal.container, "指令名字").value).toBe("图片还原");
     expect(get(reverseInstructionDefaultId)).toBe(2);
-    expect(get(reverseInstructions).map((row) => row.id)).toEqual([1, 2, 3]);
+    expect(get(reverseInstructions).map((row) => row.id)).toEqual([1, 2, 3, 5]);
   });
 
   it("在弹窗里点「设为在用」，面板那颗胶囊立刻亮过去", async () => {
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(5));
     await fireEvent.click(panel.getByLabelText("更多反推指令"));
     await fireEvent.click(panel.getByText("管理反推指令…"));
     await waitFor(() => expect(rowButton(panel.container, "创意新生")).toBeTruthy());
@@ -454,7 +457,7 @@ describe("反推指令库管理弹窗", () => {
 
   it("建一条新的：建好之后能在「更多」里挑到它", async () => {
     const panel = render(ReversePromptPanel, { imageId: 1 });
-    await waitFor(() => expect(pillNames(panel.container).length).toBe(4));
+    await waitFor(() => expect(pillNames(panel.container).length).toBe(5));
     await fireEvent.click(panel.getByLabelText("更多反推指令"));
     await fireEvent.click(panel.getByText("管理反推指令…"));
     await waitFor(() => expect(rowButton(panel.container, "图片还原")).toBeTruthy());

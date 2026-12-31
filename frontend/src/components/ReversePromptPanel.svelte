@@ -206,8 +206,8 @@
         {running ? "正在反推…" : current ? "重新反推" : "开始反推"}
       </button>
     </div>
-    <!-- 反推方式：内置那三套摆成胶囊一点就用，自己建的收进「更多」。
-         做成一排而不是一层下拉，是因为三选一每天要点很多次，两次点击的账要算。 -->
+    <!-- 反推方式：内置那四套摆成胶囊一点就用，自己建的收进「更多」。
+         做成一排而不是一层下拉，是因为四选一每天要点很多次，两次点击的账要算。 -->
     <div class="instruction-pick" role="group" aria-label="反推指令">
       {#each builtinPills as item (item.id)}
         <button class="mode-pill" aria-pressed={item.id === instructionId} title={item.note || item.name}
